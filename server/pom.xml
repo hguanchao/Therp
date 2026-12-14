@@ -12,6 +12,7 @@
     <modules>
         <module>therp-auth</module>
         <module>therp-common</module>
+        <module>therp-erp</module>
         <module>therp-gateway</module>
         <module>therp-system</module>
     </modules>

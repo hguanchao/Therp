@@ -6,6 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * MyBatis Properties属性类
@@ -20,9 +21,24 @@ public class MybatisProperties {
     private Long maxLimit = 100L;
 
     /**
-     * 数据库类型，取值见 {@link DbType}，默认 MySQL
+     * 数据库类型，默认 MySQL，支持 mysql / postgresql（pgsql、postgres 等价）配置切换
      */
-    private DbType dbType = DbType.MYSQL;
+    private String dbType = "mysql";
+
+    /**
+     * 解析数据库类型，兼容 MyBatis-Plus 的 POSTGRE_SQL 枚举名和 postgresql/pgsql 写法
+     *
+     * @return MyBatis-Plus 数据库类型
+     */
+    public DbType resolveDbType() {
+        String value = dbType == null || dbType.isBlank()
+                ? "mysql" : dbType.trim().toLowerCase(Locale.ROOT);
+        return switch (value) {
+            case "mysql" -> DbType.MYSQL;
+            case "postgres", "postgresql", "pgsql", "postgre_sql" -> DbType.POSTGRE_SQL;
+            default -> throw new IllegalArgumentException("不支持的数据库类型: " + dbType);
+        };
+    }
 
     /**
      * 溢出总页数后是否进行处理

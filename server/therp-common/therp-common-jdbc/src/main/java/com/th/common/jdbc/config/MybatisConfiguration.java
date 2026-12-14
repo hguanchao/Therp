@@ -75,7 +75,7 @@ public class MybatisConfiguration {
     public PaginationInnerInterceptor paginationInnerInterceptor() {
         PaginationInnerInterceptor paginationInnerInterceptor = new PaginationInnerInterceptor();
         // 方言由配置指定，避免每次执行都从连接元数据推断
-        paginationInnerInterceptor.setDbType(properties.getDbType());
+        paginationInnerInterceptor.setDbType(properties.resolveDbType());
         paginationInnerInterceptor.setMaxLimit(properties.getMaxLimit());
         paginationInnerInterceptor.setOverflow(properties.getOverflow());
         return paginationInnerInterceptor;
