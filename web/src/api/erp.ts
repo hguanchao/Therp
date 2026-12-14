@@ -33,6 +33,42 @@ export const erpApi = {
   export(url: string, body: Body): Promise<Blob> {
     return download({ url: `/therp-erp/${url}`, method: 'post', data: body })
   },
+  upload<T>(url: string, file: File): Promise<T> {
+    const form = new FormData()
+    form.append('file', file)
+    return request<T>({ url: `/therp-erp/${url}`, method: 'post', data: form,
+      headers: { 'Content-Type': 'multipart/form-data' } })
+  },
+}
+
+export const systemApi = {
+  page<T>(resource: string, query: Query): Promise<PageResult<T>> {
+    return request({ url: `/therp-system/${resource}/pageList`, method: 'post', data: query })
+  },
+  list<T>(resource: string, action: string, query?: Query): Promise<T[]> {
+    return request({ url: `/therp-system/${resource}/${action}`, method: 'post', data: query ?? {} })
+  },
+  tree<T>(resource: string, action: string, query?: Query): Promise<T[]> {
+    return request({ url: `/therp-system/${resource}/${action}`, method: 'post', data: query ?? {} })
+  },
+  detail<T>(resource: string, id: number | string, queryKey = 'id'): Promise<T> {
+    return request({ url: `/therp-system/${resource}/detail`, method: 'get', params: { [queryKey]: id } })
+  },
+  get<T>(resource: string, action: string, params?: Query): Promise<T> {
+    return request({ url: `/therp-system/${resource}/${action}`, method: 'get', params })
+  },
+  save<T>(resource: string, body: Body): Promise<T> {
+    return request({ url: `/therp-system/${resource}/save`, method: 'post', data: body })
+  },
+  remove<T>(resource: string, ids: number[]): Promise<T> {
+    return request({ url: `/therp-system/${resource}/deleted`, method: 'post', data: ids })
+  },
+  deleteRequest<T>(url: string, body?: Body): Promise<T> {
+    return request({ url: `/therp-system/${url}`, method: 'delete', data: body ?? {} })
+  },
+  post<T>(url: string, body?: Body): Promise<T> {
+    return request({ url: `/therp-system/${url}`, method: 'post', data: body ?? {} })
+  },
 }
 
 export const authApi = {

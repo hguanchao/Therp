@@ -69,9 +69,7 @@ async function importStatements() {
     ElMessage.warning('请选择 CSV 文件')
     return
   }
-  const form = new FormData()
-  form.append('file', importFile.value)
-  const result = await erpApi.post<Record<string, unknown>>(`settlements/${reconcileForm.id}/statements/import`, Object.fromEntries(form))
+  const result = await erpApi.upload<Record<string, unknown>>(`settlements/${reconcileForm.id}/statements/import`, importFile.value)
   ElMessage.success(`导入完成：${JSON.stringify(result)}`)
 }
 
