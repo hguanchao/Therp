@@ -534,7 +534,7 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
                         .toList();
             }
             if (Integer.valueOf(1).equals(product.getBatchManaged())) {
-                Map<Long, InventoryBatch> batches = batchMapper.selectBatchIds(balances.stream()
+                Map<Long, InventoryBatch> batches = batchMapper.selectByIds(balances.stream()
                                 .map(InventoryBalance::getBatchId)
                                 .filter(batchId -> batchId != null && batchId > 0)
                                 .distinct()

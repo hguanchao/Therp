@@ -63,7 +63,7 @@ public class FinVoucherServiceImpl extends ServiceImpl<FinVoucherMapper, FinVouc
         }
         FinVoucherVO vo = BeanUtil.copy(voucher, FinVoucherVO.class);
         List<FinVoucherLine> lines = lineMapper.listByVoucherId(id);
-        Map<Long, FinAccount> accounts = accountMapper.selectBatchIds(lines.stream()
+        Map<Long, FinAccount> accounts = accountMapper.selectByIds(lines.stream()
                         .map(FinVoucherLine::getAccountId)
                         .distinct()
                         .toList())

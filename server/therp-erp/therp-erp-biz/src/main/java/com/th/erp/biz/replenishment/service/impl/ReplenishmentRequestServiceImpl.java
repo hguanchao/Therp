@@ -357,7 +357,7 @@ public class ReplenishmentRequestServiceImpl
                     .filter(balance -> batchId.equals(balance.getBatchId()))
                     .toList();
         } else {
-            Map<Long, InventoryBatch> batches = batchMapper.selectBatchIds(balances.stream()
+            Map<Long, InventoryBatch> batches = batchMapper.selectByIds(balances.stream()
                             .map(InventoryBalance::getBatchId)
                             .filter(id -> id != null && id > 0)
                             .distinct()
