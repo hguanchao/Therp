@@ -30,6 +30,11 @@
         </dependency>
         <dependency>
             <groupId>com.th</groupId>
+            <artifactId>therp-common-ai</artifactId>
+            <version>${revision}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.th</groupId>
             <artifactId>therp-erp-api</artifactId>
             <version>${revision}</version>
         </dependency>

@@ -1,4 +1,14 @@
 spring:
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY:}
+      base-url: ${OPENAI_BASE_URL:}
+      chat:
+        model: ${OPENAI_MODEL:gpt-4o-mini}
+        temperature: 0.2
+        max-tokens: 2000
+      timeout: 30s
+      max-retries: 1
   datasource:
     driver-class-name: org.postgresql.Driver
     url: "jdbc:postgresql://127.0.0.1:5432/therp?currentSchema=public"
@@ -27,10 +37,5 @@ spring:
 therp:
   mybatis-plus:
     db-type: postgresql
-  # AI 网关：地址和密钥只从环境变量注入，ai_model_config 保存引用名不保存明文
-  ai:
-    global-enabled: ${THERP_AI_ENABLED:false}
-    base-url: ${THERP_AI_BASE_URL:}
-    api-key: ${THERP_AI_API_KEY:}
   report:
     export-dir: ${THERP_REPORT_EXPORT_DIR:/tmp/therp-reports}
