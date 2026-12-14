@@ -6,11 +6,13 @@ import org.apache.ibatis.annotations.Mapper;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.cloud.openfeign.EnableFeignClients;
+import org.springframework.scheduling.annotation.EnableAsync;
 
 /**
  * ERP 服务启动类
  */
 @CloudApplication
+@EnableAsync
 @MapperScan(basePackages = "com.th.erp.biz", annotationClass = Mapper.class)
 @EnableFeignClients({SysConst.BASE_PACKAGES})
 public class ErpApplication {

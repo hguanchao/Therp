@@ -2,9 +2,12 @@ package com.th.erp.biz.reporting.service;
 
 import com.th.common.core.exception.ServiceException;
 import com.th.common.core.utils.DateUtil;
+import com.th.common.core.utils.JsonUtil;
+import com.th.common.core.utils.ObjUtil;
 import com.th.common.core.utils.PoiUtil;
 import com.th.common.security.utils.AuthUtil;
 import com.th.erp.api.common.constant.ErpStatus;
+import com.th.erp.api.reporting.dto.AsyncExportResultDTO;
 import com.th.erp.api.reporting.dto.ReportExportDTO;
 import com.th.erp.api.reporting.dto.ReportQuery;
 import com.th.erp.api.reporting.entity.RptExportTask;
@@ -16,11 +19,17 @@ import com.th.erp.api.reporting.vo.StoreProfitReportVO;
 import com.th.erp.api.reporting.vo.StoreSalesReportVO;
 import com.th.erp.biz.reporting.mapper.ReportMapper;
 import com.th.erp.biz.reporting.mapper.RptExportTaskMapper;
+import com.th.erp.biz.reporting.storage.ReportExportStorage;
+import com.alibaba.excel.EasyExcel;
+import com.alibaba.excel.ExcelWriter;
+import com.alibaba.excel.write.metadata.WriteSheet;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Date;
@@ -35,6 +44,8 @@ public class ReportService {
 
     private final ReportMapper reportMapper;
     private final RptExportTaskMapper exportTaskMapper;
+    private final ReportExportStorage storage;
+    private final ThreadLocal<Integer> exportRowCount = new ThreadLocal<>();
 
     public List<StoreSalesReportVO> storeSales(ReportQuery query) {
         normalize(query);
@@ -128,6 +139,108 @@ public class ReportService {
             }
             throw new ServiceException("报表导出失败");
         }
+    }
+
+    @Async("reportExportExecutor")
+    public void exportAsync(Long taskId, ReportExportDTO query) {
+        try {
+            String filePath = storage.save(taskId, output -> writeExcel(query, output));
+            RptExportTask task = exportTaskMapper.selectById(taskId);
+            task.setStatus(ErpStatus.ReportExportStatus.SUCCESS);
+            task.setFilePath(filePath);
+            task.setFileName("report-" + query.getReportType() + "-"
+                    + DateUtil.format(new Date(), DateUtil.PURE_DATETIME_PATTERN) + ".xlsx");
+            task.setRowCount(exportRowCount.get() == null ? 0 : exportRowCount.get());
+            task.setFinishedAt(new Date());
+            exportTaskMapper.updateById(task);
+        } catch (Exception e) {
+            RptExportTask task = exportTaskMapper.selectById(taskId);
+            task.setStatus(ErpStatus.ReportExportStatus.FAILED);
+            task.setErrorMsg(e.getMessage() == null ? "异步导出失败" : e.getMessage());
+            task.setFinishedAt(new Date());
+            exportTaskMapper.updateById(task);
+        } finally {
+            exportRowCount.remove();
+        }
+    }
+
+    public AsyncExportResultDTO submitExport(ReportExportDTO query) {
+        normalize(query);
+        RptExportTask task = new RptExportTask();
+        task.setCompanyId(query.getCompanyId());
+        task.setUserId(AuthUtil.getUserId());
+        task.setReportType(query.getReportType());
+        task.setQueryParams(JsonUtil.toJson(query));
+        task.setStatus(ErpStatus.ReportExportStatus.PENDING);
+        exportTaskMapper.insert(task);
+        exportAsync(task.getId(), query);
+        AsyncExportResultDTO result = new AsyncExportResultDTO();
+        result.setTaskId(task.getId());
+        result.setStatus(task.getStatus());
+        return result;
+    }
+
+    public RptExportTask exportTask(Long taskId) {
+        RptExportTask task = exportTaskMapper.selectById(taskId);
+        if (task == null || !ObjUtil.equals(task.getUserId(), AuthUtil.getUserId())) {
+            throw new ServiceException("导出任务不存在");
+        }
+        return task;
+    }
+
+    public void download(Long taskId, HttpServletResponse response) throws IOException {
+        RptExportTask task = exportTask(taskId);
+        if (task.getStatus() != ErpStatus.ReportExportStatus.SUCCESS) {
+            throw new ServiceException("导出任务尚未完成或已失败");
+        }
+        storage.download(task.getFilePath(), task.getFileName(), response);
+    }
+
+    private void writeExcel(ReportExportDTO query, OutputStream output) {
+        ExcelWriter writer = EasyExcel.write(output).autoCloseStream(false).build();
+        exportRowCount.set(writeSheet(writer, query, 0));
+        writer.finish();
+    }
+
+    private int writeSheet(ExcelWriter writer, ReportExportDTO query, int sheetIndex) {
+        return switch (query.getReportType()) {
+            case ErpStatus.ReportType.STORE_SALES -> {
+                List<StoreSalesReportVO> rows = reportMapper.storeSales(query);
+                write(writer, sheetIndex, "门店销售日报", StoreSalesReportVO.class, rows);
+                yield rows.size();
+            }
+            case ErpStatus.ReportType.PRODUCT_SALES -> {
+                List<ProductSalesReportVO> rows = reportMapper.productSales(query);
+                write(writer, sheetIndex, "商品销售报表", ProductSalesReportVO.class, rows);
+                yield rows.size();
+            }
+            case ErpStatus.ReportType.STORE_INVENTORY -> {
+                List<StoreInventoryReportVO> rows = reportMapper.storeInventory(query);
+                write(writer, sheetIndex, "门店库存报表", StoreInventoryReportVO.class, rows);
+                yield rows.size();
+            }
+            case ErpStatus.ReportType.REPLENISHMENT -> {
+                List<ReplenishmentReportVO> rows = reportMapper.replenishment(query);
+                write(writer, sheetIndex, "补货执行报表", ReplenishmentReportVO.class, rows);
+                yield rows.size();
+            }
+            case ErpStatus.ReportType.DAILY_SETTLEMENT -> {
+                List<DailySettlementReportVO> rows = reportMapper.dailySettlement(query);
+                write(writer, sheetIndex, "日结汇总报表", DailySettlementReportVO.class, rows);
+                yield rows.size();
+            }
+            case ErpStatus.ReportType.STORE_PROFIT -> {
+                List<StoreProfitReportVO> rows = reportMapper.storeProfit(query);
+                write(writer, sheetIndex, "门店毛利报表", StoreProfitReportVO.class, rows);
+                yield rows.size();
+            }
+            default -> throw new ServiceException("不支持的报表类型");
+        };
+    }
+
+    private <T> void write(ExcelWriter writer, int sheetIndex, String sheetName, Class<T> head, List<T> rows) {
+        WriteSheet sheet = EasyExcel.writerSheet(sheetIndex, sheetName).head(head).build();
+        writer.write(rows, sheet);
     }
 
     private void normalize(ReportQuery query) {

@@ -3,11 +3,13 @@ import { computed, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { erpApi } from '@/api/erp'
+import { saveBlob } from '@/utils/download'
 import type { PageResult } from '@/types/api'
 
 type Row = Record<string, unknown> & { id?: number }
 const route = useRoute()
 const resource = computed(() => String(route.meta.resource ?? ''))
+const exportable = computed(() => ['purchase-orders', 'purchase-receipts', 'store-receipts'].includes(resource.value))
 const rows = ref<Row[]>([])
 const total = ref(0)
 const query = reactive({ current: 1, size: 20, keyword: '' })
@@ -54,6 +56,11 @@ function onPageChange(page: number) {
   void load()
 }
 
+async function exportExcel() {
+  const blob = await erpApi.export(`${resource.value}/export`, { current: 1, size: 10_000 })
+  saveBlob(blob, `${resource.value}.xlsx`)
+}
+
 void load()
 </script>
 
@@ -61,6 +68,7 @@ void load()
   <div class="page">
     <div class="page-header">
       <h3>{{ route.meta.title }}</h3>
+      <el-button v-if="exportable" @click="exportExcel">导出 xlsx</el-button>
       <el-button v-permission="String(route.meta.permission ?? '') + ':save'" type="primary" @click="openCreate">新增</el-button>
     </div>
     <div class="toolbar">

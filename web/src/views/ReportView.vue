@@ -15,6 +15,8 @@ const types = [
 ]
 
 const query = reactive({ companyId: 1 as number | undefined, reportType: 1, startDate: '', endDate: '' })
+const asyncTaskId = ref<number | null>(null)
+const asyncTaskStatus = ref<number | null>(null)
 const rows = ref<Record<string, unknown>[]>([])
 const chartRef = ref<HTMLDivElement | null>(null)
 let chart: echarts.ECharts | null = null
@@ -58,6 +60,32 @@ async function exportExcel() {
   saveBlob(blob, `report-${query.reportType}.xlsx`)
 }
 
+async function submitAsyncExport() {
+  if (!query.companyId) {
+    ElMessage.warning('请填写公司 ID')
+    return
+  }
+  const result = await erpApi.post<{ taskId: number; status: number }>('reports/export/async', {
+    ...params(), reportType: query.reportType,
+  })
+  asyncTaskId.value = result.taskId
+  asyncTaskStatus.value = result.status
+  ElMessage.success(`已提交异步导出任务 ${result.taskId}`)
+}
+
+async function refreshTask() {
+  if (!asyncTaskId.value) return
+  const task = await erpApi.get<{ status: number; errorMsg?: string }>(`reports/export/tasks/${asyncTaskId.value}`)
+  asyncTaskStatus.value = task.status
+  if (task.status === 3) ElMessage.error(task.errorMsg || '导出失败')
+}
+
+async function downloadAsync() {
+  if (!asyncTaskId.value) return
+  const blob = await erpApi.export(`reports/export/tasks/${asyncTaskId.value}/download`, {})
+  saveBlob(blob, `report-${asyncTaskId.value}.xlsx`)
+}
+
 onMounted(() => {
   void load()
   window.addEventListener('resize', () => chart?.resize())
@@ -76,8 +104,12 @@ onMounted(() => {
       <el-date-picker v-model="query.endDate" type="date" value-format="YYYY-MM-DD" placeholder="结束日期" />
       <el-button @click="load">查询</el-button>
       <el-button v-permission="'report:export'" type="primary" @click="exportExcel">导出 xlsx</el-button>
+      <el-button v-permission="'report:export'" @click="submitAsyncExport">异步导出</el-button>
+      <el-button v-if="asyncTaskId" @click="refreshTask">刷新状态</el-button>
+      <el-button v-if="asyncTaskStatus === 2" type="success" @click="downloadAsync">下载文件</el-button>
     </div>
     <div ref="chartRef" class="chart" />
+    <div v-if="asyncTaskId" class="async-status">异步任务 {{ asyncTaskId }}：{{ asyncTaskStatus === 2 ? '已完成' : asyncTaskStatus === 3 ? '失败' : '处理中' }}</div>
     <el-table :data="rows" border stripe max-height="420">
       <el-table-column v-for="key in Object.keys(rows[0] ?? {})" :key="key" :prop="key" :label="key" min-width="130" />
     </el-table>

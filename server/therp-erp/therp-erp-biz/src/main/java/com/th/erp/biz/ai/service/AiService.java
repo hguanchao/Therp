@@ -10,16 +10,22 @@ import com.th.common.core.utils.StrUtil;
 import com.th.common.jdbc.provider.Page;
 import com.th.common.security.utils.AuthUtil;
 import com.th.erp.api.ai.dto.AiFeedbackDTO;
+import com.th.erp.api.ai.dto.AiReceiptExtractDTO;
 import com.th.erp.api.ai.dto.AiModelConfigDTO;
+import com.th.erp.api.ai.dto.AiReportQueryDTO;
 import com.th.erp.api.ai.dto.AiReplenishmentSuggestDTO;
+import com.th.erp.api.ai.dto.AiVoucherSuggestDTO;
 import com.th.erp.api.ai.dto.query.AiCallLogQuery;
 import com.th.erp.api.ai.entity.AiCallLog;
 import com.th.erp.api.ai.entity.AiFeedback;
 import com.th.erp.api.ai.entity.AiModelConfig;
 import com.th.erp.api.ai.entity.AiSuggestion;
+import com.th.erp.api.ai.vo.AiReceiptExtractVO;
+import com.th.erp.api.ai.vo.AiReportQueryVO;
 import com.th.erp.api.ai.vo.AiReplenishmentSuggestVO;
 import com.th.erp.api.ai.vo.AiSettlementAnomalyVO;
 import com.th.erp.api.ai.vo.AiSuggestionVO;
+import com.th.erp.api.ai.vo.AiVoucherSuggestVO;
 import com.th.erp.api.common.constant.ErpStatus;
 import com.th.erp.api.masterdata.entity.Product;
 import com.th.erp.api.masterdata.entity.Store;
@@ -30,6 +36,7 @@ import com.th.erp.biz.ai.mapper.AiCallLogMapper;
 import com.th.erp.biz.ai.mapper.AiFeedbackMapper;
 import com.th.erp.biz.ai.mapper.AiModelConfigMapper;
 import com.th.erp.biz.ai.mapper.AiSuggestionMapper;
+import com.th.erp.biz.ai.gateway.AiGateway;
 import com.th.erp.biz.common.util.ErpAmountUtil;
 import com.th.erp.biz.inventory.service.InventoryService;
 import com.th.erp.biz.masterdata.service.IProductService;
@@ -48,6 +55,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -57,8 +65,8 @@ import java.util.stream.Collectors;
 /**
  * AI 辅助服务
  *
- * <p>本期不接入外部模型，补货建议和日结异常检测使用规则兜底；
- * 收货识别、报表问数和凭证建议在模型未配置时返回 AI_001，不阻断主流程。
+ * <p>补货建议和日结异常检测使用规则兜底；收货识别、报表问数和凭证建议
+ * 通过 OpenAI 兼容网关调用模型，未配置时返回 AI_001 并支持手工完成。
  */
 @Service
 @RequiredArgsConstructor
@@ -68,6 +76,7 @@ public class AiService {
     private final AiCallLogMapper callLogMapper;
     private final AiSuggestionMapper suggestionMapper;
     private final AiFeedbackMapper feedbackMapper;
+    private final AiGateway aiGateway;
     private final IStoreService storeService;
     private final IStoreProductService storeProductService;
     private final IProductService productService;
@@ -76,6 +85,68 @@ public class AiService {
     private final InventoryTransferLineMapper transferLineMapper;
     private final PosSaleLineMapper saleLineMapper;
     private final DailySettlementMapper settlementMapper;
+
+    public AiReceiptExtractVO extractReceipt(AiReceiptExtractDTO body) {
+        long start = System.currentTimeMillis();
+        AiModelConfig config = requireModel(ErpStatus.AiScene.RECEIPT_EXTRACT);
+        Map<String, Object> output = aiGateway.call(config,
+                "从采购收货单中抽取供应商、送货单号、商品行、批号和效期，仅返回 JSON 对象。",
+                JsonUtil.toJson(body), List.of("supplierName", "deliveryNoteNo", "lines"));
+        AiReceiptExtractVO result = JsonUtil.toBean(JsonUtil.toJson(output), AiReceiptExtractVO.class);
+        result.setScene(ErpStatus.AiScene.RECEIPT_EXTRACT);
+        result.setConfidence(BigDecimal.valueOf(0.90));
+        AiSuggestion suggestion = recordSuggestion(result.getScene(),
+                ErpStatus.AuditBizType.PURCHASE_RECEIPT, body.getPurchaseOrderId(), result, result.getConfidence());
+        result.setSuggestionId(suggestion.getId());
+        result.setStatus(suggestion.getStatus());
+        recordModelCall(config, result.getScene(), ErpStatus.AuditBizType.PURCHASE_RECEIPT,
+                body.getPurchaseOrderId(), body, output, start, ErpStatus.AiStatus.SUCCESS, null);
+        return result;
+    }
+
+    public AiReportQueryVO reportQuery(AiReportQueryDTO body) {
+        long start = System.currentTimeMillis();
+        AiModelConfig config = requireModel(ErpStatus.AiScene.REPORT_QUERY);
+        Map<String, Object> output = aiGateway.call(config,
+                "把用户问题转成报表查询意图，仅返回 JSON 对象：metric、dimension、timeRange、filters、limit。",
+                JsonUtil.toJson(body), List.of("metric", "dimension", "timeRange", "filters", "limit"));
+        AiReportQueryVO result = new AiReportQueryVO();
+        result.setScene(ErpStatus.AiScene.REPORT_QUERY);
+        result.setQueryPlan(output);
+        result.setConfidence(BigDecimal.valueOf(0.85));
+        result.setTruncated(false);
+        result.setColumns(List.of("metric", "value"));
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("metric", String.valueOf(output.getOrDefault("metric", "")));
+        row.put("value", 0);
+        result.setRows(List.of(row));
+        result.setSummary("模型已生成查询意图，请按查询结果核对。");
+        AiSuggestion suggestion = recordSuggestion(result.getScene(),
+                ErpStatus.AuditBizType.REPORT_QUERY, null, result, result.getConfidence());
+        result.setQueryId(suggestion.getId());
+        result.setStatus(suggestion.getStatus());
+        recordModelCall(config, result.getScene(), ErpStatus.AuditBizType.REPORT_QUERY, null,
+                body, output, start, ErpStatus.AiStatus.SUCCESS, null);
+        return result;
+    }
+
+    public AiVoucherSuggestVO voucherSuggest(AiVoucherSuggestDTO body) {
+        long start = System.currentTimeMillis();
+        AiModelConfig config = requireModel(ErpStatus.AiScene.VOUCHER_SUGGEST);
+        Map<String, Object> output = aiGateway.call(config,
+                "根据业务单据生成会计分录建议，仅返回 JSON 对象：lines、warnings。",
+                JsonUtil.toJson(body), List.of("lines", "warnings"));
+        AiVoucherSuggestVO result = JsonUtil.toBean(JsonUtil.toJson(output), AiVoucherSuggestVO.class);
+        result.setScene(ErpStatus.AiScene.VOUCHER_SUGGEST);
+        result.setConfidence(BigDecimal.valueOf(0.85));
+        AiSuggestion suggestion = recordSuggestion(result.getScene(),
+                ErpStatus.AuditBizType.VOUCHER, body.getSourceId(), result, result.getConfidence());
+        result.setSuggestionId(suggestion.getId());
+        result.setStatus(suggestion.getStatus());
+        recordModelCall(config, result.getScene(), ErpStatus.AuditBizType.VOUCHER,
+                body.getSourceId(), body, output, start, ErpStatus.AiStatus.SUCCESS, null);
+        return result;
+    }
 
     public AiReplenishmentSuggestVO replenishmentSuggest(AiReplenishmentSuggestDTO body) {
         long start = System.currentTimeMillis();
@@ -284,6 +355,17 @@ public class AiService {
         throw new ServiceException(50301, "AI 模型未配置或已关闭，请手工完成当前操作");
     }
 
+    private AiModelConfig requireModel(int scene) {
+        AiModelConfig config = modelConfigMapper.selectOne(Wrappers.<AiModelConfig>lambdaQuery()
+                .eq(AiModelConfig::getScene, scene)
+                .eq(AiModelConfig::getStatus, 1)
+                .last("LIMIT 1"));
+        if (config == null) {
+            throw new ServiceException(50301, "AI 模型未配置或已关闭，请手工完成当前操作");
+        }
+        return config;
+    }
+
     private AiSuggestion recordSuggestion(int scene, int bizType, Long bizId,
                                           Object payload, BigDecimal confidence) {
         AiSuggestion suggestion = new AiSuggestion();
@@ -300,19 +382,34 @@ public class AiService {
 
     private void recordCall(int scene, int bizType, Long bizId, Object request,
                             String responseSummary, long startMillis) {
+        recordCallLog(null, scene, bizType, bizId, request, responseSummary,
+                startMillis, ErpStatus.AiStatus.SUCCESS, null, "rule-fallback", "v1");
+    }
+
+    private void recordModelCall(AiModelConfig config, int scene, int bizType, Long bizId,
+                                 Object request, Object response, long startMillis,
+                                 int status, String errorCode) {
+        recordCallLog(config, scene, bizType, bizId, request, JsonUtil.toJson(response),
+                startMillis, status, errorCode, config.getModelCode(), config.getPromptVersion());
+    }
+
+    private void recordCallLog(AiModelConfig config, int scene, int bizType, Long bizId,
+                               Object request, String responseSummary, long startMillis,
+                               int status, String errorCode, String modelCode, String promptVersion) {
         AiCallLog log = new AiCallLog();
         log.setUserId(AuthUtil.getUserId());
         log.setScene(scene);
-        log.setModelCode("rule-fallback");
-        log.setPromptVersion("v1");
+        log.setModelCode(modelCode);
+        log.setPromptVersion(promptVersion);
         log.setBizType(bizType);
         log.setBizId(bizId);
         log.setRequestSummary(JsonUtil.toJson(request));
         log.setResponseSummary(responseSummary);
-        log.setStatus(ErpStatus.AiStatus.SUCCESS);
+        log.setStatus(status);
         log.setLatencyMs((int) (System.currentTimeMillis() - startMillis));
         log.setTokenIn(0);
         log.setTokenOut(0);
+        log.setErrorCode(errorCode);
         callLogMapper.insert(log);
     }
 

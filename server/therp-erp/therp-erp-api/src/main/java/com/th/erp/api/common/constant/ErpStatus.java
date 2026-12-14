@@ -164,6 +164,7 @@ public interface ErpStatus {
         int VOUCHER = 15;
         int AUTH = 16;
         int PRICE_CHANGE = 17;
+        int REPORT_QUERY = 18;
     }
 
     interface SequenceType {

@@ -35,6 +35,7 @@ const menus = computed(() => [
       { title: 'POS 收银', name: 'pos' },
       { title: '日结对账', name: 'settlements' },
       { title: '门店报表', name: 'reports' },
+      { title: 'AI 辅助', name: 'ai' },
     ],
   },
   {

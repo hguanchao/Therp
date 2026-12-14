@@ -27,3 +27,10 @@ spring:
 therp:
   mybatis-plus:
     db-type: postgresql
+  # AI 网关：地址和密钥只从环境变量注入，ai_model_config 保存引用名不保存明文
+  ai:
+    global-enabled: ${THERP_AI_ENABLED:false}
+    base-url: ${THERP_AI_BASE_URL:}
+    api-key: ${THERP_AI_API_KEY:}
+  report:
+    export-dir: ${THERP_REPORT_EXPORT_DIR:/tmp/therp-reports}

@@ -2,8 +2,10 @@ package com.th.erp.biz.reporting.controller;
 
 import com.th.common.core.http.R;
 import com.th.common.security.annotation.PreAuthorize;
+import com.th.erp.api.reporting.dto.AsyncExportResultDTO;
 import com.th.erp.api.reporting.dto.ReportExportDTO;
 import com.th.erp.api.reporting.dto.ReportQuery;
+import com.th.erp.api.reporting.entity.RptExportTask;
 import com.th.erp.api.reporting.vo.DailySettlementReportVO;
 import com.th.erp.api.reporting.vo.ProductSalesReportVO;
 import com.th.erp.api.reporting.vo.ReplenishmentReportVO;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.PathVariable;
 
 import java.io.IOException;
 import java.util.List;
@@ -85,5 +88,26 @@ public class ReportController {
     public void export(@RequestBody @Valid ReportExportDTO body, HttpServletResponse response)
             throws IOException {
         service.export(body, response);
+    }
+
+    @PostMapping("/export/async")
+    @PreAuthorize("report:export")
+    @Operation(summary = "报表-提交异步导出")
+    public R<AsyncExportResultDTO> submitExport(@RequestBody @Valid ReportExportDTO body) {
+        return R.data(service.submitExport(body));
+    }
+
+    @GetMapping("/export/tasks/{taskId}")
+    @PreAuthorize("report:export")
+    @Operation(summary = "报表-异步导出任务状态")
+    public R<RptExportTask> exportTask(@PathVariable Long taskId) {
+        return R.data(service.exportTask(taskId));
+    }
+
+    @GetMapping("/export/tasks/{taskId}/download")
+    @PreAuthorize("report:export")
+    @Operation(summary = "报表-下载异步导出文件")
+    public void download(@PathVariable Long taskId, HttpServletResponse response) throws IOException {
+        service.download(taskId, response);
     }
 }

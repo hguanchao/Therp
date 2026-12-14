@@ -5,6 +5,7 @@ import com.th.common.core.http.R;
 import com.th.common.security.annotation.PreAuthorize;
 import com.th.erp.api.ai.dto.AiFeedbackDTO;
 import com.th.erp.api.ai.dto.AiModelConfigDTO;
+import com.th.erp.api.ai.dto.AiReceiptExtractDTO;
 import com.th.erp.api.ai.dto.AiReplenishmentSuggestDTO;
 import com.th.erp.api.ai.dto.AiReportQueryDTO;
 import com.th.erp.api.ai.dto.AiSuggestionRejectDTO;
@@ -13,8 +14,11 @@ import com.th.erp.api.ai.dto.query.AiCallLogQuery;
 import com.th.erp.api.ai.entity.AiCallLog;
 import com.th.erp.api.ai.entity.AiModelConfig;
 import com.th.erp.api.ai.vo.AiReplenishmentSuggestVO;
+import com.th.erp.api.ai.vo.AiReceiptExtractVO;
+import com.th.erp.api.ai.vo.AiReportQueryVO;
 import com.th.erp.api.ai.vo.AiSettlementAnomalyVO;
 import com.th.erp.api.ai.vo.AiSuggestionVO;
+import com.th.erp.api.ai.vo.AiVoucherSuggestVO;
 import com.th.erp.biz.ai.service.AiService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,7 +33,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -47,9 +50,8 @@ public class AiController {
     @PostMapping("/receipts/extract")
     @PreAuthorize("ai:receipt:extract")
     @Operation(summary = "AI-采购收货单识别")
-    public R<Void> extractReceipt(@RequestPart(required = false) MultipartFile file) {
-        service.unavailable();
-        return R.success();
+    public R<AiReceiptExtractVO> extractReceipt(@RequestBody @Valid AiReceiptExtractDTO body) {
+        return R.data(service.extractReceipt(body));
     }
 
     @PostMapping("/replenishments/suggest")
@@ -70,17 +72,15 @@ public class AiController {
     @PostMapping("/reports/query")
     @PreAuthorize("ai:report:query")
     @Operation(summary = "AI-报表问数")
-    public R<Void> reportQuery(@RequestBody @Valid AiReportQueryDTO body) {
-        service.unavailable();
-        return R.success();
+    public R<AiReportQueryVO> reportQuery(@RequestBody @Valid AiReportQueryDTO body) {
+        return R.data(service.reportQuery(body));
     }
 
     @PostMapping("/vouchers/suggest")
     @PreAuthorize("ai:voucher:suggest")
     @Operation(summary = "AI-凭证科目建议")
-    public R<Void> voucherSuggest(@RequestBody @Valid AiVoucherSuggestDTO body) {
-        service.unavailable();
-        return R.success();
+    public R<AiVoucherSuggestVO> voucherSuggest(@RequestBody @Valid AiVoucherSuggestDTO body) {
+        return R.data(service.voucherSuggest(body));
     }
 
     @PostMapping("/suggestions/{id}/accept")

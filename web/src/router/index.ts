@@ -41,6 +41,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'finance/accounts', name: 'finance-accounts', component: () => import('@/views/CrudView.vue'), meta: { title: '会计科目', resource: 'finance/accounts', permission: 'finance:account:pageList' } },
       { path: 'finance/vouchers', name: 'finance-vouchers', component: () => import('@/views/CrudView.vue'), meta: { title: '会计凭证', resource: 'finance/vouchers', permission: 'finance:voucher:pageList' } },
       { path: 'reports', name: 'reports', component: () => import('@/views/ReportView.vue'), meta: { title: '门店报表', permission: 'report:store-sales' } },
+      { path: 'ai', name: 'ai', component: () => import('@/views/AiView.vue'), meta: { title: 'AI 辅助', permission: 'ai:report:query' } },
       { path: 'pos', name: 'pos', component: () => import('@/views/PosView.vue'), meta: { title: 'POS 收银', permission: 'pos:sale:create' } },
     ],
   },
