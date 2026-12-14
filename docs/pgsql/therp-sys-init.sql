@@ -1,112 +1,102 @@
 -- Therp 系统管理初始化数据（PostgreSQL 16）
--- 参考桌面 1.sql 中 MySQL sys_* 数据；仅导入数据，不执行其中的 DROP/CREATE/SET 指令。
+-- 结构参考桌面 1.sql，数据按当前 Therp 连锁零售 ERP 口径重新整理，不照搬旧系统的运维/商户/研发数据。
 -- 依赖 therp-sys.sql 已执行；脚本可重复执行。
+-- 默认租户：000000（与 SysConst.DEFAULT_TENANT 一致，不做多租户）。
 -- 默认账号：admin / 123456（密码为 BCrypt 哈希，与 CryptoUtil 校验规则一致）。
 
 BEGIN;
 
 INSERT INTO sys_tenant (id, code, name, status, create_user, create_time, update_user, update_time, is_deleted)
-VALUES (1656127495437996034, '000000', '运维系统', 1, 1604755687527075842, TIMESTAMPTZ '2023-05-10 10:42:19+08',
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:50:39+08', 0),
-       (2036461068586954754, '756602', '商户后台', 1, 1604755687527075842, TIMESTAMPTZ '2026-03-24 23:12:09+08',
-        1604755687527075842, TIMESTAMPTZ '2026-03-24 23:12:09+08', 0)
-ON CONFLICT (id) DO NOTHING;
+VALUES (1, '000000', '默认租户', 1, 1, TIMESTAMPTZ '2026-12-14 00:00:00+08', 1, TIMESTAMPTZ '2026-12-14 00:00:00+08', 0)
+ON CONFLICT (id) DO UPDATE
+SET code = EXCLUDED.code,
+    name = EXCLUDED.name,
+    status = EXCLUDED.status;
 
 INSERT INTO sys_config (id, tenant_id, name, code, value, is_internal,
                         create_user, create_time, update_user, update_time, is_deleted)
-VALUES (2037330000000000101, '000000', '默认密码', 'SYS_DEFAULT_PASSWORD', '123456', 1,
-        1604755687527075842, TIMESTAMPTZ '2026-03-27 22:30:00+08',
-        1604755687527075842, TIMESTAMPTZ '2026-03-27 22:30:00+08', 0),
-       (2037330000000000102, '000000', '登录图形验证码开关', 'SYS_LOGIN_CAPTCHA_ENABLED', 'true', 1,
-        1604755687527075842, TIMESTAMPTZ '2026-03-27 22:30:00+08',
-        1604755687527075842, TIMESTAMPTZ '2026-03-27 22:30:00+08', 0)
+VALUES (1, '000000', '默认密码', 'SYS_DEFAULT_PASSWORD', '123456', 1, 1, NOW(), 1, NOW(), 0),
+       (2, '000000', '登录验证码开关', 'SYS_LOGIN_CAPTCHA_ENABLED', 'true', 1, 1, NOW(), 1, NOW(), 0),
+       (3, '000000', '报表同步导出上限', 'ERP_REPORT_EXPORT_MAX_ROWS', '10000', 1, 1, NOW(), 1, NOW(), 0),
+       (4, '000000', 'AI 总开关', 'ERP_AI_ENABLED', 'false', 1, 1, NOW(), 1, NOW(), 0),
+       (5, '000000', '离线销售支付方式', 'ERP_OFFLINE_PAYMENT_METHOD', 'CASH', 1, 1, NOW(), 1, NOW(), 0)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO sys_dept (id, tenant_id, parent_id, ancestors, code, name, status, sort,
                       create_user, create_time, update_user, update_time, is_deleted)
-VALUES (1651886721766735873, '000000', 0, NULL, 'HR', '人力资源部', 1, 1,
-        1604755687527075842, TIMESTAMPTZ '2023-04-28 17:51:00+08',
-        1604755687527075842, TIMESTAMPTZ '2026-03-21 15:07:15+08', 0),
-       (1947122268785094658, '000000', 0, NULL, 'CW', '财务部', 1, 2,
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:31:39+08',
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:31:44+08', 0),
-       (1947122356555100162, '000000', 0, NULL, 'JS', '技术部', 1, 3,
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:32:00+08',
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:32:05+08', 0),
-       (1947122440822861825, '000000', 0, NULL, 'SC', '市场部', 1, 4,
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:32:20+08',
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:32:20+08', 0),
-       (1947122504500785153, '000000', 0, NULL, 'SS', '销售部', 1, 5,
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:32:36+08',
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:32:40+08', 0),
-       (1947122620343267329, '000000', 0, NULL, 'RD', '研发部', 1, 6,
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:33:03+08',
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:33:03+08', 0),
-       (1947124125297291265, '000000', 1947122620343267329, '1947122620343267329', 'SRDC', '软件研发中心', 1, 1,
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:39:02+08',
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:39:02+08', 0),
-       (1947125325874868226, '000000', 1947124125297291265, '1947122620343267329,1947124125297291265', 'BDEV', '后端开发组', 1, 1,
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:43:48+08',
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:43:48+08', 0),
-       (1947125427007926273, '000000', 1947124125297291265, '1947122620343267329,1947124125297291265', 'FDEV', '前端开发组', 1, 2,
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:44:12+08',
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:44:12+08', 0),
-       (1947125536223408129, '000000', 1947124125297291265, '1947122620343267329,1947124125297291265', 'MDEV', '移动端开发组', 1, 3,
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:44:38+08',
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:44:38+08', 0),
-       (1947125741438119938, '000000', 1947122356555100162, '1947122356555100162', 'OPS', '运维中心', 1, 1,
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:45:27+08',
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:45:27+08', 0),
-       (1947125868479393793, '000000', 1947122356555100162, '1947122356555100162', 'ISD', '信息安全部', 1, 2,
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:45:58+08',
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:45:58+08', 0),
-       (1947125981503303681, '000000', 1947122356555100162, '1947122356555100162', 'ITS', 'IT支持', 1, 3,
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:46:25+08',
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:46:25+08', 0)
+VALUES (101, '000000', 0, NULL, 'HQ', '总部', 1, 1, 1, NOW(), 1, NOW(), 0),
+       (102, '000000', 101, '101', 'PUR', '采购部', 1, 1, 1, NOW(), 1, NOW(), 0),
+       (103, '000000', 101, '101', 'OPS', '运营部', 1, 2, 1, NOW(), 1, NOW(), 0),
+       (104, '000000', 101, '101', 'FIN', '财务部', 1, 3, 1, NOW(), 1, NOW(), 0),
+       (105, '000000', 101, '101', 'IT', '信息部', 1, 4, 1, NOW(), 1, NOW(), 0),
+       (106, '000000', 101, '101', 'DC', '配送仓', 1, 5, 1, NOW(), 1, NOW(), 0),
+       (107, '000000', 101, '101', 'STORE', '门店', 1, 6, 1, NOW(), 1, NOW(), 0)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO sys_dict (id, tenant_id, parent_id, code, label, value, sort,
                       create_user, create_time, update_user, update_time, is_deleted)
-VALUES (1615182240870256642, '000000', 0, 'SYS_GENDER', '性别', NULL, 1,
-        NULL, TIMESTAMPTZ '2023-01-17 11:00:30+08', NULL, TIMESTAMPTZ '2023-01-17 11:00:30+08', 0),
-       (1615183549589561346, '000000', 0, 'SYS_DISABLE', '禁用状态', NULL, 1,
-        NULL, TIMESTAMPTZ '2023-01-17 11:05:42+08', NULL, TIMESTAMPTZ '2023-01-17 11:34:22+08', 0),
-       (1615184738158788609, '000000', 1615183549589561346, 'SYS_DISABLE', '未禁用', '1', 1,
-        NULL, TIMESTAMPTZ '2023-01-17 11:10:25+08', NULL, TIMESTAMPTZ '2023-01-17 11:10:25+08', 0),
-       (1615184784711368705, '000000', 1615183549589561346, 'SYS_DISABLE', '已禁用', '0', 1,
-        NULL, TIMESTAMPTZ '2023-01-17 11:10:36+08', NULL, TIMESTAMPTZ '2023-01-17 11:11:06+08', 0)
+VALUES (201, '000000', 0, 'SYS_DISABLE', '禁用状态', NULL, 1, 1, NOW(), 1, NOW(), 0),
+       (202, '000000', 201, 'SYS_DISABLE', '正常', '1', 1, 1, NOW(), 1, NOW(), 0),
+       (203, '000000', 201, 'SYS_DISABLE', '禁用', '0', 2, 1, NOW(), 1, NOW(), 0),
+       (211, '000000', 0, 'ERP_PAYMENT_METHOD', '支付方式', NULL, 2, 1, NOW(), 1, NOW(), 0),
+       (212, '000000', 211, 'ERP_PAYMENT_METHOD', '现金', '1', 1, 1, NOW(), 1, NOW(), 0),
+       (213, '000000', 211, 'ERP_PAYMENT_METHOD', '微信', '2', 2, 1, NOW(), 1, NOW(), 0),
+       (214, '000000', 211, 'ERP_PAYMENT_METHOD', '支付宝', '3', 3, 1, NOW(), 1, NOW(), 0),
+       (221, '000000', 0, 'ERP_DIFF_REASON', '差异原因', NULL, 3, 1, NOW(), 1, NOW(), 0),
+       (222, '000000', 221, 'ERP_DIFF_REASON', '现金长短款', 'CASH_DIFF', 1, 1, NOW(), 1, NOW(), 0),
+       (223, '000000', 221, 'ERP_DIFF_REASON', '支付渠道差异', 'PAYMENT_DIFF', 2, 1, NOW(), 1, NOW(), 0),
+       (224, '000000', 221, 'ERP_DIFF_REASON', '收货数量差异', 'RECEIPT_DIFF', 3, 1, NOW(), 1, NOW(), 0),
+       (231, '000000', 0, 'ERP_DOC_STATUS', '单据状态', NULL, 4, 1, NOW(), 1, NOW(), 0),
+       (232, '000000', 231, 'ERP_DOC_STATUS', '草稿', 'DRAFT', 1, 1, NOW(), 1, NOW(), 0),
+       (233, '000000', 231, 'ERP_DOC_STATUS', '待审批', 'PENDING', 2, 1, NOW(), 1, NOW(), 0),
+       (234, '000000', 231, 'ERP_DOC_STATUS', '已审批', 'APPROVED', 3, 1, NOW(), 1, NOW(), 0),
+       (235, '000000', 231, 'ERP_DOC_STATUS', '已过账', 'POSTED', 4, 1, NOW(), 1, NOW(), 0),
+       (236, '000000', 231, 'ERP_DOC_STATUS', '已取消', 'CANCELLED', 5, 1, NOW(), 1, NOW(), 0)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO sys_post (id, tenant_id, code, name, status, sort,
                       create_user, create_time, update_user, update_time, is_deleted)
-VALUES (1659421348215566337, '000000', 'BRDE', '后端研发工程师', 1, 1,
-        1604755687527075842, TIMESTAMPTZ '2023-05-19 12:50:55+08',
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:48:05+08', 0),
-       (1659421438896418817, '000000', 'FRDE', '前端研发工程师', 1, 2,
-        1604755687527075842, TIMESTAMPTZ '2023-05-19 12:51:16+08',
-        1604755687527075842, TIMESTAMPTZ '2025-07-21 10:48:02+08', 0)
+VALUES (301, '000000', 'BUYER', '采购员', 1, 1, 1, NOW(), 1, NOW(), 0),
+       (302, '000000', 'STORE_MANAGER', '门店店长', 1, 2, 1, NOW(), 1, NOW(), 0),
+       (303, '000000', 'CASHIER', '收银员', 1, 3, 1, NOW(), 1, NOW(), 0),
+       (304, '000000', 'WAREHOUSE_KEEPER', '仓库管理员', 1, 4, 1, NOW(), 1, NOW(), 0),
+       (305, '000000', 'FINANCE', '财务专员', 1, 5, 1, NOW(), 1, NOW(), 0),
+       (306, '000000', 'FINANCE_MANAGER', '财务主管', 1, 6, 1, NOW(), 1, NOW(), 0),
+       (307, '000000', 'OPS_MANAGER', '运营主管', 1, 7, 1, NOW(), 1, NOW(), 0),
+       (308, '000000', 'SYSTEM_ADMIN', '系统管理员', 1, 8, 1, NOW(), 1, NOW(), 0),
+       (309, '000000', 'AI_ADMIN', 'AI 管理员', 1, 9, 1, NOW(), 1, NOW(), 0)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO sys_region (id, parent_id, code, name, sort, status,
                         create_user, create_time, update_user, update_time, is_deleted)
-VALUES (1, 0, 'CN', '中国', 1, 1, 1604755687527075842, NOW(), 1604755687527075842, NOW(), 0),
-       (2, 1, 'SH', '上海', 1, 1, 1604755687527075842, NOW(), 1604755687527075842, NOW(), 0)
+VALUES (1, 0, 'HQ', '总部', 1, 1, 1, NOW(), 1, NOW(), 0),
+       (2, 1, 'EAST', '华东区域', 1, 1, 1, NOW(), 1, NOW(), 0),
+       (3, 2, 'SH', '上海', 1, 1, 1, NOW(), 1, NOW(), 0)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO sys_role (id, tenant_id, code, name, status, data_scope, sort, remark,
                       create_user, create_time, update_user, update_time, is_deleted)
 VALUES (0, '000000', 'admin', '超级管理员', 1, 1, 1, '系统内置超级管理员',
-        1604755687527075842, TIMESTAMPTZ '2023-01-18 09:35:49+08',
-        1604755687527075842, TIMESTAMPTZ '2023-01-18 09:36:36+08', 0),
-       (1996485223662026754, '000000', 'user', '普通管理员', 1, 5, 2, '普通管理员',
-        1604755687527075842, TIMESTAMPTZ '2025-12-04 15:42:25+08',
-        1604755687527075842, TIMESTAMPTZ '2025-12-04 15:42:25+08', 0),
-       (2037894266936111105, '000000', 'mch-admin', '商户超级管理员', 1, 1, 3, '商户超级管理员',
-        1604755687527075842, TIMESTAMPTZ '2026-03-28 22:07:10+08',
-        1604755687527075842, TIMESTAMPTZ '2026-03-28 22:08:51+08', 0),
-       (2037894433139601409, '000000', 'mch-user', '商户普通管理员', 1, 5, 4, '商户普通管理员',
-        1604755687527075842, TIMESTAMPTZ '2026-03-28 22:07:50+08',
-        1604755687527075842, TIMESTAMPTZ '2026-03-28 22:08:56+08', 0)
+        1, TIMESTAMPTZ '2026-12-14 00:00:00+08',
+        1, TIMESTAMPTZ '2026-12-14 00:00:00+08', 0),
+       (401, '000000', 'buyer', '采购员', 1, 5, 2, '采购订单与收货跟踪',
+        1, NOW(), 1, NOW(), 0),
+       (402, '000000', 'store_manager', '门店店长', 1, 3, 3, '补货、收货、日结与门店报表',
+        1, NOW(), 1, NOW(), 0),
+       (403, '000000', 'cashier', '收银员', 1, 5, 4, 'POS 开班、销售与退货',
+        1, NOW(), 1, NOW(), 0),
+       (404, '000000', 'warehouse_keeper', '仓库管理员', 1, 5, 5, '库存与调拨出库',
+        1, NOW(), 1, NOW(), 0),
+       (405, '000000', 'finance', '财务专员', 1, 5, 6, '凭证查看与期间维护',
+        1, NOW(), 1, NOW(), 0),
+       (406, '000000', 'finance_manager', '财务主管', 1, 1, 7, '差异审批、凭证过账与反结账',
+        1, NOW(), 1, NOW(), 0),
+       (407, '000000', 'ops_manager', '运营主管', 1, 1, 8, '补货审批与经营分析',
+        1, NOW(), 1, NOW(), 0),
+       (408, '000000', 'system_admin', '系统管理员', 1, 1, 9, '用户、角色、菜单、参数与审计',
+        1, NOW(), 1, NOW(), 0),
+       (409, '000000', 'ai_admin', 'AI 管理员', 1, 1, 10, '模型配置、提示词与调用审计',
+        1, NOW(), 1, NOW(), 0)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO sys_menu (id, tenant_id, parent_id, name, type, icon, path, component, perms,
@@ -162,14 +152,44 @@ SELECT 0, id, 0, NOW(), 0, NOW(), 0 FROM sys_menu
 WHERE tenant_id = '000000' AND is_deleted = 0
 ON CONFLICT (role_id, menu_id) DO NOTHING;
 
+INSERT INTO sys_role_menu (role_id, menu_id, create_user, create_time, update_user, update_time, is_deleted)
+SELECT 402, id, 1, NOW(), 1, NOW(), 0 FROM sys_menu
+WHERE tenant_id = '000000' AND is_deleted = 0 AND path IN ('reports', 'settlements')
+ON CONFLICT (role_id, menu_id) DO NOTHING;
+
+INSERT INTO sys_role_menu (role_id, menu_id, create_user, create_time, update_user, update_time, is_deleted)
+SELECT 403, id, 1, NOW(), 1, NOW(), 0 FROM sys_menu
+WHERE tenant_id = '000000' AND is_deleted = 0 AND path = 'pos'
+ON CONFLICT (role_id, menu_id) DO NOTHING;
+
+INSERT INTO sys_role_menu (role_id, menu_id, create_user, create_time, update_user, update_time, is_deleted)
+SELECT 405, id, 1, NOW(), 1, NOW(), 0 FROM sys_menu
+WHERE tenant_id = '000000' AND is_deleted = 0 AND (path LIKE 'finance/%' OR path = 'reports')
+ON CONFLICT (role_id, menu_id) DO NOTHING;
+
+INSERT INTO sys_role_menu (role_id, menu_id, create_user, create_time, update_user, update_time, is_deleted)
+SELECT 407, id, 1, NOW(), 1, NOW(), 0 FROM sys_menu
+WHERE tenant_id = '000000' AND is_deleted = 0 AND (path LIKE 'replenishment/%' OR path = 'reports')
+ON CONFLICT (role_id, menu_id) DO NOTHING;
+
+INSERT INTO sys_role_menu (role_id, menu_id, create_user, create_time, update_user, update_time, is_deleted)
+SELECT 408, id, 1, NOW(), 1, NOW(), 0 FROM sys_menu
+WHERE tenant_id = '000000' AND is_deleted = 0 AND path LIKE 'system/%'
+ON CONFLICT (role_id, menu_id) DO NOTHING;
+
+INSERT INTO sys_role_menu (role_id, menu_id, create_user, create_time, update_user, update_time, is_deleted)
+SELECT 409, id, 1, NOW(), 1, NOW(), 0 FROM sys_menu
+WHERE tenant_id = '000000' AND is_deleted = 0 AND path = 'ai'
+ON CONFLICT (role_id, menu_id) DO NOTHING;
+
 INSERT INTO sys_user (id, tenant_id, account, password, nickname, avatar, email, phone,
                       birthday, gender, address, is_super, status, dept_id, post_id, oauth_id,
                       create_user, create_time, update_user, update_time, is_deleted)
-VALUES (1604755687527075842, '000000', 'admin',
+VALUES (1, '000000', 'admin',
         '$2a$10$FVp3oZZw.ZieFANbGZIqxONAx84lS9/lxGJBs7lcUEXMskwtS3Z6S',
         '超级管理员', NULL, NULL, NULL, NULL, 1, NULL, 1, 1,
-        NULL, NULL, NULL, 1604755687527075842, TIMESTAMPTZ '2022-12-19 16:29:05+08',
-        1604755687527075842, TIMESTAMPTZ '2023-05-21 14:42:54+08', 0)
+        NULL, NULL, NULL, 1, TIMESTAMPTZ '2026-12-14 00:00:00+08',
+        1, TIMESTAMPTZ '2026-12-14 00:00:00+08', 0)
 ON CONFLICT (id) DO UPDATE
 SET tenant_id = EXCLUDED.tenant_id,
     account = EXCLUDED.account,
@@ -180,7 +200,7 @@ SET tenant_id = EXCLUDED.tenant_id,
     is_deleted = EXCLUDED.is_deleted;
 
 INSERT INTO sys_user_role (user_id, role_id, create_user, create_time, update_user, update_time, is_deleted)
-VALUES (1604755687527075842, 0, 1604755687527075842, NOW(), 1604755687527075842, NOW(), 0)
+VALUES (1, 0, 1, NOW(), 1, NOW(), 0)
 ON CONFLICT (user_id, role_id) DO NOTHING;
 
 COMMIT;
