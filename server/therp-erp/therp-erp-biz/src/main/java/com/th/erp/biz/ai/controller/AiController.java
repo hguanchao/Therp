@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.th.common.core.http.R;
 import com.th.common.security.annotation.PreAuthorize;
 import com.th.erp.api.ai.dto.AiFeedbackDTO;
-import com.th.erp.api.ai.dto.AiModelConfigDTO;
 import com.th.erp.api.ai.dto.AiReceiptExtractDTO;
 import com.th.erp.api.ai.dto.AiReplenishmentSuggestDTO;
 import com.th.erp.api.ai.dto.AiReportQueryDTO;
@@ -12,7 +11,6 @@ import com.th.erp.api.ai.dto.AiSuggestionRejectDTO;
 import com.th.erp.api.ai.dto.AiVoucherSuggestDTO;
 import com.th.erp.api.ai.dto.query.AiCallLogQuery;
 import com.th.erp.api.ai.entity.AiCallLog;
-import com.th.erp.api.ai.entity.AiModelConfig;
 import com.th.erp.api.ai.vo.AiReplenishmentSuggestVO;
 import com.th.erp.api.ai.vo.AiReceiptExtractVO;
 import com.th.erp.api.ai.vo.AiReportQueryVO;
@@ -28,13 +26,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 /**
  * AI 辅助接口
@@ -111,19 +106,5 @@ public class AiController {
     @Operation(summary = "AI-调用日志")
     public R<IPage<AiCallLog>> callLogs(@ModelAttribute AiCallLogQuery query) {
         return R.data(service.callLogs(query));
-    }
-
-    @GetMapping("/config")
-    @PreAuthorize("ai:config:pageList")
-    @Operation(summary = "AI-模型配置列表")
-    public R<List<AiModelConfig>> configs() {
-        return R.data(service.configs());
-    }
-
-    @PutMapping("/config")
-    @PreAuthorize("ai:config:save")
-    @Operation(summary = "AI-保存模型配置")
-    public R<AiModelConfig> saveConfig(@RequestBody @Valid AiModelConfigDTO body) {
-        return R.data(service.saveConfig(body));
     }
 }

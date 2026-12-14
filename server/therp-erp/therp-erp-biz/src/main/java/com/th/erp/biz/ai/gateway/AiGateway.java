@@ -3,7 +3,6 @@ package com.th.erp.biz.ai.gateway;
 import com.th.common.core.exception.ServiceException;
 import com.th.common.core.utils.JsonUtil;
 import com.th.common.core.utils.StrUtil;
-import com.th.erp.api.ai.entity.AiModelConfig;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
@@ -13,13 +12,15 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Map;
+import java.net.http.HttpTimeoutException;
+import java.util.concurrent.TimeoutException;
+import tools.jackson.core.type.TypeReference;
 
 /**
  * Spring AI 模型网关
  *
  * <p>模型连接统一使用 Spring AI 标准配置 {@code spring.ai.openai.*}；
- * 场景配置只控制业务开关。未配置、超时和输出不合法分别映射为
- * AI_001、AI_002 和 AI_003。
+ * 未配置、超时和输出不合法分别映射为 AI_001、AI_002 和 AI_003。
  */
 @Slf4j
 @Component
@@ -40,11 +41,7 @@ public class AiGateway {
         return StrUtil.isNotBlank(apiKey);
     }
 
-    public Map<String, Object> call(AiModelConfig config, String systemPrompt, String userPrompt,
-                                    List<String> allowedFields) {
-        if (config == null || config.getStatus() != 1) {
-            throw new ServiceException(AI_NOT_CONFIGURED, "AI 模型未配置或已关闭，请手工完成当前操作");
-        }
+    public Map<String, Object> call(String systemPrompt, String userPrompt, List<String> allowedFields) {
         if (!isConfigured()) {
             throw new ServiceException(AI_NOT_CONFIGURED, "AI 模型未配置或已关闭，请手工完成当前操作");
         }
@@ -69,8 +66,8 @@ public class AiGateway {
         Throwable cause = error;
         while (cause != null) {
             String message = cause.getMessage();
-            if (cause instanceof java.net.http.HttpTimeoutException
-                    || cause instanceof java.util.concurrent.TimeoutException
+            if (cause instanceof HttpTimeoutException
+                    || cause instanceof TimeoutException
                     || (message != null && message.toLowerCase().contains("timeout"))) {
                 return true;
             }
@@ -82,7 +79,7 @@ public class AiGateway {
     private Map<String, Object> parseObject(String response, List<String> allowedFields) {
         try {
             var node = JsonUtil.readTree(response);
-            Map<String, Object> result = JsonUtil.toBean(node, new tools.jackson.core.type.TypeReference<>() {
+            Map<String, Object> result = JsonUtil.toBean(node, new TypeReference<>() {
             });
             if (result == null) {
                 throw new IllegalArgumentException("empty output");
