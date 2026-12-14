@@ -9,15 +9,15 @@ spring:
   cloud:
     nacos:
       config:
-        server-addr: ${THERP_NACOS_ADDR:127.0.0.1:8848}
-        namespace: ${THERP_NACOS_NAMESPACE:${spring.profiles.active}}
-        username: ${THERP_NACOS_USERNAME:nacos}
-        password: ${THERP_NACOS_PASSWORD:123456}
+        server-addr: 127.0.0.1:8848
+        namespace: dev
+        username: nacos
+        password: 123456
       discovery:
-        server-addr: ${THERP_NACOS_ADDR:127.0.0.1:8848}
-        namespace: ${THERP_NACOS_NAMESPACE:${spring.profiles.active}}
-        username: ${THERP_NACOS_USERNAME:nacos}
-        password: ${THERP_NACOS_PASSWORD:123456}
+        server-addr: 127.0.0.1:8848
+        namespace: dev
+        username: nacos
+        password: 123456
   config:
     import:
       - nacos:application.yaml?group=DEFAULT_GROUP&refreshEnabled=true
@@ -25,4 +25,4 @@ spring:
 
 logging:
   file:
-    name: ${THERP_LOG_DIR:./logs}/${spring.application.name}.log
+    name: ./logs/therp-system.log
