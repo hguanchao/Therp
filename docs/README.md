@@ -9,6 +9,7 @@
 - [需求规格说明书](需求文档.md)
 - [开发设计说明书](开发设计文档.md)
 - [系统管理表结构（PostgreSQL）](pgsql/therp-sys.sql)
+- [系统管理初始化数据（PostgreSQL）](pgsql/therp-sys-init.sql)
 - [ERP 业务表结构（PostgreSQL）](pgsql/therp-erp.sql)
 - [ERP 演示初始化数据（PostgreSQL）](pgsql/therp-erp-init.sql)
 - [ERP Nacos 配置示例](nacos/therp-erp.yaml)
@@ -35,7 +36,7 @@
 ## 本地启动
 
 1. 准备 PostgreSQL 16、Redis 和 Nacos。
-2. 依次执行 `docs/pgsql/therp-sys.sql`、`docs/pgsql/therp-erp.sql`；联调环境可再执行 `docs/pgsql/therp-erp-init.sql`。
+2. 依次执行 `docs/pgsql/therp-sys.sql`、`docs/pgsql/therp-sys-init.sql`、`docs/pgsql/therp-erp.sql`；联调环境可再执行 `docs/pgsql/therp-erp-init.sql`。
 3. 在 Nacos 导入 `docs/nacos` 下配置，确认 `therp-erp.yaml` 的数据库类型为 `postgresql`。
 4. 在 `server` 目录执行 `mvn -DskipTests clean package`，启动 `therp-erp`（默认端口 `9103`）。
 5. 网关按服务名路由，外部访问前缀为 `/therp-erp`。
