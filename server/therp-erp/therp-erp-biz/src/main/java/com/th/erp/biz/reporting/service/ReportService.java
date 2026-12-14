@@ -6,6 +6,7 @@ import com.th.common.core.utils.JsonUtil;
 import com.th.common.core.utils.ObjUtil;
 import com.th.common.core.utils.PoiUtil;
 import com.th.common.security.utils.AuthUtil;
+import com.th.common.security.model.AuthUser;
 import com.th.erp.api.common.constant.ErpStatus;
 import com.th.erp.api.reporting.dto.AsyncExportResultDTO;
 import com.th.erp.api.reporting.dto.ReportExportDTO;
@@ -20,19 +21,24 @@ import com.th.erp.api.reporting.vo.StoreSalesReportVO;
 import com.th.erp.biz.reporting.mapper.ReportMapper;
 import com.th.erp.biz.reporting.mapper.RptExportTaskMapper;
 import com.th.erp.biz.reporting.storage.ReportExportStorage;
+import com.th.erp.biz.platform.service.DataScopeService;
 import com.alibaba.excel.EasyExcel;
 import com.alibaba.excel.ExcelWriter;
 import com.alibaba.excel.write.metadata.WriteSheet;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.scheduling.annotation.Scheduled;
 
 import java.io.IOException;
 import java.io.OutputStream;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 
 /**
  * 门店报表查询与导出
@@ -45,6 +51,7 @@ public class ReportService {
     private final RptExportTaskMapper exportTaskMapper;
     private final ReportExportStorage storage;
     private final ReportExportWorker exportWorker;
+    private final DataScopeService dataScopeService;
     private final ThreadLocal<Integer> exportRowCount = new ThreadLocal<>();
 
     public List<StoreSalesReportVO> storeSales(ReportQuery query) {
@@ -142,9 +149,18 @@ public class ReportService {
     }
 
     public void exportAsync(Long taskId, ReportExportDTO query) {
+        RptExportTask started = exportTaskMapper.selectById(taskId);
+        if (started == null) {
+            return;
+        }
+        started.setStatus(ErpStatus.ReportExportStatus.RUNNING);
+        started.setStartedAt(new Date());
+        exportTaskMapper.updateById(started);
         try {
+            normalize(query);
             String filePath = storage.save(taskId, output -> writeExcel(query, output));
-            RptExportTask task = exportTaskMapper.selectById(taskId);
+            RptExportTask task = new RptExportTask();
+            task.setId(taskId);
             task.setStatus(ErpStatus.ReportExportStatus.SUCCESS);
             task.setFilePath(filePath);
             task.setFileName("report-" + query.getReportType() + "-"
@@ -153,7 +169,8 @@ public class ReportService {
             task.setFinishedAt(new Date());
             exportTaskMapper.updateById(task);
         } catch (Exception e) {
-            RptExportTask task = exportTaskMapper.selectById(taskId);
+            RptExportTask task = new RptExportTask();
+            task.setId(taskId);
             task.setStatus(ErpStatus.ReportExportStatus.FAILED);
             task.setErrorMsg(e.getMessage() == null ? "异步导出失败" : e.getMessage());
             task.setFinishedAt(new Date());
@@ -169,14 +186,49 @@ public class ReportService {
         task.setCompanyId(query.getCompanyId());
         task.setUserId(AuthUtil.getUserId());
         task.setReportType(query.getReportType());
-        task.setQueryParams(JsonUtil.toJson(query));
+        ReportExportDTO persisted = new ReportExportDTO();
+        persisted.setCompanyId(query.getCompanyId());
+        persisted.setStoreId(query.getStoreId());
+        persisted.setProductId(query.getProductId());
+        persisted.setStartDate(query.getStartDate());
+        persisted.setEndDate(query.getEndDate());
+        persisted.setExpiryWarnOnly(query.getExpiryWarnOnly());
+        persisted.setDiffOnly(query.getDiffOnly());
+        persisted.setReportType(query.getReportType());
+        task.setQueryParams(JsonUtil.toJson(persisted));
         task.setStatus(ErpStatus.ReportExportStatus.PENDING);
         exportTaskMapper.insert(task);
-        exportWorker.execute(task.getId(), query);
         AsyncExportResultDTO result = new AsyncExportResultDTO();
         result.setTaskId(task.getId());
         result.setStatus(task.getStatus());
+        exportWorker.execute(task.getId(), query);
         return result;
+    }
+
+    @Scheduled(fixedDelay = 30000L)
+    public void recoverExportTasks() {
+        Set<Long> recovered = new HashSet<>();
+        List<RptExportTask> pending = exportTaskMapper.selectList(
+                Wrappers.<RptExportTask>lambdaQuery()
+                        .in(RptExportTask::getStatus,
+                                ErpStatus.ReportExportStatus.PENDING,
+                                ErpStatus.ReportExportStatus.RUNNING)
+                        .lt(RptExportTask::getCreateTime,
+                                new Date(System.currentTimeMillis() - 60000L)));
+        for (RptExportTask task : pending) {
+            ReportExportDTO query = JsonUtil.toBean(task.getQueryParams(), ReportExportDTO.class);
+            if (query == null) {
+                task.setStatus(ErpStatus.ReportExportStatus.FAILED);
+                task.setErrorMsg("导出参数缺失");
+                task.setFinishedAt(new Date());
+                exportTaskMapper.updateById(task);
+                continue;
+            }
+            if (!recovered.add(task.getId())) {
+                continue;
+            }
+            exportWorker.execute(task.getId(), query);
+        }
     }
 
     public RptExportTask exportTask(Long taskId) {
@@ -246,6 +298,16 @@ public class ReportService {
         if (query.getCompanyId() == null) {
             throw new ServiceException("所属公司不能为空");
         }
+        AuthUser user = AuthUtil.getUser();
+        dataScopeService.requireCompany(query.getCompanyId());
+        if (query.getStoreId() != null) {
+            dataScopeService.requireStore(query.getStoreId());
+        }
+        Set<Long> companyIds = Set.of(query.getCompanyId());
+        Set<Long> storeIds = dataScopeService.isUnrestricted(user)
+                ? Set.of() : dataScopeService.deptIds(user);
+        query.setAllowedCompanyIds(companyIds);
+        query.setAllowedStoreIds(storeIds);
         LocalDate end = query.getEndDate() == null ? LocalDate.now() : toLocalDate(query.getEndDate());
         LocalDate start = query.getStartDate() == null ? end.minusDays(29) : toLocalDate(query.getStartDate());
         if (start.isAfter(end)) {

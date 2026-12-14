@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import static com.th.common.jdbc.provider.Page.create;
 
 /**
  * 会计凭证查询与操作服务实现
@@ -45,18 +46,13 @@ public class FinVoucherServiceImpl extends ServiceImpl<FinVoucherMapper, FinVouc
         FinVoucherWrapper wrapper = FinVoucherWrapper.build();
         LambdaQueryWrapper<FinVoucher> lambda = wrapper.lambda(query);
         if (query.getAccountId() != null) {
-            List<Long> voucherIds = lineMapper.selectList(Wrappers.<FinVoucherLine>lambdaQuery()
-                            .eq(FinVoucherLine::getAccountId, query.getAccountId()))
-                    .stream()
-                    .map(FinVoucherLine::getVoucherId)
-                    .distinct()
-                    .toList();
+            List<Long> voucherIds = lineMapper.listVoucherIdsByAccountId(query.getAccountId());
             if (voucherIds.isEmpty()) {
                 return new Page<>(query.getCurrent(), query.getSize(), 0);
             }
             lambda.in(FinVoucher::getId, voucherIds);
         }
-        return wrapper.pageVo(page(com.th.common.jdbc.provider.Page.create(query), lambda));
+        return wrapper.pageVo(page(create(query), lambda));
     }
 
     @Override
@@ -66,9 +62,7 @@ public class FinVoucherServiceImpl extends ServiceImpl<FinVoucherMapper, FinVouc
             throw new ServiceException("会计凭证不存在");
         }
         FinVoucherVO vo = BeanUtil.copy(voucher, FinVoucherVO.class);
-        List<FinVoucherLine> lines = lineMapper.selectList(Wrappers.<FinVoucherLine>lambdaQuery()
-                .eq(FinVoucherLine::getVoucherId, id)
-                .orderByAsc(FinVoucherLine::getLineNo));
+        List<FinVoucherLine> lines = lineMapper.listByVoucherId(id);
         Map<Long, FinAccount> accounts = accountMapper.selectBatchIds(lines.stream()
                         .map(FinVoucherLine::getAccountId)
                         .distinct()

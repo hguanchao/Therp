@@ -6,10 +6,14 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.InputStream;
+import java.net.URLEncoder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.charset.StandardCharsets;
+import java.util.function.Consumer;
 
 /**
  * 报表导出文件本地存储
@@ -20,7 +24,7 @@ public class ReportExportStorage {
     @Value("${therp.report.export-dir:${java.io.tmpdir}/therp-reports}")
     private String exportDir;
 
-    public String save(Long taskId, java.util.function.Consumer<java.io.OutputStream> writer) {
+    public String save(Long taskId, Consumer<OutputStream> writer) {
         Path directory = Path.of(exportDir);
         Path file = directory.resolve("report-" + taskId + ".xlsx");
         try {
@@ -39,7 +43,7 @@ public class ReportExportStorage {
         if (!Files.exists(file) || !file.toAbsolutePath().startsWith(Path.of(exportDir).toAbsolutePath())) {
             throw new ServiceException("报表文件不存在或已过期");
         }
-        String encoded = java.net.URLEncoder.encode(fileName, java.nio.charset.StandardCharsets.UTF_8)
+        String encoded = URLEncoder.encode(fileName, StandardCharsets.UTF_8)
                 .replace("+", "%20");
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setHeader("Content-Disposition", "attachment;filename*=UTF-8''" + encoded);

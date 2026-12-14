@@ -2,6 +2,7 @@ package com.th.erp.biz.retail.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.th.common.core.http.R;
+import com.th.common.cache.annotation.Idempotent;
 import com.th.common.security.annotation.PreAuthorize;
 import com.th.erp.api.retail.dto.PosReturnDTO;
 import com.th.erp.api.retail.dto.PosSaleDTO;
@@ -84,6 +85,7 @@ public class PosController {
 
     @PostMapping("/sales")
     @PreAuthorize("pos:sale:create")
+    @Idempotent(key = "#body.storeId + ':' + #body.clientSaleId", ttl = 300, message = "该销售单正在处理或已提交")
     @Operation(summary = "POS-提交销售")
     public R<PosSalePostVO> createSale(@RequestBody @Valid PosSaleDTO body) {
         return R.data(saleService.createSale(body, false));
@@ -91,6 +93,7 @@ public class PosController {
 
     @PostMapping("/sales/return")
     @PreAuthorize("pos:sale:return")
+    @Idempotent(key = "#body.storeId + ':' + #body.clientSaleId", ttl = 300, message = "该退货单正在处理或已提交")
     @Operation(summary = "POS-退货")
     public R<PosSalePostVO> createReturn(@RequestBody @Valid PosReturnDTO body) {
         return R.data(saleService.createReturn(body, false));
@@ -98,6 +101,7 @@ public class PosController {
 
     @PostMapping("/sales/sync")
     @PreAuthorize("pos:sale:sync")
+    @Idempotent(header = "Idempotency-Key", ttl = 300, message = "该离线同步批次正在处理或已提交")
     @Operation(summary = "POS-离线销售批量同步")
     public R<PosSaleSyncResultVO> sync(@RequestBody @Valid List<PosSaleDTO> body) {
         return R.data(saleSyncService.sync(body));

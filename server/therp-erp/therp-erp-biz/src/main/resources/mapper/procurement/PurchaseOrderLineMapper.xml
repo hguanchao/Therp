@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.th.erp.biz.procurement.mapper.PurchaseOrderLineMapper">
+
+    <delete id="deleteByOrderId">
+        DELETE FROM pur_order_line WHERE order_id = #{orderId}
+    </delete>
+
+    <select id="listByOrderId" resultType="com.th.erp.api.procurement.entity.PurchaseOrderLine">
+        SELECT * FROM pur_order_line
+        WHERE order_id = #{orderId} AND is_deleted = 0
+        ORDER BY line_no
+    </select>
+
+</mapper>

@@ -9,7 +9,7 @@ import com.th.erp.api.finance.entity.FinAccount;
 import com.th.erp.api.finance.entity.FinPeriod;
 import com.th.erp.api.finance.entity.FinVoucher;
 import com.th.erp.api.finance.entity.FinVoucherLine;
-import com.th.erp.biz.common.util.ErpAmountUtil;
+import com.th.erp.biz.common.util.AmountUtil;
 import com.th.erp.biz.finance.mapper.FinAccountMapper;
 import com.th.erp.biz.finance.mapper.FinPeriodMapper;
 import com.th.erp.biz.finance.mapper.FinVoucherLineMapper;
@@ -51,15 +51,15 @@ public class VoucherService {
             return existing;
         }
         List<VoucherLineSpec> lines = specs.stream()
-                .filter(spec -> ErpAmountUtil.nvl(spec.debit()).signum() != 0
-                        || ErpAmountUtil.nvl(spec.credit()).signum() != 0)
+                .filter(spec -> AmountUtil.nvl(spec.debit()).signum() != 0
+                        || AmountUtil.nvl(spec.credit()).signum() != 0)
                 .toList();
         if (lines.isEmpty()) {
             throw new ServiceException("凭证分录不能为空");
         }
-        BigDecimal totalDebit = lines.stream().map(spec -> ErpAmountUtil.nvl(spec.debit()))
+        BigDecimal totalDebit = lines.stream().map(spec -> AmountUtil.nvl(spec.debit()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal totalCredit = lines.stream().map(spec -> ErpAmountUtil.nvl(spec.credit()))
+        BigDecimal totalCredit = lines.stream().map(spec -> AmountUtil.nvl(spec.credit()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         if (totalDebit.compareTo(totalCredit) != 0) {
             throw new ServiceException("凭证借贷不平衡");
@@ -93,8 +93,8 @@ public class VoucherService {
             line.setLineNo(lineNo++);
             line.setAccountId(spec.accountId());
             line.setSummary(spec.summary());
-            line.setDebit(ErpAmountUtil.nvl(spec.debit()));
-            line.setCredit(ErpAmountUtil.nvl(spec.credit()));
+            line.setDebit(AmountUtil.nvl(spec.debit()));
+            line.setCredit(AmountUtil.nvl(spec.credit()));
             line.setStoreId(spec.storeId());
             line.setProductId(spec.productId());
             voucherLineMapper.insert(line);
@@ -121,7 +121,7 @@ public class VoucherService {
         voucher.setStatus(ErpStatus.Voucher.POSTED);
         voucher.setPostedAt(new Date());
         voucher.setPostedBy(AuthUtil.getUserId());
-        voucher.setVersion(ErpAmountUtil.nvl(BigDecimal.valueOf(voucher.getVersion() == null ? 0 : voucher.getVersion()))
+        voucher.setVersion(AmountUtil.nvl(BigDecimal.valueOf(voucher.getVersion() == null ? 0 : voucher.getVersion()))
                 .intValue() + 1);
         voucherMapper.updateById(voucher);
         return voucher;
@@ -136,8 +136,7 @@ public class VoucherService {
         if (original.getStatus() != ErpStatus.Voucher.POSTED) {
             throw new ServiceException("仅已过账凭证可以红冲");
         }
-        List<FinVoucherLine> originalLines = voucherLineMapper.selectList(
-                Wrappers.<FinVoucherLine>lambdaQuery().eq(FinVoucherLine::getVoucherId, id));
+        List<FinVoucherLine> originalLines = voucherLineMapper.listByVoucherId(id);
         List<VoucherLineSpec> reverseLines = new ArrayList<>();
         for (FinVoucherLine line : originalLines) {
             reverseLines.add(new VoucherLineSpec(line.getAccountId(),

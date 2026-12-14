@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.th.erp.biz.settlement.mapper.PaymentStatementMapper">
+
+    <select id="countByMethodTransactionNo" resultType="long">
+        SELECT count(*) FROM set_payment_statement
+        WHERE payment_method = #{query.method}
+          AND transaction_no = #{query.transactionNo}
+          AND is_deleted = 0
+    </select>
+
+    <select id="listByStoreDate" resultType="com.th.erp.api.settlement.entity.PaymentStatement">
+        SELECT * FROM set_payment_statement
+        WHERE store_id = #{query.storeId}
+          AND biz_date = #{query.bizDate}
+          AND is_deleted = 0
+        ORDER BY id
+    </select>
+
+</mapper>

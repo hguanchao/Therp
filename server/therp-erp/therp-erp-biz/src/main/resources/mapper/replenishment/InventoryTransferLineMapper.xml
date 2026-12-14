@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.th.erp.biz.replenishment.mapper.InventoryTransferLineMapper">
+
+    <delete id="deleteByTransferId">
+        DELETE FROM inv_transfer_line WHERE transfer_id = #{transferId}
+    </delete>
+
+    <select id="inTransitQty" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(l.qty - l.received_qty), 0)
+        FROM inv_transfer_line l
+        JOIN inv_transfer t ON t.id = l.transfer_id
+        WHERE t.to_store_id = #{query.storeId}
+          AND l.product_id = #{query.productId}
+          AND t.status IN (2, 3)
+          AND t.is_deleted = 0
+          AND l.is_deleted = 0
+    </select>
+
+    <select id="pageInTransit" resultType="com.th.erp.api.replenishment.vo.InTransitVO">
+        SELECT t.to_store_id,
+               l.product_id,
+               p.code AS product_code,
+               p.name AS product_name,
+               t.id AS transfer_id,
+               t.transfer_no,
+               t.request_id,
+               SUM(l.qty) AS shipped_qty,
+               SUM(l.received_qty) AS received_qty,
+               SUM(l.qty - l.received_qty) AS in_transit_qty
+        FROM inv_transfer_line l
+        JOIN inv_transfer t ON t.id = l.transfer_id
+        JOIN md_product p ON p.id = l.product_id
+        WHERE t.status IN (2, 3)
+          AND t.is_deleted = 0
+          AND l.is_deleted = 0
+        <if test="query.storeId != null"> AND t.to_store_id = #{query.storeId}</if>
+        <if test="query.requestId != null"> AND t.request_id = #{query.requestId}</if>
+        <if test="query.productId != null"> AND l.product_id = #{query.productId}</if>
+        GROUP BY t.to_store_id, l.product_id, p.code, p.name, t.id, t.transfer_no, t.request_id
+        ORDER BY t.id DESC
+    </select>
+
+    <select id="listByTransferId" resultType="com.th.erp.api.replenishment.entity.InventoryTransferLine">
+        SELECT * FROM inv_transfer_line
+        WHERE transfer_id = #{transferId} AND is_deleted = 0
+        ORDER BY line_no
+    </select>
+
+</mapper>

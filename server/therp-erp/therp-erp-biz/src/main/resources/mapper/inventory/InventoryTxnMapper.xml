@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.th.erp.biz.inventory.mapper.InventoryTxnMapper">
+
+    <select id="countOutboundAfter" resultType="long">
+        <![CDATA[
+        SELECT COUNT(1)
+        FROM inv_txn
+        WHERE warehouse_id = #{query.warehouseId}
+          AND product_id = #{query.productId}
+          AND batch_id = #{query.batchId}
+          AND txn_type = 2
+          AND biz_type <> 2
+          AND create_time >= #{query.after}
+          AND is_deleted = 0
+        ]]>
+    </select>
+
+    <select id="listByBiz" resultType="com.th.erp.api.inventory.entity.InventoryTxn">
+        SELECT * FROM inv_txn
+        WHERE biz_type = #{query.bizType}
+          AND biz_id = #{query.bizId}
+          AND is_deleted = 0
+        ORDER BY id
+    </select>
+
+</mapper>

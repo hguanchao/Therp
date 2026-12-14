@@ -26,7 +26,7 @@ import com.th.erp.api.replenishment.entity.ReplenishmentRequest;
 import com.th.erp.api.replenishment.entity.ReplenishmentRequestLine;
 import com.th.erp.api.replenishment.vo.InventoryTransferVO;
 import com.th.erp.api.replenishment.vo.ReplenishmentRequestVO;
-import com.th.erp.biz.common.util.ErpAmountUtil;
+import com.th.erp.biz.common.util.AmountUtil;
 import com.th.erp.biz.inventory.service.InventoryService;
 import com.th.erp.biz.inventory.mapper.InventoryBatchMapper;
 import com.th.erp.biz.masterdata.service.ICompanyService;
@@ -53,7 +53,10 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * 补货申请服务实现
@@ -90,9 +93,7 @@ public class ReplenishmentRequestServiceImpl
             throw new ServiceException("补货申请不存在");
         }
         ReplenishmentRequestVO vo = BeanUtil.copy(request, ReplenishmentRequestVO.class);
-        vo.setLines(BeanUtil.copy(lineMapper.selectList(Wrappers.<ReplenishmentRequestLine>lambdaQuery()
-                .eq(ReplenishmentRequestLine::getRequestId, id)
-                .orderByAsc(ReplenishmentRequestLine::getLineNo)), ReplenishmentRequestVO.Line.class));
+        vo.setLines(BeanUtil.copy(lineMapper.listByRequestId(id), ReplenishmentRequestVO.Line.class));
         return vo;
     }
 
@@ -149,7 +150,10 @@ public class ReplenishmentRequestServiceImpl
                 throw new ServiceException("补货明细存在重复商品");
             }
             BigDecimal currentQty = inventoryService.availableQty(storeWarehouse.getId(), line.getProductId());
-            BigDecimal inTransitQty = transferLineMapper.inTransitQty(request.getStoreId(), line.getProductId());
+            InventoryTransferLineMapper.TransferLineQuery inTransitQuery = new InventoryTransferLineMapper.TransferLineQuery();
+            inTransitQuery.setStoreId(request.getStoreId());
+            inTransitQuery.setProductId(line.getProductId());
+            BigDecimal inTransitQty = transferLineMapper.inTransitQty(inTransitQuery);
             BigDecimal suggestedQty = line.getRequestQty().subtract(currentQty).subtract(inTransitQty);
             if (suggestedQty.signum() < 0) {
                 suggestedQty = BigDecimal.ZERO;
@@ -200,12 +204,10 @@ public class ReplenishmentRequestServiceImpl
         if (request.getStatus() != ErpStatus.Replenishment.SUBMITTED) {
             throw new ServiceException("仅已提交补货申请可以审批");
         }
-        List<ReplenishmentRequestLine> lines = lineMapper.selectList(
-                Wrappers.<ReplenishmentRequestLine>lambdaQuery()
-                        .eq(ReplenishmentRequestLine::getRequestId, id));
+        List<ReplenishmentRequestLine> lines = lineMapper.listByRequestId(id);
         Map<Long, BigDecimal> approved = new HashMap<>();
         if (body != null && body.getLines() != null) {
-            Set<Long> lineIds = lines.stream().map(ReplenishmentRequestLine::getId).collect(java.util.stream.Collectors.toSet());
+            Set<Long> lineIds = lines.stream().map(ReplenishmentRequestLine::getId).collect(Collectors.toSet());
             for (ReplenishmentApproveDTO.Line line : body.getLines()) {
                 if (!lineIds.contains(line.getLineId())) {
                     throw new ServiceException("补货明细不属于当前补货申请");
@@ -250,10 +252,7 @@ public class ReplenishmentRequestServiceImpl
         Warehouse fromWarehouse = resolveDistributionWarehouse(request.getCompanyId(),
                 body == null ? null : body.getFromWarehouseId());
         Warehouse toWarehouse = storeWarehouse(request.getStoreId());
-        List<ReplenishmentRequestLine> lines = lineMapper.selectList(
-                Wrappers.<ReplenishmentRequestLine>lambdaQuery()
-                        .eq(ReplenishmentRequestLine::getRequestId, id)
-                        .orderByAsc(ReplenishmentRequestLine::getLineNo));
+        List<ReplenishmentRequestLine> lines = lineMapper.listByRequestId(id);
         Map<Long, Long> batchSelections = new HashMap<>();
         if (body != null && body.getLines() != null) {
             for (ReplenishmentShipDTO.Line line : body.getLines()) {
@@ -281,7 +280,7 @@ public class ReplenishmentRequestServiceImpl
         int lineNo = 1;
         boolean anyShipped = false;
         for (ReplenishmentRequestLine line : lines) {
-            BigDecimal qty = ErpAmountUtil.nvl(line.getApprovedQty());
+            BigDecimal qty = AmountUtil.nvl(line.getApprovedQty());
             if (qty.signum() <= 0) {
                 continue;
             }
@@ -297,7 +296,7 @@ public class ReplenishmentRequestServiceImpl
                 transferLine.setQty(allocation.qty());
                 transferLine.setReceivedQty(BigDecimal.ZERO);
                 transferLine.setUnitCost(allocation.balance().getUnitCost());
-                transferLine.setAmount(ErpAmountUtil.amount(allocation.qty(),
+                transferLine.setAmount(AmountUtil.amount(allocation.qty(),
                         allocation.balance().getUnitCost()));
                 transferLineMapper.insert(transferLine);
                 InventoryService.DecreaseResult result = inventoryService.decrease(request.getCompanyId(),
@@ -364,8 +363,7 @@ public class ReplenishmentRequestServiceImpl
                             .distinct()
                             .toList())
                     .stream()
-                    .collect(java.util.stream.Collectors.toMap(InventoryBatch::getId,
-                            java.util.function.Function.identity()));
+                    .collect(Collectors.toMap(InventoryBatch::getId, Function.identity()));
             balances = balances.stream()
                     .sorted(Comparator
                             .comparing((InventoryBalance balance) -> {
@@ -381,7 +379,7 @@ public class ReplenishmentRequestServiceImpl
             if (remaining.signum() <= 0) {
                 break;
             }
-            BigDecimal take = remaining.min(ErpAmountUtil.nvl(balance.getQty()));
+            BigDecimal take = remaining.min(AmountUtil.nvl(balance.getQty()));
             if (take.signum() <= 0) {
                 continue;
             }

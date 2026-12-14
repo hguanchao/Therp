@@ -4,11 +4,20 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.th.erp.api.settlement.entity.DailySettlement;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
+import lombok.Data;
+
+import java.util.Date;
 
 @Mapper
 public interface DailySettlementMapper extends BaseMapper<DailySettlement> {
 
-    @Select("SELECT * FROM set_daily WHERE id = #{id} AND is_deleted = 0 FOR UPDATE")
+    @Data
+    class DailyQuery {
+        private Long storeId;
+        private Date bizDate;
+    }
+
     DailySettlement selectForUpdate(@Param("id") Long id);
+
+    DailySettlement findByStoreDate(@Param("query") DailyQuery query);
 }

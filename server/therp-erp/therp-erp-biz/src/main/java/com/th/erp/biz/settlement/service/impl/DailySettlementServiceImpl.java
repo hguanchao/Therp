@@ -24,7 +24,7 @@ import com.th.erp.api.settlement.entity.PaymentStatement;
 import com.th.erp.api.settlement.vo.DailySettlementVO;
 import com.th.erp.api.settlement.vo.PaymentStatementImportVO;
 import com.th.erp.api.settlement.vo.PaymentStatementVO;
-import com.th.erp.biz.common.util.ErpAmountUtil;
+import com.th.erp.biz.common.util.AmountUtil;
 import com.th.erp.biz.finance.mapper.FinVoucherMapper;
 import com.th.erp.biz.finance.model.VoucherLineSpec;
 import com.th.erp.biz.finance.service.VoucherService;
@@ -85,15 +85,18 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
     public DailySettlementVO createOrGet(SettlementCreateDTO body) {
         Store store = requireStore(body.getStoreId());
         Date bizDate = startOfDay(body.getBizDate());
-        DailySettlement existing = getOne(Wrappers.<DailySettlement>lambdaQuery()
-                .eq(DailySettlement::getStoreId, store.getId())
-                .eq(DailySettlement::getBizDate, bizDate)
-                .last("LIMIT 1"));
+        DailySettlementMapper.DailyQuery dailyQuery = new DailySettlementMapper.DailyQuery();
+        dailyQuery.setStoreId(store.getId());
+        dailyQuery.setBizDate(bizDate);
+        DailySettlement existing = getBaseMapper().findByStoreDate(dailyQuery);
         if (existing != null && existing.getStatus() != ErpStatus.Settlement.REVERSED) {
             return detail(existing.getId());
         }
         validateCanSettle(store.getId(), bizDate, existing == null ? -1L : existing.getId());
-        SaleSummary summary = saleMapper.summary(store.getId(), bizDate);
+        PosSaleMapper.SaleQuery saleQuery = new PosSaleMapper.SaleQuery();
+        saleQuery.setStoreId(store.getId());
+        saleQuery.setBizDate(bizDate);
+        SaleSummary summary = saleMapper.summary(saleQuery);
         Map<Integer, BigDecimal> expected = expectedPayments(store.getId(), bizDate);
         DailySettlement daily = existing;
         if (daily == null) {
@@ -148,14 +151,9 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
                 }
             }
         }
-        List<DailySettlementPayment> rows = paymentMapper.selectList(
-                Wrappers.<DailySettlementPayment>lambdaQuery()
-                        .eq(DailySettlementPayment::getDailyId, id)
-                        .orderByAsc(DailySettlementPayment::getPaymentMethod));
-        Map<Integer, BigDecimal> statementAmounts = statementMapper.selectList(
-                        Wrappers.<PaymentStatement>lambdaQuery()
-                                .eq(PaymentStatement::getStoreId, daily.getStoreId())
-                                .eq(PaymentStatement::getBizDate, daily.getBizDate()))
+        List<DailySettlementPayment> rows = paymentMapper.listByDailyId(id);
+        Map<Integer, BigDecimal> statementAmounts = statementMapper.listByStoreDate(
+                        statementQuery(daily.getStoreId(), daily.getBizDate()))
                 .stream()
                 .collect(Collectors.groupingBy(PaymentStatement::getPaymentMethod,
                         TreeMap::new,
@@ -167,7 +165,7 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
             BigDecimal actual;
             String remark = null;
             if (row.getPaymentMethod() == ErpStatus.PaymentMethod.CASH) {
-                actual = ErpAmountUtil.nvl(body.getActualCash());
+                actual = AmountUtil.nvl(body.getActualCash());
                 SettlementReconcileDTO.Payment cash = provided.get(ErpStatus.PaymentMethod.CASH);
                 if (cash != null && cash.getActualAmount().compareTo(actual) != 0) {
                     throw new ServiceException("现金实际金额与实收现金不一致");
@@ -176,16 +174,16 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
                 SettlementReconcileDTO.Payment payment = provided.get(row.getPaymentMethod());
                 BigDecimal imported = statementAmounts.get(row.getPaymentMethod());
                 if (payment != null) {
-                    actual = ErpAmountUtil.nvl(payment.getActualAmount());
+                    actual = AmountUtil.nvl(payment.getActualAmount());
                     remark = payment.getRemark();
                 } else if (imported != null) {
                     actual = imported;
                     remark = "按支付流水自动汇总";
                 } else {
-                    actual = ErpAmountUtil.nvl(row.getExpectedAmount());
+                    actual = AmountUtil.nvl(row.getExpectedAmount());
                 }
             }
-            BigDecimal difference = actual.subtract(ErpAmountUtil.nvl(row.getExpectedAmount()));
+            BigDecimal difference = actual.subtract(AmountUtil.nvl(row.getExpectedAmount()));
             row.setActualAmount(actual);
             row.setDifference(difference);
             row.setRemark(remark);
@@ -195,7 +193,7 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
                 cashDiff = difference;
             }
         }
-        daily.setActualCash(ErpAmountUtil.nvl(body.getActualCash()));
+        daily.setActualCash(AmountUtil.nvl(body.getActualCash()));
         daily.setCashDiff(cashDiff);
         daily.setTotalDiff(totalDiff);
         diffMapper.deleteByDailyId(id);
@@ -204,7 +202,7 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
                 throw new ServiceException("差异不为0时必须填写差异原因");
             }
             for (DailySettlementPayment row : rows) {
-                if (ErpAmountUtil.nvl(row.getDifference()).signum() == 0) {
+                if (AmountUtil.nvl(row.getDifference()).signum() == 0) {
                     continue;
                 }
                 DailySettlementDiff diff = new DailySettlementDiff();
@@ -234,9 +232,7 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
         if (daily == null) {
             throw new ServiceException("日结单不存在");
         }
-        List<DailySettlementDiff> diffs = diffMapper.selectList(Wrappers.<DailySettlementDiff>lambdaQuery()
-                .eq(DailySettlementDiff::getDailyId, id)
-                .eq(DailySettlementDiff::getStatus, ErpStatus.DiffStatus.PENDING));
+        List<DailySettlementDiff> diffs = diffMapper.listPendingByDailyId(id);
         if (diffs.isEmpty()) {
             return detail(id);
         }
@@ -275,23 +271,26 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
             throw new ServiceException("当前日结状态不允许确认");
         }
         validateCanSettle(daily.getStoreId(), daily.getBizDate(), daily.getId());
-        if (ErpAmountUtil.nvl(daily.getTotalDiff()).signum() != 0) {
-            long pending = diffMapper.selectCount(Wrappers.<DailySettlementDiff>lambdaQuery()
-                    .eq(DailySettlementDiff::getDailyId, id)
-                    .ne(DailySettlementDiff::getStatus, ErpStatus.DiffStatus.APPROVED));
+        if (AmountUtil.nvl(daily.getTotalDiff()).signum() != 0) {
+            long pending = diffMapper.countUnapprovedByDailyId(id);
             if (pending > 0) {
                 throw new ServiceException("差异尚未审批通过，不能确认日结");
             }
         }
-        List<DailySettlementPayment> payments = paymentMapper.selectList(
-                Wrappers.<DailySettlementPayment>lambdaQuery()
-                        .eq(DailySettlementPayment::getDailyId, id));
+        List<DailySettlementPayment> payments = paymentMapper.listByDailyId(id);
         FinVoucher voucher = generateVoucher(daily, payments);
         if (voucher != null) {
             daily.setVoucherId(voucher.getId());
         }
-        saleMapper.bindDaily(daily.getStoreId(), daily.getBizDate(), daily.getId());
-        shiftMapper.markSettled(daily.getStoreId(), daily.getBizDate());
+        PosSaleMapper.SaleQuery bindQuery = new PosSaleMapper.SaleQuery();
+        bindQuery.setStoreId(daily.getStoreId());
+        bindQuery.setBizDate(daily.getBizDate());
+        bindQuery.setDailyId(daily.getId());
+        saleMapper.bindDaily(bindQuery);
+        PosShiftMapper.ShiftQuery settledQuery = new PosShiftMapper.ShiftQuery();
+        settledQuery.setStoreId(daily.getStoreId());
+        settledQuery.setBizDate(daily.getBizDate());
+        shiftMapper.markSettled(settledQuery);
         daily.setStatus(ErpStatus.Settlement.POSTED);
         daily.setConfirmedBy(AuthUtil.getUserId());
         daily.setConfirmedAt(new Date());
@@ -320,7 +319,10 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
             voucherService.reverse(daily.getVoucherId(), body.getReason());
         }
         saleMapper.unbindDaily(daily.getId());
-        shiftMapper.markClosed(daily.getStoreId(), daily.getBizDate());
+        PosShiftMapper.ShiftQuery closedQuery = new PosShiftMapper.ShiftQuery();
+        closedQuery.setStoreId(daily.getStoreId());
+        closedQuery.setBizDate(daily.getBizDate());
+        shiftMapper.markClosed(closedQuery);
         daily.setStatus(ErpStatus.Settlement.REVERSED);
         daily.setVersion((daily.getVersion() == null ? 0 : daily.getVersion()) + 1);
         updateById(daily);
@@ -342,15 +344,11 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
             throw new ServiceException("日结单不存在");
         }
         DailySettlementVO vo = BeanUtil.copy(daily, DailySettlementVO.class);
-        vo.setPayments(paymentMapper.selectList(Wrappers.<DailySettlementPayment>lambdaQuery()
-                        .eq(DailySettlementPayment::getDailyId, id)
-                        .orderByAsc(DailySettlementPayment::getPaymentMethod))
+        vo.setPayments(paymentMapper.listByDailyId(id)
                 .stream()
                 .map(payment -> BeanUtil.copy(payment, DailySettlementVO.Payment.class))
                 .toList());
-        vo.setDiffs(diffMapper.selectList(Wrappers.<DailySettlementDiff>lambdaQuery()
-                        .eq(DailySettlementDiff::getDailyId, id)
-                        .orderByAsc(DailySettlementDiff::getPaymentMethod))
+        vo.setDiffs(diffMapper.listByDailyId(id)
                 .stream()
                 .map(diff -> BeanUtil.copy(diff, DailySettlementVO.Diff.class))
                 .toList());
@@ -406,9 +404,10 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
                 }
                 BigDecimal amount = parseStatementAmount(columns[2], lineNo);
                 total++;
-                long exists = statementMapper.selectCount(Wrappers.<PaymentStatement>lambdaQuery()
-                        .eq(PaymentStatement::getPaymentMethod, method)
-                        .eq(PaymentStatement::getTransactionNo, transactionNo));
+                PaymentStatementMapper.StatementQuery duplicateQuery = new PaymentStatementMapper.StatementQuery();
+                duplicateQuery.setMethod(method);
+                duplicateQuery.setTransactionNo(transactionNo);
+                long exists = statementMapper.countByMethodTransactionNo(duplicateQuery);
                 if (exists > 0) {
                     duplicated++;
                     continue;
@@ -439,9 +438,8 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
         result.setTotal(total);
         result.setImported(imported);
         result.setDuplicated(duplicated);
-        result.setMethodAmounts(statementMapper.selectList(Wrappers.<PaymentStatement>lambdaQuery()
-                        .eq(PaymentStatement::getStoreId, daily.getStoreId())
-                        .eq(PaymentStatement::getBizDate, daily.getBizDate()))
+        result.setMethodAmounts(statementMapper.listByStoreDate(
+                statementQuery(daily.getStoreId(), daily.getBizDate()))
                 .stream()
                 .collect(Collectors.groupingBy(PaymentStatement::getPaymentMethod,
                         TreeMap::new,
@@ -459,10 +457,7 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
         if (daily == null) {
             throw new ServiceException("日结单不存在");
         }
-        return statementMapper.selectList(Wrappers.<PaymentStatement>lambdaQuery()
-                        .eq(PaymentStatement::getStoreId, daily.getStoreId())
-                        .eq(PaymentStatement::getBizDate, daily.getBizDate())
-                        .orderByAsc(PaymentStatement::getId))
+        return statementMapper.listByStoreDate(statementQuery(daily.getStoreId(), daily.getBizDate()))
                 .stream()
                 .map(statement -> BeanUtil.copy(statement, PaymentStatementVO.class))
                 .toList();
@@ -505,29 +500,29 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
     }
 
     private FinVoucher generateVoucher(DailySettlement daily, List<DailySettlementPayment> payments) {
-        BigDecimal actualCash = ErpAmountUtil.nvl(daily.getActualCash());
+        BigDecimal actualCash = AmountUtil.nvl(daily.getActualCash());
         BigDecimal nonCashActual = payments.stream()
                 .filter(row -> row.getPaymentMethod() != ErpStatus.PaymentMethod.CASH)
-                .map(row -> ErpAmountUtil.nvl(row.getActualAmount()))
+                .map(row -> AmountUtil.nvl(row.getActualAmount()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal revenue = ErpAmountUtil.nvl(daily.getNetSales())
-                .subtract(ErpAmountUtil.nvl(daily.getTaxAmount()));
+        BigDecimal revenue = AmountUtil.nvl(daily.getNetSales())
+                .subtract(AmountUtil.nvl(daily.getTaxAmount()));
         List<VoucherLineSpec> lines = new ArrayList<>();
         addLine(lines, daily.getCompanyId(), ErpStatus.AccountCode.CASH, "日结现金收款", actualCash);
         addLine(lines, daily.getCompanyId(), ErpStatus.AccountCode.OTHER_MONEY, "日结微信/支付宝收款", nonCashActual);
         addLine(lines, daily.getCompanyId(), ErpStatus.AccountCode.CASH_DIFF, "日结收银差异",
-                ErpAmountUtil.nvl(daily.getTotalDiff()).negate());
+                AmountUtil.nvl(daily.getTotalDiff()).negate());
         addLine(lines, daily.getCompanyId(), ErpStatus.AccountCode.REVENUE, "日结销售收入", revenue.negate());
         addLine(lines, daily.getCompanyId(), ErpStatus.AccountCode.OUTPUT_TAX, "日结销项税额",
-                ErpAmountUtil.nvl(daily.getTaxAmount()).negate());
+                AmountUtil.nvl(daily.getTaxAmount()).negate());
         addLine(lines, daily.getCompanyId(), ErpStatus.AccountCode.COST, "日结销售成本",
-                ErpAmountUtil.nvl(daily.getCostAmount()));
+                AmountUtil.nvl(daily.getCostAmount()));
         addLine(lines, daily.getCompanyId(), ErpStatus.AccountCode.INVENTORY, "日结库存结转",
-                ErpAmountUtil.nvl(daily.getCostAmount()).negate());
+                AmountUtil.nvl(daily.getCostAmount()).negate());
         List<VoucherLineSpec> normalized = new ArrayList<>();
         for (VoucherLineSpec line : lines) {
-            if (ErpAmountUtil.nvl(line.debit()).signum() != 0
-                    || ErpAmountUtil.nvl(line.credit()).signum() != 0) {
+            if (AmountUtil.nvl(line.debit()).signum() != 0
+                    || AmountUtil.nvl(line.credit()).signum() != 0) {
                 normalized.add(line);
             }
         }
@@ -540,7 +535,7 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
 
     private void addLine(List<VoucherLineSpec> lines, Long companyId, String code,
                          String summary, BigDecimal amount) {
-        BigDecimal value = ErpAmountUtil.nvl(amount);
+        BigDecimal value = AmountUtil.nvl(amount);
         if (value.signum() == 0) {
             return;
         }
@@ -556,10 +551,14 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
         if (shiftMapper.countOpenByStore(storeId) > 0) {
             throw new ServiceException(40911, "存在未关班班次，不能日结");
         }
-        if (saleMapper.countUnsynced(storeId, bizDate) > 0) {
+        PosSaleMapper.SaleQuery saleQuery = new PosSaleMapper.SaleQuery();
+        saleQuery.setStoreId(storeId);
+        saleQuery.setBizDate(bizDate);
+        if (saleMapper.countUnsynced(saleQuery) > 0) {
             throw new ServiceException("存在未同步或冲突的销售，不能日结");
         }
-        if (saleMapper.countSettledByOther(storeId, bizDate, dailyId) > 0) {
+        saleQuery.setDailyId(dailyId);
+        if (saleMapper.countSettledByOther(saleQuery) > 0) {
             throw new ServiceException("部分销售已被其他日结锁定");
         }
     }
@@ -569,20 +568,23 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
         expected.put(ErpStatus.PaymentMethod.CASH, BigDecimal.ZERO);
         expected.put(ErpStatus.PaymentMethod.WECHAT, BigDecimal.ZERO);
         expected.put(ErpStatus.PaymentMethod.ALIPAY, BigDecimal.ZERO);
-        for (PaymentSum sum : posPaymentMapper.sumByStoreDate(storeId, bizDate)) {
-            expected.put(sum.getMethod(), ErpAmountUtil.nvl(sum.getAmount()));
+        PosPaymentMapper.PaymentQuery paymentQuery = new PosPaymentMapper.PaymentQuery();
+        paymentQuery.setStoreId(storeId);
+        paymentQuery.setBizDate(bizDate);
+        for (PaymentSum sum : posPaymentMapper.sumByStoreDate(paymentQuery)) {
+            expected.put(sum.getMethod(), AmountUtil.nvl(sum.getAmount()));
         }
         return expected;
     }
 
     private void fillSummary(DailySettlement daily, SaleSummary summary,
                              Map<Integer, BigDecimal> expected) {
-        daily.setGrossSales(ErpAmountUtil.nvl(summary.getGrossSales()));
-        daily.setReturnAmount(ErpAmountUtil.nvl(summary.getReturnAmount()));
-        daily.setNetSales(ErpAmountUtil.nvl(summary.getNetSales()));
-        daily.setTaxAmount(ErpAmountUtil.nvl(summary.getTaxAmount()));
-        daily.setCostAmount(ErpAmountUtil.nvl(summary.getCostAmount()));
-        daily.setExpectedCash(ErpAmountUtil.nvl(expected.get(ErpStatus.PaymentMethod.CASH)));
+        daily.setGrossSales(AmountUtil.nvl(summary.getGrossSales()));
+        daily.setReturnAmount(AmountUtil.nvl(summary.getReturnAmount()));
+        daily.setNetSales(AmountUtil.nvl(summary.getNetSales()));
+        daily.setTaxAmount(AmountUtil.nvl(summary.getTaxAmount()));
+        daily.setCostAmount(AmountUtil.nvl(summary.getCostAmount()));
+        daily.setExpectedCash(AmountUtil.nvl(expected.get(ErpStatus.PaymentMethod.CASH)));
         daily.setActualCash(daily.getExpectedCash());
         daily.setCashDiff(BigDecimal.ZERO);
         daily.setTotalDiff(BigDecimal.ZERO);
@@ -593,8 +595,8 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
             DailySettlementPayment payment = new DailySettlementPayment();
             payment.setDailyId(daily.getId());
             payment.setPaymentMethod(entry.getKey());
-            payment.setExpectedAmount(ErpAmountUtil.nvl(entry.getValue()));
-            payment.setActualAmount(ErpAmountUtil.nvl(entry.getValue()));
+            payment.setExpectedAmount(AmountUtil.nvl(entry.getValue()));
+            payment.setActualAmount(AmountUtil.nvl(entry.getValue()));
             payment.setDifference(BigDecimal.ZERO);
             paymentMapper.insert(payment);
         }
@@ -611,5 +613,12 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
     private Date startOfDay(Date date) {
         return Date.from(date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate()
                 .atStartOfDay(ZoneId.systemDefault()).toInstant());
+    }
+
+    private PaymentStatementMapper.StatementQuery statementQuery(Long storeId, Date bizDate) {
+        PaymentStatementMapper.StatementQuery query = new PaymentStatementMapper.StatementQuery();
+        query.setStoreId(storeId);
+        query.setBizDate(bizDate);
+        return query;
     }
 }

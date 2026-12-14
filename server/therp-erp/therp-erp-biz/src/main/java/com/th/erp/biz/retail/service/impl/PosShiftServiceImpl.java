@@ -12,7 +12,7 @@ import com.th.erp.api.retail.dto.PosShiftCloseDTO;
 import com.th.erp.api.retail.dto.PosShiftOpenDTO;
 import com.th.erp.api.retail.entity.PosShift;
 import com.th.erp.api.retail.vo.PosShiftVO;
-import com.th.erp.biz.common.util.ErpAmountUtil;
+import com.th.erp.biz.common.util.AmountUtil;
 import com.th.erp.biz.masterdata.service.IStoreService;
 import com.th.erp.biz.platform.service.AuditLogService;
 import com.th.erp.biz.platform.service.SequenceService;
@@ -49,7 +49,10 @@ public class PosShiftServiceImpl extends ServiceImpl<PosShiftMapper, PosShift> i
             throw new ServiceException("门店不属于所选公司");
         }
         Long userId = AuthUtil.getUserId();
-        PosShift existing = getBaseMapper().selectOpen(body.getStoreId(), userId);
+        PosShiftMapper.ShiftQuery openQuery = new PosShiftMapper.ShiftQuery();
+        openQuery.setStoreId(body.getStoreId());
+        openQuery.setUserId(userId);
+        PosShift existing = getBaseMapper().selectOpen(openQuery);
         if (existing != null) {
             throw new ServiceException(40908, "当前收银员在该门店已有未关班次");
         }
@@ -60,8 +63,8 @@ public class PosShiftServiceImpl extends ServiceImpl<PosShiftMapper, PosShift> i
                 "SH", DateUtil.format(new Date(), DateUtil.PURE_DATE_PATTERN)));
         shift.setUserId(userId);
         shift.setStatus(ErpStatus.PosShift.OPEN);
-        shift.setOpeningCash(ErpAmountUtil.nvl(body.getOpeningCash()));
-        shift.setExpectedCash(ErpAmountUtil.nvl(body.getOpeningCash()));
+        shift.setOpeningCash(AmountUtil.nvl(body.getOpeningCash()));
+        shift.setExpectedCash(AmountUtil.nvl(body.getOpeningCash()));
         shift.setActualCash(BigDecimal.ZERO);
         shift.setCashDiff(BigDecimal.ZERO);
         shift.setOpenedAt(new Date());
@@ -84,9 +87,9 @@ public class PosShiftServiceImpl extends ServiceImpl<PosShiftMapper, PosShift> i
         if (shift.getStatus() != ErpStatus.PosShift.OPEN) {
             throw new ServiceException(40908, "班次未开班或已关闭");
         }
-        BigDecimal cashPayments = ErpAmountUtil.nvl(paymentMapper.sumCashByShift(id));
-        BigDecimal expectedCash = ErpAmountUtil.nvl(shift.getOpeningCash()).add(cashPayments);
-        BigDecimal actualCash = ErpAmountUtil.nvl(body.getActualCash());
+        BigDecimal cashPayments = AmountUtil.nvl(paymentMapper.sumCashByShift(id));
+        BigDecimal expectedCash = AmountUtil.nvl(shift.getOpeningCash()).add(cashPayments);
+        BigDecimal actualCash = AmountUtil.nvl(body.getActualCash());
         shift.setExpectedCash(expectedCash);
         shift.setActualCash(actualCash);
         shift.setCashDiff(actualCash.subtract(expectedCash));

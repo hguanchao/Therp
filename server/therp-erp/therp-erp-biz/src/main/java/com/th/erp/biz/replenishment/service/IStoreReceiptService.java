@@ -7,12 +7,13 @@ import com.th.erp.api.replenishment.dto.StoreReceiptDTO;
 import com.th.erp.api.replenishment.dto.query.StoreReceiptQuery;
 import com.th.erp.api.replenishment.entity.StoreReceipt;
 import com.th.erp.api.replenishment.vo.StoreReceiptVO;
+import java.io.IOException;
 
 public interface IStoreReceiptService extends IService<StoreReceipt> {
 
     IPage<StoreReceiptVO> pageList(StoreReceiptQuery query);
 
-    void export(StoreReceiptQuery query, HttpServletResponse response) throws java.io.IOException;
+    void export(StoreReceiptQuery query, HttpServletResponse response) throws IOException;
 
     StoreReceiptVO detail(Long id);
 

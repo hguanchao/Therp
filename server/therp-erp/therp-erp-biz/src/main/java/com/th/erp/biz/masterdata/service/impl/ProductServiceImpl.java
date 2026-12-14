@@ -13,7 +13,6 @@ import com.th.erp.api.masterdata.dto.ProductDTO;
 import com.th.erp.api.masterdata.dto.query.ProductQuery;
 import com.th.erp.api.masterdata.entity.Product;
 import com.th.erp.api.masterdata.entity.StoreProduct;
-import com.th.erp.api.inventory.entity.InventoryBalance;
 import com.th.erp.api.procurement.entity.PurchaseOrderLine;
 import com.th.erp.api.retail.entity.PosSaleLine;
 import com.th.erp.api.masterdata.vo.ProductVO;
@@ -28,6 +27,8 @@ import com.th.erp.biz.platform.service.AuditLogService;
 import com.th.erp.api.common.constant.ErpStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -46,6 +47,7 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
     private final InventoryBalanceMapper inventoryBalanceMapper;
 
     @Override
+    @Cacheable(cacheNames = "erp:masterdata:product:page", key = "T(com.th.common.security.utils.AuthUtil).getUserId() + ':' + #body.toString()")
     public IPage<ProductVO> pageList(ProductQuery body) {
         ProductWrapper wrapper = ProductWrapper.build();
         IPage<Product> pages = page(Page.create(body), wrapper.lambda(body));
@@ -53,6 +55,7 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
     }
 
     @Override
+    @CacheEvict(cacheNames = "erp:masterdata:product:page", allEntries = true)
     @Transactional(rollbackFor = Exception.class)
     public boolean save(ProductDTO body) {
         Product product = BeanUtil.copy(body, Product.class);
@@ -72,6 +75,7 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
     }
 
     @Override
+    @CacheEvict(cacheNames = "erp:masterdata:product:page", allEntries = true)
     @Transactional(rollbackFor = Exception.class)
     public boolean deleted(List<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
@@ -90,8 +94,7 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
                     .eq(PurchaseOrderLine::getProductId, id)) > IntConst.ZERO) {
                 throw new ServiceException("商品已被采购单据使用，不能删除");
             }
-            if (inventoryBalanceMapper.selectCount(Wrappers.<InventoryBalance>lambdaQuery()
-                    .eq(InventoryBalance::getProductId, id)) > IntConst.ZERO) {
+            if (inventoryBalanceMapper.countByProductId(id) > IntConst.ZERO) {
                 throw new ServiceException("商品存在库存记录，不能删除");
             }
         }

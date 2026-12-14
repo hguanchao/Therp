@@ -12,6 +12,7 @@ import com.th.erp.api.common.constant.ErpStatus;
 import com.th.erp.api.finance.dto.FinAccountDTO;
 import com.th.erp.api.finance.dto.query.FinAccountQuery;
 import com.th.erp.api.finance.entity.FinAccount;
+import com.th.erp.api.finance.entity.FinVoucherLine;
 import com.th.erp.api.finance.entity.FinRule;
 import com.th.erp.api.finance.vo.FinAccountVO;
 import com.th.erp.biz.finance.mapper.FinAccountMapper;
@@ -81,8 +82,7 @@ public class FinAccountServiceImpl extends ServiceImpl<FinAccountMapper, FinAcco
         if (ruleCount > 0) {
             throw new ServiceException("会计科目已被记账规则使用，不能删除");
         }
-        long lineCount = voucherLineMapper.selectCount(Wrappers.<com.th.erp.api.finance.entity.FinVoucherLine>lambdaQuery()
-                .in(com.th.erp.api.finance.entity.FinVoucherLine::getAccountId, ids));
+        long lineCount = voucherLineMapper.countByAccountIds(ids);
         if (lineCount > 0) {
             throw new ServiceException("会计科目已被凭证使用，不能删除");
         }

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.th.erp.biz.retail.mapper.PosSaleMapper">
+
+    <select id="selectForUpdate" resultType="com.th.erp.api.retail.entity.PosSale">
+        SELECT * FROM pos_sale WHERE id = #{id} AND is_deleted = 0 FOR UPDATE
+    </select>
+
+    <select id="selectByClientSaleId" resultType="com.th.erp.api.retail.entity.PosSale">
+        SELECT * FROM pos_sale
+        WHERE store_id = #{query.storeId} AND client_sale_id = #{query.clientSaleId} AND is_deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="summary" resultType="com.th.erp.biz.settlement.model.SaleSummary">
+        SELECT COALESCE(SUM(CASE WHEN sale_type = 1 THEN gross_amount ELSE 0 END), 0) AS gross_sales,
+               COALESCE(-SUM(CASE WHEN sale_type = 2 THEN gross_amount ELSE 0 END), 0) AS return_amount,
+               COALESCE(SUM(gross_amount), 0) AS net_sales,
+               COALESCE(SUM(tax_amount), 0) AS tax_amount,
+               COALESCE(SUM(cost_amount), 0) AS cost_amount
+        FROM pos_sale
+        WHERE store_id = #{query.storeId}
+          AND biz_date = #{query.bizDate}
+          AND status IN (1, 2, 3)
+          AND sync_status = 2
+          AND is_deleted = 0
+    </select>
+
+    <select id="countUnsynced" resultType="long">
+        SELECT COUNT(*) FROM pos_sale
+        WHERE store_id = #{query.storeId}
+          AND biz_date = #{query.bizDate}
+          AND sync_status &lt;&gt; 2
+          AND is_deleted = 0
+    </select>
+
+    <select id="countSettledByOther" resultType="long">
+        SELECT COUNT(*) FROM pos_sale
+        WHERE store_id = #{query.storeId}
+          AND biz_date = #{query.bizDate}
+          AND daily_id IS NOT NULL
+          AND daily_id &lt;&gt; #{query.dailyId}
+          AND is_deleted = 0
+    </select>
+
+    <update id="bindDaily">
+        UPDATE pos_sale
+        SET daily_id = #{query.dailyId}, update_time = now()
+        WHERE store_id = #{query.storeId}
+          AND biz_date = #{query.bizDate}
+          AND status IN (1, 2, 3)
+          AND daily_id IS NULL
+          AND is_deleted = 0
+    </update>
+
+    <update id="unbindDaily">
+        UPDATE pos_sale
+        SET daily_id = NULL, update_time = now()
+        WHERE daily_id = #{dailyId} AND is_deleted = 0
+    </update>
+
+</mapper>

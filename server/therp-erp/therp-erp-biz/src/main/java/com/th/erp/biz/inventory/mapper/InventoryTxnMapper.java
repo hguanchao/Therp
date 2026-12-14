@@ -4,9 +4,10 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.th.erp.api.inventory.entity.InventoryTxn;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
 
 import java.util.Date;
+import java.util.List;
+import lombok.Data;
 
 /**
  * 库存流水数据访问
@@ -14,19 +15,17 @@ import java.util.Date;
 @Mapper
 public interface InventoryTxnMapper extends BaseMapper<InventoryTxn> {
 
-    @Select("""
-            SELECT COUNT(1)
-            FROM inv_txn
-            WHERE warehouse_id = #{warehouseId}
-              AND product_id = #{productId}
-              AND batch_id = #{batchId}
-              AND txn_type = 2
-              AND biz_type <> 2
-              AND create_time >= #{after}
-              AND is_deleted = 0
-            """)
-    long countOutboundAfter(@Param("warehouseId") Long warehouseId,
-                            @Param("productId") Long productId,
-                            @Param("batchId") Long batchId,
-                            @Param("after") Date after);
+    @Data
+    class TxnQuery {
+        private Long warehouseId;
+        private Long productId;
+        private Long batchId;
+        private Date after;
+        private Integer bizType;
+        private Long bizId;
+    }
+
+    long countOutboundAfter(@Param("query") TxnQuery query);
+
+    List<InventoryTxn> listByBiz(@Param("query") TxnQuery query);
 }

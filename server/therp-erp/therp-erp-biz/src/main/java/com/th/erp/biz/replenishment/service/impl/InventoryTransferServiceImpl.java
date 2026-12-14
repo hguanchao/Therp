@@ -42,15 +42,16 @@ public class InventoryTransferServiceImpl extends ServiceImpl<InventoryTransferM
             throw new ServiceException("调拨单不存在");
         }
         InventoryTransferVO vo = BeanUtil.copy(transfer, InventoryTransferVO.class);
-        vo.setLines(BeanUtil.copy(lineMapper.selectList(Wrappers.<InventoryTransferLine>lambdaQuery()
-                .eq(InventoryTransferLine::getTransferId, id)
-                .orderByAsc(InventoryTransferLine::getLineNo)), InventoryTransferVO.Line.class));
+        vo.setLines(BeanUtil.copy(lineMapper.listByTransferId(id), InventoryTransferVO.Line.class));
         return vo;
     }
 
     @Override
     public IPage<InTransitVO> pageInTransit(InTransitQuery query) {
-        return lineMapper.pageInTransit(Page.create(query), query.getStoreId(),
-                query.getRequestId(), query.getProductId());
+        InventoryTransferLineMapper.TransferLineQuery lineQuery = new InventoryTransferLineMapper.TransferLineQuery();
+        lineQuery.setStoreId(query.getStoreId());
+        lineQuery.setRequestId(query.getRequestId());
+        lineQuery.setProductId(query.getProductId());
+        return lineMapper.pageInTransit(Page.create(query), lineQuery);
     }
 }

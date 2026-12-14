@@ -29,7 +29,7 @@ import com.th.erp.api.retail.vo.PosProductVO;
 import com.th.erp.api.retail.vo.PosSalePostVO;
 import com.th.erp.api.retail.vo.PosSaleVO;
 import com.th.erp.api.retail.vo.PosStockVO;
-import com.th.erp.biz.common.util.ErpAmountUtil;
+import com.th.erp.biz.common.util.AmountUtil;
 import com.th.erp.biz.inventory.mapper.InventoryBatchMapper;
 import com.th.erp.biz.inventory.service.InventoryService;
 import com.th.erp.biz.masterdata.service.IProductService;
@@ -47,6 +47,7 @@ import com.th.erp.biz.retail.service.IPosSaleService;
 import com.th.erp.biz.retail.wrapper.PosSaleWrapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -59,6 +60,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -87,21 +89,27 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
     public List<PosProductVO> products(PosProductQuery query) {
         Store store = requireStore(query.getStoreId());
         Warehouse warehouse = storeWarehouse(store.getId());
-        List<PosProductVO> products = catalogMapper.listProducts(store.getId(), warehouse.getId(),
-                trim(query.getKeyword()), trim(query.getBarcode()));
-        List<PosStockVO> stockRows = catalogMapper.listStock(warehouse.getId(), null, null);
+        PosCatalogMapper.CatalogQuery catalogQuery = new PosCatalogMapper.CatalogQuery();
+        catalogQuery.setStoreId(store.getId());
+        catalogQuery.setWarehouseId(warehouse.getId());
+        catalogQuery.setKeyword(trim(query.getKeyword()));
+        catalogQuery.setBarcode(trim(query.getBarcode()));
+        List<PosProductVO> products = catalogMapper.listProducts(catalogQuery);
+        PosCatalogMapper.CatalogQuery stockAllQuery = new PosCatalogMapper.CatalogQuery();
+        stockAllQuery.setWarehouseId(warehouse.getId());
+        List<PosStockVO> stockRows = catalogMapper.listStock(stockAllQuery);
         Map<Long, List<PosStockVO>> stockByProduct = stockRows.stream()
                 .collect(Collectors.groupingBy(PosStockVO::getProductId));
         for (PosProductVO product : products) {
             List<PosStockVO> rows = stockByProduct.getOrDefault(product.getProductId(), List.of());
             BigDecimal available = rows.stream()
                     .filter(row -> !isExpired(row.getExpiryDate()))
-                    .map(row -> ErpAmountUtil.nvl(row.getQty()))
+                    .map(row -> AmountUtil.nvl(row.getQty()))
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
             product.setStockQty(available);
             if (available.signum() <= 0) {
                 product.setSaleable(false);
-                product.setHint(ErpAmountUtil.nvl(product.getStockQty()).signum() <= 0
+                product.setHint(AmountUtil.nvl(product.getStockQty()).signum() <= 0
                         ? "无库存" : "可用批次已过期");
             } else {
                 product.setSaleable(true);
@@ -115,8 +123,11 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
     public List<PosStockVO> stock(PosStockQuery query) {
         Store store = requireStore(query.getStoreId());
         Warehouse warehouse = storeWarehouse(store.getId());
-        List<PosStockVO> rows = catalogMapper.listStock(warehouse.getId(), query.getProductId(),
-                trim(query.getKeyword()));
+        PosCatalogMapper.CatalogQuery stockQuery = new PosCatalogMapper.CatalogQuery();
+        stockQuery.setWarehouseId(warehouse.getId());
+        stockQuery.setProductId(query.getProductId());
+        stockQuery.setKeyword(trim(query.getKeyword()));
+        List<PosStockVO> rows = catalogMapper.listStock(stockQuery);
         LocalDate today = LocalDate.now();
         for (PosStockVO row : rows) {
             row.setExpired(isExpired(row.getExpiryDate()));
@@ -132,7 +143,11 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PosSalePostVO createSale(PosSaleDTO body, boolean offlineSync) {
-        PosSale existing = getBaseMapper().selectByClientSaleId(body.getStoreId(), body.getClientSaleId());
+        return createSaleInternal(body, offlineSync, false);
+    }
+
+    private PosSalePostVO createSaleInternal(PosSaleDTO body, boolean offlineSync, boolean retried) {
+        PosSale existing = getBaseMapper().selectByClientSaleId(clientSaleQuery(body.getStoreId(), body.getClientSaleId()));
         if (existing != null) {
             if (Integer.valueOf(ErpStatus.SyncStatus.CONFLICT).equals(existing.getSyncStatus())) {
                 throw new ServiceException("该离线销售存在库存冲突，请先处理冲突后重试");
@@ -176,7 +191,19 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
         sale.setOfflineFlag(offline ? 1 : 0);
         sale.setSyncStatus(ErpStatus.SyncStatus.SYNCED);
         sale.setVersion(0);
-        save(sale);
+        try {
+            save(sale);
+        } catch (DataIntegrityViolationException e) {
+            PosSale conflicted = getBaseMapper().selectByClientSaleId(clientSaleQuery(store.getId(), body.getClientSaleId()));
+            if (conflicted != null) {
+                return toPost(conflicted);
+            }
+            String message = e.getMostSpecificCause().getMessage();
+            if (message != null && (message.contains("duplicate key") || message.contains("23505"))) {
+                throw new ServiceException("销售单已存在，请勿重复提交");
+            }
+            throw e;
+        }
 
         BigDecimal costAmount = BigDecimal.ZERO;
         int lineNo = 1;
@@ -189,7 +216,7 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
             line.setQty(allocation.qty());
             line.setRetailPrice(allocation.retailPrice());
             line.setNetAmount(allocation.netAmount());
-            line.setTaxRate(ErpAmountUtil.nvl(allocation.product().getTaxRate()));
+            line.setTaxRate(AmountUtil.nvl(allocation.product().getTaxRate()));
             line.setTaxAmount(allocation.taxAmount());
             line.setCostUnit(BigDecimal.ZERO);
             line.setCostAmount(BigDecimal.ZERO);
@@ -213,7 +240,7 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PosSalePostVO createReturn(PosReturnDTO body, boolean offlineSync) {
-        PosSale existing = getBaseMapper().selectByClientSaleId(body.getStoreId(), body.getClientSaleId());
+        PosSale existing = getBaseMapper().selectByClientSaleId(clientSaleQuery(body.getStoreId(), body.getClientSaleId()));
         if (existing != null) {
             if (Integer.valueOf(ErpStatus.SyncStatus.CONFLICT).equals(existing.getSyncStatus())) {
                 throw new ServiceException("该离线销售存在库存冲突，请先处理冲突后重试");
@@ -235,9 +262,7 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
         if (original.getDailyId() != null) {
             throw new ServiceException("原销售单已日结锁定，不能退货");
         }
-        List<PosSaleLine> originalLines = lineMapper.selectList(Wrappers.<PosSaleLine>lambdaQuery()
-                .eq(PosSaleLine::getSaleId, original.getId())
-                .orderByAsc(PosSaleLine::getLineNo));
+        List<PosSaleLine> originalLines = lineMapper.listBySaleId(original.getId());
         Map<Long, BigDecimal> originalQtyByProduct = originalLines.stream()
                 .collect(Collectors.groupingBy(PosSaleLine::getProductId,
                         Collectors.reducing(BigDecimal.ZERO, PosSaleLine::getQty, BigDecimal::add)));
@@ -247,8 +272,8 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
         Map<String, BigDecimal> returnedByBatch = new HashMap<>();
         for (PosSaleLine line : originalLines) {
             returnedByBatch.computeIfAbsent(batchKey(line.getProductId(), line.getBatchId()), key ->
-                    ErpAmountUtil.nvl(lineMapper.returnedQtyByProductBatch(original.getId(),
-                            line.getProductId(), line.getBatchId())));
+                    AmountUtil.nvl(lineMapper.returnedQtyByProductBatch(returnedBatchQuery(
+                            original.getId(), line.getProductId(), line.getBatchId()))));
         }
         List<ReturnAllocation> allocations = new ArrayList<>();
         Set<Long> productIds = new HashSet<>();
@@ -260,7 +285,10 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
             if (originalQty == null) {
                 throw new ServiceException("退货商品不在原销售单中");
             }
-            BigDecimal returned = ErpAmountUtil.nvl(lineMapper.returnedQty(original.getId(), item.getProductId()));
+            PosSaleLineMapper.SaleLineQuery returnedQuery = new PosSaleLineMapper.SaleLineQuery();
+            returnedQuery.setOriginalSaleId(original.getId());
+            returnedQuery.setProductId(item.getProductId());
+            BigDecimal returned = AmountUtil.nvl(lineMapper.returnedQty(returnedQuery));
             if (item.getQty().compareTo(originalQty.subtract(returned)) > 0) {
                 throw new ServiceException("退货数量超过可退数量");
             }
@@ -270,14 +298,14 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
                     continue;
                 }
                 String key = batchKey(originalLine.getProductId(), originalLine.getBatchId());
-                BigDecimal pool = ErpAmountUtil.nvl(originalQtyByBatch.get(key))
-                        .subtract(ErpAmountUtil.nvl(returnedByBatch.get(key)));
+                BigDecimal pool = AmountUtil.nvl(originalQtyByBatch.get(key))
+                        .subtract(AmountUtil.nvl(returnedByBatch.get(key)));
                 BigDecimal take = remaining.min(pool);
                 if (take.signum() <= 0) {
                     continue;
                 }
                 allocations.add(new ReturnAllocation(originalLine, take));
-                returnedByBatch.put(key, ErpAmountUtil.nvl(returnedByBatch.get(key)).add(take));
+                returnedByBatch.put(key, AmountUtil.nvl(returnedByBatch.get(key)).add(take));
                 remaining = remaining.subtract(take);
             }
             if (remaining.signum() > 0) {
@@ -288,7 +316,7 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
             throw new ServiceException("退货明细不能为空");
         }
         BigDecimal refundGross = allocations.stream()
-                .map(allocation -> ErpAmountUtil.amount(allocation.qty(), allocation.originalLine().getRetailPrice()))
+                .map(allocation -> AmountUtil.amount(allocation.qty(), allocation.originalLine().getRetailPrice()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         validateReturnPayments(body.getPayments(), refundGross);
 
@@ -312,7 +340,19 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
         sale.setOfflineFlag(offlineSync ? 1 : 0);
         sale.setSyncStatus(ErpStatus.SyncStatus.SYNCED);
         sale.setVersion(0);
-        save(sale);
+        try {
+            save(sale);
+        } catch (DataIntegrityViolationException e) {
+            PosSale conflicted = getBaseMapper().selectByClientSaleId(clientSaleQuery(store.getId(), body.getClientSaleId()));
+            if (conflicted != null) {
+                return toPost(conflicted);
+            }
+            String message = e.getMostSpecificCause().getMessage();
+            if (message != null && (message.contains("duplicate key") || message.contains("23505"))) {
+                throw new ServiceException("退货单已存在，请勿重复提交");
+            }
+            throw e;
+        }
 
         BigDecimal netAmount = BigDecimal.ZERO;
         BigDecimal taxAmount = BigDecimal.ZERO;
@@ -320,10 +360,10 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
         int lineNo = 1;
         for (ReturnAllocation allocation : allocations) {
             PosSaleLine originalLine = allocation.originalLine();
-            BigDecimal gross = ErpAmountUtil.amount(allocation.qty(), originalLine.getRetailPrice());
-            BigDecimal net = ErpAmountUtil.netFromGross(gross, originalLine.getTaxRate());
-            BigDecimal tax = ErpAmountUtil.taxFromGross(gross, originalLine.getTaxRate());
-            BigDecimal cost = ErpAmountUtil.amount(allocation.qty(), originalLine.getCostUnit());
+            BigDecimal gross = AmountUtil.amount(allocation.qty(), originalLine.getRetailPrice());
+            BigDecimal net = AmountUtil.netFromGross(gross, originalLine.getTaxRate());
+            BigDecimal tax = AmountUtil.taxFromGross(gross, originalLine.getTaxRate());
+            BigDecimal cost = AmountUtil.amount(allocation.qty(), originalLine.getCostUnit());
             PosSaleLine line = new PosSaleLine();
             line.setSaleId(sale.getId());
             line.setLineNo(lineNo++);
@@ -350,8 +390,8 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
         updateById(sale);
         saveReturnPayments(sale.getId(), body.getPayments());
 
-        BigDecimal soldQty = ErpAmountUtil.nvl(lineMapper.soldQty(original.getId()));
-        BigDecimal returnedQty = ErpAmountUtil.nvl(lineMapper.returnedQtyByOriginal(original.getId()));
+        BigDecimal soldQty = AmountUtil.nvl(lineMapper.soldQty(original.getId()));
+        BigDecimal returnedQty = AmountUtil.nvl(lineMapper.returnedQtyByOriginal(original.getId()));
         original.setStatus(returnedQty.compareTo(soldQty) >= 0
                 ? ErpStatus.PosSale.RETURNED : ErpStatus.PosSale.PARTIALLY_RETURNED);
         original.setVersion((original.getVersion() == null ? 0 : original.getVersion()) + 1);
@@ -374,9 +414,7 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
             throw new ServiceException("POS 销售单不存在");
         }
         PosSaleVO vo = PosSaleWrapper.build().vo(sale);
-        List<PosSaleLine> lines = lineMapper.selectList(Wrappers.<PosSaleLine>lambdaQuery()
-                .eq(PosSaleLine::getSaleId, id)
-                .orderByAsc(PosSaleLine::getLineNo));
+        List<PosSaleLine> lines = lineMapper.listBySaleId(id);
         Map<Long, Product> products = productService.listByIds(lines.stream()
                         .map(PosSaleLine::getProductId)
                         .distinct()
@@ -392,9 +430,7 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
             }
             return item;
         }).toList());
-        vo.setPayments(paymentMapper.selectList(Wrappers.<PosPayment>lambdaQuery()
-                        .eq(PosPayment::getSaleId, id)
-                        .orderByAsc(PosPayment::getId))
+        vo.setPayments(paymentMapper.listBySaleId(id)
                 .stream()
                 .map(payment -> BeanUtil.copy(payment, PosSaleVO.Payment.class))
                 .toList());
@@ -409,13 +445,13 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
 
     @Override
     public PosSale findByClientSaleId(Long storeId, String clientSaleId) {
-        return getBaseMapper().selectByClientSaleId(storeId, clientSaleId);
+        return getBaseMapper().selectByClientSaleId(clientSaleQuery(storeId, clientSaleId));
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void recordConflict(PosSaleDTO body) {
-        PosSale existing = getBaseMapper().selectByClientSaleId(body.getStoreId(), body.getClientSaleId());
+        PosSale existing = getBaseMapper().selectByClientSaleId(clientSaleQuery(body.getStoreId(), body.getClientSaleId()));
         if (existing != null) {
             return;
         }
@@ -528,12 +564,12 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
                 if (remaining.signum() <= 0) {
                     break;
                 }
-                BigDecimal take = remaining.min(ErpAmountUtil.nvl(balance.getQty()));
+                BigDecimal take = remaining.min(AmountUtil.nvl(balance.getQty()));
                 if (take.signum() <= 0) {
                     continue;
                 }
-                BigDecimal gross = ErpAmountUtil.amount(take, retailPrice);
-                BigDecimal net = ErpAmountUtil.netFromGross(gross, product.getTaxRate());
+                BigDecimal gross = AmountUtil.amount(take, retailPrice);
+                BigDecimal net = AmountUtil.netFromGross(gross, product.getTaxRate());
                 allocations.add(new Allocation(product, balance, take, retailPrice,
                         net, gross.subtract(net)));
                 remaining = remaining.subtract(take);
@@ -611,7 +647,7 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
                 || shift.getStatus() != ErpStatus.PosShift.OPEN) {
             throw new ServiceException(40908, "班次未开班或已关闭");
         }
-        if (!java.util.Objects.equals(shift.getUserId(), AuthUtil.getUserId())) {
+        if (!Objects.equals(shift.getUserId(), AuthUtil.getUserId())) {
             throw new ServiceException(40908, "班次不属于当前收银员");
         }
         return shift;
@@ -677,11 +713,27 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
         return productId + ":" + (batchId == null ? 0L : batchId);
     }
 
+    private PosSaleMapper.SaleQuery clientSaleQuery(Long storeId, String clientSaleId) {
+        PosSaleMapper.SaleQuery query = new PosSaleMapper.SaleQuery();
+        query.setStoreId(storeId);
+        query.setClientSaleId(clientSaleId);
+        return query;
+    }
+
+    private PosSaleLineMapper.SaleLineQuery returnedBatchQuery(Long originalSaleId,
+                                                               Long productId, Long batchId) {
+        PosSaleLineMapper.SaleLineQuery query = new PosSaleLineMapper.SaleLineQuery();
+        query.setOriginalSaleId(originalSaleId);
+        query.setProductId(productId);
+        query.setBatchId(batchId);
+        return query;
+    }
+
     private record Allocation(Product product, InventoryBalance balance, BigDecimal qty,
                               BigDecimal retailPrice, BigDecimal netAmount, BigDecimal taxAmount) {
 
         BigDecimal grossAmount() {
-            return ErpAmountUtil.amount(qty, retailPrice);
+            return AmountUtil.amount(qty, retailPrice);
         }
     }
 

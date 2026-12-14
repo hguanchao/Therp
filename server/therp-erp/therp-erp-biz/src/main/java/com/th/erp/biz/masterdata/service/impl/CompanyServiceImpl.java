@@ -9,6 +9,7 @@ import com.th.common.core.utils.CollUtil;
 import com.th.common.core.utils.ObjUtil;
 import com.th.common.jdbc.base.ServiceImpl;
 import com.th.common.jdbc.provider.Page;
+import com.th.erp.api.common.constant.ErpStatus;
 import com.th.erp.api.masterdata.dto.CompanyDTO;
 import com.th.erp.api.masterdata.dto.query.CompanyQuery;
 import com.th.erp.api.masterdata.entity.Company;
@@ -24,6 +25,8 @@ import com.th.erp.biz.masterdata.wrapper.CompanyWrapper;
 import com.th.erp.biz.platform.service.AuditLogService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -41,6 +44,7 @@ public class CompanyServiceImpl extends ServiceImpl<CompanyMapper, Company> impl
     private final WarehouseMapper warehouseMapper;
 
     @Override
+    @Cacheable(cacheNames = "erp:masterdata:company:page", key = "T(com.th.common.security.utils.AuthUtil).getUserId() + ':' + #body.toString()")
     public IPage<CompanyVO> pageList(CompanyQuery body) {
         CompanyWrapper wrapper = CompanyWrapper.build();
         IPage<Company> pages = page(Page.create(body), wrapper.lambda(body));
@@ -48,6 +52,7 @@ public class CompanyServiceImpl extends ServiceImpl<CompanyMapper, Company> impl
     }
 
     @Override
+    @CacheEvict(cacheNames = "erp:masterdata:company:page", allEntries = true)
     @Transactional(rollbackFor = Exception.class)
     public boolean save(CompanyDTO body) {
         Company company = BeanUtil.copy(body, Company.class);
@@ -62,16 +67,17 @@ public class CompanyServiceImpl extends ServiceImpl<CompanyMapper, Company> impl
             finAccountService.initDefaults(company.getId());
         }
         if (success) {
-            auditLogService.record(company.getId(), null, com.th.erp.api.common.constant.ErpStatus.AuditBizType.COMPANY,
+            auditLogService.record(company.getId(), null, ErpStatus.AuditBizType.COMPANY,
                     company.getId(), ObjUtil.isEmpty(body.getId())
-                            ? com.th.erp.api.common.constant.ErpStatus.AuditAction.CREATE
-                            : com.th.erp.api.common.constant.ErpStatus.AuditAction.UPDATE,
+                            ? ErpStatus.AuditAction.CREATE
+                            : ErpStatus.AuditAction.UPDATE,
                     null, body);
         }
         return success;
     }
 
     @Override
+    @CacheEvict(cacheNames = "erp:masterdata:company:page", allEntries = true)
     @Transactional(rollbackFor = Exception.class)
     public boolean deleted(List<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
@@ -91,8 +97,8 @@ public class CompanyServiceImpl extends ServiceImpl<CompanyMapper, Company> impl
         if (success) {
             for (Long id : ids) {
                 auditLogService.record(id, null,
-                        com.th.erp.api.common.constant.ErpStatus.AuditBizType.COMPANY, id,
-                        com.th.erp.api.common.constant.ErpStatus.AuditAction.DELETE, null, null);
+                        ErpStatus.AuditBizType.COMPANY, id,
+                        ErpStatus.AuditAction.DELETE, null, null);
             }
         }
         return success;

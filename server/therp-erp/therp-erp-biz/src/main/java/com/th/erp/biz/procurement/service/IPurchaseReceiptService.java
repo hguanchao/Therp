@@ -9,6 +9,7 @@ import com.th.erp.api.procurement.dto.query.PurchaseReceiptQuery;
 import com.th.erp.api.procurement.entity.PurchaseReceipt;
 import com.th.erp.api.procurement.vo.PurchaseReceiptPostVO;
 import com.th.erp.api.procurement.vo.PurchaseReceiptVO;
+import java.io.IOException;
 
 /**
  * 采购收货服务
@@ -17,7 +18,7 @@ public interface IPurchaseReceiptService extends IService<PurchaseReceipt> {
 
     IPage<PurchaseReceiptVO> pageList(PurchaseReceiptQuery query);
 
-    void export(PurchaseReceiptQuery query, HttpServletResponse response) throws java.io.IOException;
+    void export(PurchaseReceiptQuery query, HttpServletResponse response) throws IOException;
 
     PurchaseReceiptVO detail(Long id);
 

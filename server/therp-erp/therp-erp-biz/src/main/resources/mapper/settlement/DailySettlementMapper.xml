@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.th.erp.biz.settlement.mapper.DailySettlementMapper">
+
+    <select id="selectForUpdate" resultType="com.th.erp.api.settlement.entity.DailySettlement">
+        SELECT * FROM set_daily WHERE id = #{id} AND is_deleted = 0 FOR UPDATE
+    </select>
+
+    <select id="findByStoreDate" resultType="com.th.erp.api.settlement.entity.DailySettlement">
+        SELECT * FROM set_daily
+        WHERE store_id = #{query.storeId}
+          AND biz_date = #{query.bizDate}
+          AND is_deleted = 0
+        LIMIT 1
+    </select>
+
+</mapper>

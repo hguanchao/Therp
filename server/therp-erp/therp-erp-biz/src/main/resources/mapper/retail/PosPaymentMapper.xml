@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.th.erp.biz.retail.mapper.PosPaymentMapper">
+
+    <select id="sumCashByShift" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(p.amount), 0)
+        FROM pos_payment p
+        JOIN pos_sale s ON s.id = p.sale_id
+        WHERE s.shift_id = #{shiftId}
+          AND s.status IN (1, 2, 3)
+          AND s.is_deleted = 0
+          AND p.status = 1
+          AND p.payment_method = 1
+          AND p.is_deleted = 0
+    </select>
+
+    <select id="sumByStoreDate" resultType="com.th.erp.biz.settlement.model.PaymentSum">
+        SELECT p.payment_method AS method, COALESCE(SUM(p.amount), 0) AS amount
+        FROM pos_payment p
+        JOIN pos_sale s ON s.id = p.sale_id
+        WHERE s.store_id = #{query.storeId}
+          AND s.biz_date = #{query.bizDate}
+          AND s.status IN (1, 2, 3)
+          AND s.sync_status = 2
+          AND s.is_deleted = 0
+          AND p.status = 1
+          AND p.is_deleted = 0
+        GROUP BY p.payment_method
+    </select>
+
+    <select id="listBySaleId" resultType="com.th.erp.api.retail.entity.PosPayment">
+        SELECT * FROM pos_payment
+        WHERE sale_id = #{saleId} AND is_deleted = 0
+        ORDER BY id
+    </select>
+
+</mapper>

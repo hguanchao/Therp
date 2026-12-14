@@ -22,8 +22,8 @@ import com.th.erp.api.procurement.entity.PurchaseReceipt;
 import com.th.erp.api.procurement.entity.PurchaseReceiptLine;
 import com.th.erp.api.procurement.vo.PurchaseReceiptPostVO;
 import com.th.erp.api.procurement.vo.PurchaseReceiptVO;
-import com.th.erp.biz.common.util.ErpAmountUtil;
-import com.th.erp.biz.common.util.ErpExportUtil;
+import com.th.erp.biz.common.util.AmountUtil;
+import com.th.erp.biz.common.util.ExportUtil;
 import com.th.erp.api.finance.entity.FinVoucher;
 import com.th.erp.biz.finance.model.VoucherLineSpec;
 import com.th.erp.biz.finance.service.VoucherService;
@@ -45,11 +45,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.io.IOException;
+import java.util.Date;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -80,7 +82,7 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
     public void export(PurchaseReceiptQuery query, HttpServletResponse response) throws IOException {
         PurchaseReceiptWrapper wrapper = PurchaseReceiptWrapper.build();
         query.setSize(10_000);
-        ErpExportUtil.exports("采购收货", wrapper.pageVo(page(Page.create(query), wrapper.lambda(query))).getRecords(),
+        ExportUtil.exports("采购收货", wrapper.pageVo(page(Page.create(query), wrapper.lambda(query))).getRecords(),
                 PurchaseReceiptVO.class, response);
     }
 
@@ -91,9 +93,7 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
             throw new ServiceException("采购收货单不存在");
         }
         PurchaseReceiptVO vo = BeanUtil.copy(receipt, PurchaseReceiptVO.class);
-        List<PurchaseReceiptLine> lines = lineMapper.selectList(Wrappers.<PurchaseReceiptLine>lambdaQuery()
-                .eq(PurchaseReceiptLine::getReceiptId, id)
-                .orderByAsc(PurchaseReceiptLine::getLineNo));
+        List<PurchaseReceiptLine> lines = lineMapper.listByReceiptId(id);
         vo.setLines(BeanUtil.copy(lines, PurchaseReceiptVO.Line.class));
         return vo;
     }
@@ -159,8 +159,8 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
             if (!orderLine.getProductId().equals(line.getProductId())) {
                 throw new ServiceException("收货商品与采购订单明细不一致");
             }
-            BigDecimal remaining = ErpAmountUtil.nvl(orderLine.getQty())
-                    .subtract(ErpAmountUtil.nvl(orderLine.getReceivedQty()));
+            BigDecimal remaining = AmountUtil.nvl(orderLine.getQty())
+                    .subtract(AmountUtil.nvl(orderLine.getReceivedQty()));
             if (line.getQty().compareTo(remaining) > 0) {
                 throw new ServiceException("收货数量超过订单未收数量");
             }
@@ -195,8 +195,8 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
             entity.setAcceptanceResult(line.getAcceptanceResult() == null ? 1 : line.getAcceptanceResult());
             entity.setPrice(orderLine.getPrice());
             entity.setTaxRate(orderLine.getTaxRate());
-            BigDecimal netAmount = ErpAmountUtil.amount(line.getQty(), orderLine.getPrice());
-            BigDecimal amount = ErpAmountUtil.grossFromNet(netAmount, orderLine.getTaxRate());
+            BigDecimal netAmount = AmountUtil.amount(line.getQty(), orderLine.getPrice());
+            BigDecimal amount = AmountUtil.grossFromNet(netAmount, orderLine.getTaxRate());
             entity.setNetAmount(netAmount);
             entity.setAmount(amount);
             entity.setTaxAmount(amount.subtract(netAmount));
@@ -229,9 +229,7 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
                 && order.getStatus() != ErpStatus.PurchaseOrder.PARTIALLY_RECEIVED) {
             throw new ServiceException("采购订单状态不允许收货");
         }
-        List<PurchaseReceiptLine> lines = lineMapper.selectList(Wrappers.<PurchaseReceiptLine>lambdaQuery()
-                .eq(PurchaseReceiptLine::getReceiptId, id)
-                .orderByAsc(PurchaseReceiptLine::getLineNo));
+        List<PurchaseReceiptLine> lines = lineMapper.listByReceiptId(id);
         if (lines.isEmpty()) {
             throw new ServiceException("收货明细不能为空");
         }
@@ -250,8 +248,8 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
             if (orderLine == null) {
                 throw new ServiceException("采购订单明细不存在");
             }
-            BigDecimal remaining = ErpAmountUtil.nvl(orderLine.getQty())
-                    .subtract(ErpAmountUtil.nvl(orderLine.getReceivedQty()));
+            BigDecimal remaining = AmountUtil.nvl(orderLine.getQty())
+                    .subtract(AmountUtil.nvl(orderLine.getReceivedQty()));
             if (line.getQty().compareTo(remaining) > 0) {
                 throw new ServiceException("收货数量超过订单未收数量");
             }
@@ -263,16 +261,15 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
                     line.getProductId(), batchId, line.getQty(), line.getPrice(), line.getNetAmount(),
                     ErpStatus.InventoryBizType.PURCHASE_RECEIPT, receipt.getId(), line.getId(),
                     receipt.getReceiptDate()));
-            orderLine.setReceivedQty(ErpAmountUtil.nvl(orderLine.getReceivedQty()).add(line.getQty()));
+            orderLine.setReceivedQty(AmountUtil.nvl(orderLine.getReceivedQty()).add(line.getQty()));
             orderLineMapper.updateById(orderLine);
-            totalNet = totalNet.add(ErpAmountUtil.nvl(line.getNetAmount()));
-            totalTax = totalTax.add(ErpAmountUtil.nvl(line.getTaxAmount()));
-            totalGross = totalGross.add(ErpAmountUtil.nvl(line.getAmount()));
+            totalNet = totalNet.add(AmountUtil.nvl(line.getNetAmount()));
+            totalTax = totalTax.add(AmountUtil.nvl(line.getTaxAmount()));
+            totalGross = totalGross.add(AmountUtil.nvl(line.getAmount()));
         }
-        List<PurchaseOrderLine> allOrderLines = orderLineMapper.selectList(Wrappers.<PurchaseOrderLine>lambdaQuery()
-                .eq(PurchaseOrderLine::getOrderId, order.getId()));
+        List<PurchaseOrderLine> allOrderLines = orderLineMapper.listByOrderId(order.getId());
         boolean completed = allOrderLines.stream().allMatch(line ->
-                ErpAmountUtil.nvl(line.getReceivedQty()).compareTo(ErpAmountUtil.nvl(line.getQty())) >= 0);
+                AmountUtil.nvl(line.getReceivedQty()).compareTo(AmountUtil.nvl(line.getQty())) >= 0);
         order.setStatus(completed ? ErpStatus.PurchaseOrder.COMPLETED : ErpStatus.PurchaseOrder.PARTIALLY_RECEIVED);
         order.setVersion((order.getVersion() == null ? 0 : order.getVersion()) + 1);
         orderMapper.updateById(order);
@@ -353,13 +350,11 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
         if (order == null) {
             throw new ServiceException("采购订单不存在");
         }
-        List<PurchaseReceiptLine> lines = lineMapper.selectList(Wrappers.<PurchaseReceiptLine>lambdaQuery()
-                .eq(PurchaseReceiptLine::getReceiptId, id)
-                .orderByAsc(PurchaseReceiptLine::getLineNo));
+        List<PurchaseReceiptLine> lines = lineMapper.listByReceiptId(id);
         if (lines.isEmpty()) {
             throw new ServiceException("收货明细不能为空");
         }
-        java.util.Date postedAt = receipt.getPostedAt() == null
+        Date postedAt = receipt.getPostedAt() == null
                 ? receipt.getCreateTime() : receipt.getPostedAt();
         for (PurchaseReceiptLine line : lines) {
             InventoryBatch batch = inventoryService.findBatch(receipt.getWarehouseId(),
@@ -371,21 +366,20 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
             }
             inventoryService.reverseIncrease(receipt.getCompanyId(), receipt.getWarehouseId(),
                     line.getProductId(), batchId, line.getQty(),
-                    ErpAmountUtil.nvl(line.getNetAmount()), receipt.getId(), line.getId(),
+                    AmountUtil.nvl(line.getNetAmount()), receipt.getId(), line.getId(),
                     receipt.getReceiptDate());
             PurchaseOrderLine orderLine = orderLineMapper.selectById(line.getOrderLineId());
             if (orderLine != null) {
-                orderLine.setReceivedQty(ErpAmountUtil.nvl(orderLine.getReceivedQty())
-                        .subtract(ErpAmountUtil.nvl(line.getQty())).max(BigDecimal.ZERO));
+                orderLine.setReceivedQty(AmountUtil.nvl(orderLine.getReceivedQty())
+                        .subtract(AmountUtil.nvl(line.getQty())).max(BigDecimal.ZERO));
                 orderLineMapper.updateById(orderLine);
             }
         }
-        List<PurchaseOrderLine> allOrderLines = orderLineMapper.selectList(Wrappers.<PurchaseOrderLine>lambdaQuery()
-                .eq(PurchaseOrderLine::getOrderId, order.getId()));
+        List<PurchaseOrderLine> allOrderLines = orderLineMapper.listByOrderId(order.getId());
         boolean anyReceived = allOrderLines.stream()
-                .anyMatch(line -> ErpAmountUtil.nvl(line.getReceivedQty()).signum() > 0);
+                .anyMatch(line -> AmountUtil.nvl(line.getReceivedQty()).signum() > 0);
         boolean completed = allOrderLines.stream().allMatch(line ->
-                ErpAmountUtil.nvl(line.getReceivedQty()).compareTo(ErpAmountUtil.nvl(line.getQty())) >= 0);
+                AmountUtil.nvl(line.getReceivedQty()).compareTo(AmountUtil.nvl(line.getQty())) >= 0);
         order.setStatus(!anyReceived ? ErpStatus.PurchaseOrder.APPROVED
                 : (completed ? ErpStatus.PurchaseOrder.COMPLETED : ErpStatus.PurchaseOrder.PARTIALLY_RECEIVED));
         order.setVersion((order.getVersion() == null ? 0 : order.getVersion()) + 1);
@@ -408,7 +402,7 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
         receipt.setRemark(body.getRemark());
     }
 
-    private boolean isExpired(java.util.Date expiryDate) {
+    private boolean isExpired(Date expiryDate) {
         return expiryDate != null && expiryDate.toInstant()
                 .atZone(ZoneId.systemDefault()).toLocalDate().isBefore(LocalDate.now());
     }

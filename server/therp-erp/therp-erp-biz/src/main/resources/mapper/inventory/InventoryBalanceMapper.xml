@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.th.erp.biz.inventory.mapper.InventoryBalanceMapper">
+
+    <insert id="increase">
+        INSERT INTO inv_balance (
+            id, company_id, warehouse_id, product_id, batch_id, stock_status,
+            qty, locked_qty, unit_cost, amount, version,
+            create_user, create_time, update_user, update_time
+        ) VALUES (
+            #{dto.id}, #{dto.companyId}, #{dto.warehouseId}, #{dto.productId}, #{dto.batchId}, 1,
+            #{dto.qty}, 0, #{dto.unitCost}, #{dto.amount}, 0,
+            #{dto.userId}, now(), #{dto.userId}, now()
+        )
+        ON CONFLICT (warehouse_id, product_id, batch_id, stock_status)
+        DO UPDATE SET
+            qty = inv_balance.qty + EXCLUDED.qty,
+            amount = inv_balance.amount + EXCLUDED.amount,
+            unit_cost = CASE
+                WHEN inv_balance.qty + EXCLUDED.qty = 0 THEN inv_balance.unit_cost
+                ELSE (inv_balance.amount + EXCLUDED.amount) / (inv_balance.qty + EXCLUDED.qty)
+            END,
+            version = inv_balance.version + 1,
+            update_user = EXCLUDED.update_user,
+            update_time = now()
+    </insert>
+
+    <select id="decrease" resultType="java.math.BigDecimal">
+        <![CDATA[
+        UPDATE inv_balance
+        SET qty = qty - #{dto.qty},
+            amount = amount - (#{dto.qty} * unit_cost),
+            version = version + 1,
+            update_user = #{dto.userId},
+            update_time = now()
+        WHERE company_id = #{dto.companyId}
+          AND warehouse_id = #{dto.warehouseId}
+          AND product_id = #{dto.productId}
+          AND batch_id = #{dto.batchId}
+          AND stock_status = 1
+          AND qty &gt;= #{dto.qty}
+          AND is_deleted = 0
+        RETURNING unit_cost
+        ]]>
+    </select>
+
+    <select id="reverseIncrease" resultType="java.math.BigDecimal">
+        <![CDATA[
+        UPDATE inv_balance
+        SET qty = qty - #{dto.qty},
+            amount = amount - #{dto.amount},
+            unit_cost = CASE
+                WHEN qty - #{dto.qty} = 0 THEN unit_cost
+                ELSE (amount - #{dto.amount}) / (qty - #{dto.qty})
+            END,
+            version = version + 1,
+            update_user = #{dto.userId},
+            update_time = now()
+        WHERE company_id = #{dto.companyId}
+          AND warehouse_id = #{dto.warehouseId}
+          AND product_id = #{dto.productId}
+          AND batch_id = #{dto.batchId}
+          AND stock_status = 1
+          AND qty &gt;= #{dto.qty}
+          AND amount &gt;= #{dto.amount}
+          AND is_deleted = 0
+        RETURNING unit_cost
+        ]]>
+    </select>
+
+    <select id="countByBatch" resultType="long">
+        SELECT count(*)
+        FROM inv_balance
+        WHERE warehouse_id = #{dto.warehouseId}
+          AND product_id = #{dto.productId}
+          AND batch_id = #{dto.batchId}
+          AND stock_status = 1
+          AND is_deleted = 0
+    </select>
+
+    <select id="listAvailable" resultType="com.th.erp.api.inventory.entity.InventoryBalance">
+        SELECT id, company_id, warehouse_id, product_id, batch_id, stock_status,
+               qty, locked_qty, unit_cost, amount, version,
+               create_user, create_time, update_user, update_time, is_deleted
+        FROM inv_balance
+        WHERE company_id = #{dto.companyId}
+          AND stock_status = 1
+          AND qty &gt; 0
+          AND is_deleted = 0
+        <if test="dto.warehouseId != null">
+            AND warehouse_id = #{dto.warehouseId}
+        </if>
+        <if test="dto.productId != null">
+            AND product_id = #{dto.productId}
+        </if>
+        ORDER BY batch_id
+    </select>
+
+    <select id="availableQty" resultType="java.math.BigDecimal">
+        SELECT coalesce(sum(qty), 0)
+        FROM inv_balance
+        WHERE warehouse_id = #{warehouseId}
+          AND product_id = #{productId}
+          AND stock_status = 1
+          AND is_deleted = 0
+    </select>
+
+    <select id="countByProductId" resultType="long">
+        SELECT count(*)
+        FROM inv_balance
+        WHERE product_id = #{productId}
+          AND is_deleted = 0
+    </select>
+
+    <select id="countByWarehouseId" resultType="long">
+        SELECT count(*)
+        FROM inv_balance
+        WHERE warehouse_id = #{warehouseId}
+          AND is_deleted = 0
+    </select>
+
+</mapper>

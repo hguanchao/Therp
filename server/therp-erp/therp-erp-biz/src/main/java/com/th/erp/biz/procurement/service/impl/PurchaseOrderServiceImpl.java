@@ -19,8 +19,8 @@ import com.th.erp.api.procurement.dto.query.PurchaseOrderQuery;
 import com.th.erp.api.procurement.entity.PurchaseOrder;
 import com.th.erp.api.procurement.entity.PurchaseOrderLine;
 import com.th.erp.api.procurement.vo.PurchaseOrderVO;
-import com.th.erp.biz.common.util.ErpAmountUtil;
-import com.th.erp.biz.common.util.ErpExportUtil;
+import com.th.erp.biz.common.util.AmountUtil;
+import com.th.erp.biz.common.util.ExportUtil;
 import com.th.erp.biz.masterdata.service.ICompanyService;
 import com.th.erp.biz.masterdata.service.IProductService;
 import com.th.erp.biz.masterdata.service.ISupplierService;
@@ -68,7 +68,7 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
     public void export(PurchaseOrderQuery query, HttpServletResponse response) throws IOException {
         PurchaseOrderWrapper wrapper = PurchaseOrderWrapper.build();
         query.setSize(10_000);
-        ErpExportUtil.exports("采购订单", wrapper.pageVo(page(Page.create(query), wrapper.lambda(query))).getRecords(),
+        ExportUtil.exports("采购订单", wrapper.pageVo(page(Page.create(query), wrapper.lambda(query))).getRecords(),
                 PurchaseOrderVO.class, response);
     }
 
@@ -79,9 +79,7 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
             throw new ServiceException("采购订单不存在");
         }
         PurchaseOrderVO vo = BeanUtil.copy(order, PurchaseOrderVO.class);
-        List<PurchaseOrderLine> lines = lineMapper.selectList(Wrappers.<PurchaseOrderLine>lambdaQuery()
-                .eq(PurchaseOrderLine::getOrderId, id)
-                .orderByAsc(PurchaseOrderLine::getLineNo));
+        List<PurchaseOrderLine> lines = lineMapper.listByOrderId(id);
         vo.setLines(BeanUtil.copy(lines, PurchaseOrderVO.Line.class));
         return vo;
     }
@@ -124,8 +122,8 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
             entity.setReceivedQty(BigDecimal.ZERO);
             entity.setPrice(line.getPrice());
             entity.setTaxRate(line.getTaxRate());
-            BigDecimal netAmount = ErpAmountUtil.amount(line.getQty(), line.getPrice());
-            BigDecimal amount = ErpAmountUtil.grossFromNet(netAmount, line.getTaxRate());
+            BigDecimal netAmount = AmountUtil.amount(line.getQty(), line.getPrice());
+            BigDecimal amount = AmountUtil.grossFromNet(netAmount, line.getTaxRate());
             entity.setNetAmount(netAmount);
             entity.setAmount(amount);
             entity.setTaxAmount(amount.subtract(netAmount));
@@ -188,11 +186,10 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
                 && order.getStatus() != ErpStatus.PurchaseOrder.APPROVED) {
             throw new ServiceException("当前采购订单状态不允许作废");
         }
-        long received = lineMapper.selectList(Wrappers.<PurchaseOrderLine>lambdaQuery()
-                        .eq(PurchaseOrderLine::getOrderId, id))
+        long received = lineMapper.listByOrderId(id)
                 .stream()
                 .map(PurchaseOrderLine::getReceivedQty)
-                .map(ErpAmountUtil::nvl)
+                .map(AmountUtil::nvl)
                 .filter(qty -> qty.signum() > 0)
                 .count();
         if (received > 0) {

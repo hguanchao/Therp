@@ -32,6 +32,8 @@ import com.th.erp.biz.platform.service.AuditLogService;
 import com.th.erp.api.common.constant.ErpStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -52,6 +54,7 @@ public class StoreServiceImpl extends ServiceImpl<StoreMapper, Store> implements
     private final ReplenishmentRequestMapper replenishmentRequestMapper;
 
     @Override
+    @Cacheable(cacheNames = "erp:masterdata:store:page", key = "T(com.th.common.security.utils.AuthUtil).getUserId() + ':' + #body.toString()")
     public IPage<StoreVO> pageList(StoreQuery body) {
         StoreWrapper wrapper = StoreWrapper.build();
         IPage<Store> pages = page(Page.create(body), wrapper.lambda(body));
@@ -59,6 +62,7 @@ public class StoreServiceImpl extends ServiceImpl<StoreMapper, Store> implements
     }
 
     @Override
+    @CacheEvict(cacheNames = "erp:masterdata:store:page", allEntries = true)
     @Transactional(rollbackFor = Exception.class)
     public boolean save(StoreDTO body) {
         Company company = companyService.getById(body.getCompanyId());
@@ -95,6 +99,7 @@ public class StoreServiceImpl extends ServiceImpl<StoreMapper, Store> implements
     }
 
     @Override
+    @CacheEvict(cacheNames = "erp:masterdata:store:page", allEntries = true)
     @Transactional(rollbackFor = Exception.class)
     public boolean deleted(List<Long> ids) {
         if (CollUtil.isEmpty(ids)) {

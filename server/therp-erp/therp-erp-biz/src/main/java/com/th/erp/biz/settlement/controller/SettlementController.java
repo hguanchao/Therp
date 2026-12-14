@@ -2,6 +2,7 @@ package com.th.erp.biz.settlement.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.th.common.core.http.R;
+import com.th.common.cache.annotation.Idempotent;
 import com.th.common.security.annotation.PreAuthorize;
 import com.th.erp.api.settlement.dto.SettlementCreateDTO;
 import com.th.erp.api.settlement.dto.SettlementDiffApproveDTO;
@@ -39,6 +40,7 @@ public class SettlementController {
 
     @PostMapping
     @PreAuthorize("settlement:create")
+    @Idempotent(key = "#body.storeId + ':' + #body.bizDate", ttl = 300, message = "该日结正在处理或已创建")
     @Operation(summary = "日结-创建或获取")
     public R<DailySettlementVO> create(@RequestBody @Valid SettlementCreateDTO body) {
         return R.data(service.createOrGet(body));
@@ -62,6 +64,7 @@ public class SettlementController {
 
     @PostMapping("/{id}/confirm")
     @PreAuthorize("settlement:confirm")
+    @Idempotent(key = "#id", ttl = 300, message = "该日结正在确认中")
     @Operation(summary = "日结-确认并生成凭证")
     public R<DailySettlementVO> confirm(@PathVariable Long id) {
         return R.data(service.confirm(id));
@@ -91,6 +94,7 @@ public class SettlementController {
 
     @PostMapping("/{id}/statements/import")
     @PreAuthorize("settlement:statement:import")
+    @Idempotent(key = "#id", ttl = 300, message = "该日结对账单正在导入中")
     @Operation(summary = "日结-导入支付对账流水CSV")
     public R<PaymentStatementImportVO> importStatements(@PathVariable Long id,
                                                         @RequestPart("file") MultipartFile file) {

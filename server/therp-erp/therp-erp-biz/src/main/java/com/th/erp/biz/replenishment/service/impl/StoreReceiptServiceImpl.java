@@ -20,8 +20,8 @@ import com.th.erp.api.replenishment.entity.ReplenishmentRequest;
 import com.th.erp.api.replenishment.entity.StoreReceipt;
 import com.th.erp.api.replenishment.entity.StoreReceiptLine;
 import com.th.erp.api.replenishment.vo.StoreReceiptVO;
-import com.th.erp.biz.common.util.ErpAmountUtil;
-import com.th.erp.biz.common.util.ErpExportUtil;
+import com.th.erp.biz.common.util.AmountUtil;
+import com.th.erp.biz.common.util.ExportUtil;
 import com.th.erp.biz.inventory.service.InventoryService;
 import com.th.erp.biz.masterdata.service.IStoreService;
 import com.th.erp.biz.platform.service.AuditLogService;
@@ -42,6 +42,7 @@ import java.math.BigDecimal;
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -71,7 +72,7 @@ public class StoreReceiptServiceImpl extends ServiceImpl<StoreReceiptMapper, Sto
     public void export(StoreReceiptQuery query, HttpServletResponse response) throws IOException {
         StoreReceiptWrapper wrapper = StoreReceiptWrapper.build();
         query.setSize(10_000);
-        ErpExportUtil.exports("门店收货", wrapper.pageVo(page(Page.create(query), wrapper.lambda(query))).getRecords(),
+        ExportUtil.exports("门店收货", wrapper.pageVo(page(Page.create(query), wrapper.lambda(query))).getRecords(),
                 StoreReceiptVO.class, response);
     }
 
@@ -82,9 +83,7 @@ public class StoreReceiptServiceImpl extends ServiceImpl<StoreReceiptMapper, Sto
             throw new ServiceException("门店收货单不存在");
         }
         StoreReceiptVO vo = BeanUtil.copy(receipt, StoreReceiptVO.class);
-        vo.setLines(BeanUtil.copy(lineMapper.selectList(Wrappers.<StoreReceiptLine>lambdaQuery()
-                .eq(StoreReceiptLine::getReceiptId, id)
-                .orderByAsc(StoreReceiptLine::getLineNo)), StoreReceiptVO.Line.class));
+        vo.setLines(BeanUtil.copy(lineMapper.listByReceiptId(id), StoreReceiptVO.Line.class));
         return vo;
     }
 
@@ -147,8 +146,8 @@ public class StoreReceiptServiceImpl extends ServiceImpl<StoreReceiptMapper, Sto
             if (!transferLineIds.add(transferLine.getId())) {
                 throw new ServiceException("收货明细存在重复调拨行");
             }
-            BigDecimal remaining = ErpAmountUtil.nvl(transferLine.getQty())
-                    .subtract(ErpAmountUtil.nvl(transferLine.getReceivedQty()));
+            BigDecimal remaining = AmountUtil.nvl(transferLine.getQty())
+                    .subtract(AmountUtil.nvl(transferLine.getReceivedQty()));
             if (line.getQty().compareTo(remaining) > 0) {
                 throw new ServiceException("实收数量超过发货数量");
             }
@@ -194,9 +193,7 @@ public class StoreReceiptServiceImpl extends ServiceImpl<StoreReceiptMapper, Sto
                 && transfer.getStatus() != ErpStatus.Transfer.PARTIALLY_RECEIVED) {
             throw new ServiceException("调拨单状态不允许收货");
         }
-        List<StoreReceiptLine> lines = lineMapper.selectList(Wrappers.<StoreReceiptLine>lambdaQuery()
-                .eq(StoreReceiptLine::getReceiptId, id)
-                .orderByAsc(StoreReceiptLine::getLineNo));
+        List<StoreReceiptLine> lines = lineMapper.listByReceiptId(id);
         if (lines.isEmpty()) {
             throw new ServiceException("收货明细不能为空");
         }
@@ -205,8 +202,8 @@ public class StoreReceiptServiceImpl extends ServiceImpl<StoreReceiptMapper, Sto
             if (transferLine == null) {
                 throw new ServiceException("调拨明细不存在");
             }
-            BigDecimal remaining = ErpAmountUtil.nvl(transferLine.getQty())
-                    .subtract(ErpAmountUtil.nvl(transferLine.getReceivedQty()));
+            BigDecimal remaining = AmountUtil.nvl(transferLine.getQty())
+                    .subtract(AmountUtil.nvl(transferLine.getReceivedQty()));
             if (line.getQty().compareTo(remaining) > 0) {
                 throw new ServiceException("实收数量超过发货数量");
             }
@@ -225,22 +222,20 @@ public class StoreReceiptServiceImpl extends ServiceImpl<StoreReceiptMapper, Sto
                 }
                 inventoryService.increase(receipt.getCompanyId(), transfer.getToWarehouseId(),
                         line.getProductId(), storeBatchId, line.getQty(),
-                        transferLine.getUnitCost(), ErpAmountUtil.amount(line.getQty(), transferLine.getUnitCost()),
+                        transferLine.getUnitCost(), AmountUtil.amount(line.getQty(), transferLine.getUnitCost()),
                         ErpStatus.InventoryBizType.TRANSFER_IN, receipt.getId(), line.getId(),
                         receipt.getReceiptDate());
-                if (!java.util.Objects.equals(line.getBatchId(), storeBatchId)) {
+                if (!Objects.equals(line.getBatchId(), storeBatchId)) {
                     line.setBatchId(storeBatchId);
                     lineMapper.updateById(line);
                 }
             }
-            transferLine.setReceivedQty(ErpAmountUtil.nvl(transferLine.getReceivedQty()).add(line.getQty()));
+            transferLine.setReceivedQty(AmountUtil.nvl(transferLine.getReceivedQty()).add(line.getQty()));
             transferLineMapper.updateById(transferLine);
         }
-        List<InventoryTransferLine> allLines = transferLineMapper.selectList(
-                Wrappers.<InventoryTransferLine>lambdaQuery()
-                        .eq(InventoryTransferLine::getTransferId, transfer.getId()));
+        List<InventoryTransferLine> allLines = transferLineMapper.listByTransferId(transfer.getId());
         boolean received = allLines.stream().allMatch(line ->
-                ErpAmountUtil.nvl(line.getReceivedQty()).compareTo(ErpAmountUtil.nvl(line.getQty())) >= 0);
+                AmountUtil.nvl(line.getReceivedQty()).compareTo(AmountUtil.nvl(line.getQty())) >= 0);
         transfer.setStatus(received ? ErpStatus.Transfer.RECEIVED : ErpStatus.Transfer.PARTIALLY_RECEIVED);
         transfer.setVersion((transfer.getVersion() == null ? 0 : transfer.getVersion()) + 1);
         transferMapper.updateById(transfer);

@@ -11,6 +11,18 @@
         <if test="query.storeId != null">
             AND s.store_id = #{query.storeId}
         </if>
+        <if test="query.allowedStoreIds != null and !query.allowedStoreIds.isEmpty()">
+            AND s.store_id IN
+            <foreach collection="query.allowedStoreIds" item="allowedStoreId" open="(" separator="," close=")">
+                #{allowedStoreId}
+            </foreach>
+        </if>
+        <if test="query.allowedCompanyIds != null and !query.allowedCompanyIds.isEmpty()">
+            AND s.company_id IN
+            <foreach collection="query.allowedCompanyIds" item="allowedCompanyId" open="(" separator="," close=")">
+                #{allowedCompanyId}
+            </foreach>
+        </if>
         <if test="query.startDate != null">
             AND s.biz_date &gt;= #{query.startDate}
         </if>
@@ -77,6 +89,13 @@
     </select>
 
     <select id="storeInventory" resultType="com.th.erp.api.reporting.vo.StoreInventoryReportVO">
+        WITH in_transit AS (
+            SELECT t.to_store_id AS store_id, tl.product_id, SUM(tl.qty - tl.received_qty) AS qty
+              FROM inv_transfer_line tl
+              JOIN inv_transfer t ON t.id = tl.transfer_id
+             WHERE t.status IN (2, 3) AND t.is_deleted = 0 AND tl.is_deleted = 0
+             GROUP BY t.to_store_id, tl.product_id
+        )
         SELECT w.store_id,
                st.name AS store_name,
                w.id AS warehouse_id,
@@ -89,21 +108,21 @@
                b.expiry_date,
                bal.qty,
                bal.qty - bal.locked_qty AS available_qty,
-               COALESCE((SELECT SUM(tl.qty - tl.received_qty)
-                           FROM inv_transfer_line tl
-                           JOIN inv_transfer t ON t.id = tl.transfer_id
-                          WHERE t.to_store_id = w.store_id
-                            AND tl.product_id = bal.product_id
-                            AND t.status IN (2, 3)
-                            AND t.is_deleted = 0
-                            AND tl.is_deleted = 0), 0) AS in_transit_qty,
+                COALESCE(in_transit.qty, 0) AS in_transit_qty,
                bal.unit_cost
           FROM inv_balance bal
           JOIN md_warehouse w ON w.id = bal.warehouse_id AND w.warehouse_type = 2 AND w.is_deleted = 0
           JOIN ep_store st ON st.id = w.store_id
           JOIN md_product p ON p.id = bal.product_id
           LEFT JOIN inv_batch b ON b.id = bal.batch_id
+           LEFT JOIN in_transit ON in_transit.store_id = w.store_id AND in_transit.product_id = bal.product_id
          WHERE bal.company_id = #{query.companyId}
+        <if test="query.allowedStoreIds != null and !query.allowedStoreIds.isEmpty()">
+            AND w.store_id IN
+            <foreach collection="query.allowedStoreIds" item="allowedStoreId" open="(" separator="," close=")">
+                #{allowedStoreId}
+            </foreach>
+        </if>
            AND bal.stock_status = 1
            AND bal.qty &gt; 0
            AND bal.is_deleted = 0
@@ -122,6 +141,21 @@
     </select>
 
     <select id="replenishment" resultType="com.th.erp.api.reporting.vo.ReplenishmentReportVO">
+        WITH shipped AS (
+            SELECT t.request_id, SUM(tl.qty) AS qty
+              FROM inv_transfer t
+              JOIN inv_transfer_line tl ON tl.transfer_id = t.id AND tl.is_deleted = 0
+             WHERE t.is_deleted = 0
+             GROUP BY t.request_id
+        ),
+        received AS (
+            SELECT t.request_id, SUM(rcl.qty) AS qty
+              FROM rpl_receipt rc
+              JOIN rpl_receipt_line rcl ON rcl.receipt_id = rc.id AND rcl.is_deleted = 0
+              JOIN inv_transfer t ON t.id = rc.transfer_id AND t.is_deleted = 0
+             WHERE rc.status = 2 AND rc.is_deleted = 0
+             GROUP BY t.request_id
+        )
         SELECT r.id AS request_id,
                r.request_no,
                r.store_id,
@@ -130,38 +164,24 @@
                r.status,
                COALESCE(SUM(rl.request_qty), 0) AS requested_qty,
                COALESCE(SUM(rl.approved_qty), 0) AS approved_qty,
-               COALESCE((SELECT SUM(tl.qty)
-                           FROM inv_transfer t
-                           JOIN inv_transfer_line tl ON tl.transfer_id = t.id AND tl.is_deleted = 0
-                          WHERE t.request_id = r.id AND t.is_deleted = 0), 0) AS shipped_qty,
-               COALESCE((SELECT SUM(rcl.qty)
-                           FROM rpl_receipt rc
-                           JOIN rpl_receipt_line rcl ON rcl.receipt_id = rc.id AND rcl.is_deleted = 0
-                          WHERE rc.transfer_id IN (SELECT t2.id FROM inv_transfer t2 WHERE t2.request_id = r.id)
-                            AND rc.status = 2
-                            AND rc.is_deleted = 0), 0) AS received_qty,
-               COALESCE((SELECT SUM(tl.qty)
-                           FROM inv_transfer t
-                           JOIN inv_transfer_line tl ON tl.transfer_id = t.id AND tl.is_deleted = 0
-                          WHERE t.request_id = r.id AND t.is_deleted = 0), 0)
-                 - COALESCE((SELECT SUM(rcl.qty)
-                               FROM rpl_receipt rc
-                               JOIN rpl_receipt_line rcl ON rcl.receipt_id = rc.id AND rcl.is_deleted = 0
-                              WHERE rc.transfer_id IN (SELECT t2.id FROM inv_transfer t2 WHERE t2.request_id = r.id)
-                                AND rc.status = 2
-                                AND rc.is_deleted = 0), 0) AS diff_qty,
+                COALESCE(shipped.qty, 0) AS shipped_qty,
+                COALESCE(received.qty, 0) AS received_qty,
+                COALESCE(shipped.qty, 0) - COALESCE(received.qty, 0) AS diff_qty,
                CASE WHEN COALESCE(SUM(rl.approved_qty), 0) = 0 THEN 0
-                    ELSE COALESCE((SELECT SUM(rcl.qty)
-                                     FROM rpl_receipt rc
-                                     JOIN rpl_receipt_line rcl ON rcl.receipt_id = rc.id AND rcl.is_deleted = 0
-                                    WHERE rc.transfer_id IN (SELECT t2.id FROM inv_transfer t2 WHERE t2.request_id = r.id)
-                                      AND rc.status = 2
-                                      AND rc.is_deleted = 0), 0) / SUM(rl.approved_qty)
+                    ELSE COALESCE(received.qty, 0) / SUM(rl.approved_qty)
                END AS execution_rate
           FROM rpl_request r
+           LEFT JOIN shipped ON shipped.request_id = r.id
+           LEFT JOIN received ON received.request_id = r.id
           JOIN ep_store st ON st.id = r.store_id
           JOIN rpl_request_line rl ON rl.request_id = r.id AND rl.is_deleted = 0
          WHERE r.company_id = #{query.companyId}
+        <if test="query.allowedStoreIds != null and !query.allowedStoreIds.isEmpty()">
+            AND r.store_id IN
+            <foreach collection="query.allowedStoreIds" item="allowedStoreId" open="(" separator="," close=")">
+                #{allowedStoreId}
+            </foreach>
+        </if>
            AND r.is_deleted = 0
         <if test="query.storeId != null">
             AND r.store_id = #{query.storeId}
@@ -193,6 +213,12 @@
           JOIN ep_store st ON st.id = d.store_id
           LEFT JOIN fin_voucher v ON v.id = d.voucher_id
          WHERE d.company_id = #{query.companyId}
+        <if test="query.allowedStoreIds != null and !query.allowedStoreIds.isEmpty()">
+            AND d.store_id IN
+            <foreach collection="query.allowedStoreIds" item="allowedStoreId" open="(" separator="," close=")">
+                #{allowedStoreId}
+            </foreach>
+        </if>
            AND d.is_deleted = 0
         <if test="query.storeId != null">
             AND d.store_id = #{query.storeId}

@@ -1,6 +1,7 @@
 package com.th.erp.biz.retail.service;
 
 import com.th.erp.api.retail.dto.PosSaleDTO;
+import com.th.erp.api.common.constant.ErpStatus;
 import com.th.erp.api.retail.entity.PosSale;
 import com.th.erp.api.retail.vo.PosSalePostVO;
 import com.th.erp.api.retail.vo.PosSaleSyncResultVO;
@@ -27,7 +28,7 @@ public class PosSaleSyncService {
             item.setClientSaleId(sale.getClientSaleId());
             PosSale existing = saleService.findByClientSaleId(sale.getStoreId(), sale.getClientSaleId());
             if (existing != null) {
-                if (Integer.valueOf(com.th.erp.api.common.constant.ErpStatus.SyncStatus.CONFLICT)
+                if (Integer.valueOf(ErpStatus.SyncStatus.CONFLICT)
                         .equals(existing.getSyncStatus())) {
                     item.setSuccess(false);
                     item.setMessage("该离线销售存在库存冲突，请先处理冲突后重试");
