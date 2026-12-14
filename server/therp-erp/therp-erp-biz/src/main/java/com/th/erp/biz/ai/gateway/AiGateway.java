@@ -52,11 +52,14 @@ public class AiGateway {
 
     public Map<String, Object> call(AiModelConfig config, String systemPrompt, String userPrompt,
                                     List<String> allowedFields) {
-        if (!isConfigured() || config == null || config.getStatus() != 1) {
+        if (config == null || config.getStatus() != 1) {
             throw new ServiceException(AI_NOT_CONFIGURED, "AI 模型未配置或已关闭，请手工完成当前操作");
         }
         String url = resolveRef(config.getBaseUrlRef(), baseUrl);
         String key = resolveRef(config.getApiKeyRef(), apiKey);
+        if (StrUtil.isBlank(url) || StrUtil.isBlank(key)) {
+            throw new ServiceException(AI_NOT_CONFIGURED, "AI 模型未配置或已关闭，请手工完成当前操作");
+        }
         if (!url.endsWith("/chat/completions")) {
             url = url.replaceAll("/+$", "") + "/chat/completions";
         }
@@ -83,6 +86,13 @@ public class AiGateway {
                     .retrieve()
                     .body(String.class);
         } catch (org.springframework.web.client.ResourceAccessException e) {
+            Throwable cause = e.getCause();
+            while (cause != null) {
+                if (cause instanceof java.net.http.HttpTimeoutException) {
+                    throw new ServiceException(AI_TIMEOUT, "AI 调用超时，请手工完成当前操作");
+                }
+                cause = cause.getCause();
+            }
             if (e.getCause() instanceof java.net.SocketTimeoutException) {
                 throw new ServiceException(AI_TIMEOUT, "AI 调用超时，请手工完成当前操作");
             }

@@ -9,6 +9,7 @@ import org.springframework.web.client.RestClient;
 import java.math.BigDecimal;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class AiGatewayTest {
@@ -27,5 +28,14 @@ class AiGatewayTest {
         ServiceException error = assertThrows(ServiceException.class,
                 () -> gateway.call(config, "system", "user", List.of("lines")));
         assert error.getCode() == 50301;
+    }
+
+    @Test
+    void usesModelConfiguredBaseUrlReference() {
+        AiGateway gateway = new AiGateway(RestClient.builder().build());
+        ReflectionTestUtils.setField(gateway, "baseUrl", "https://fallback.invalid/v1");
+        ReflectionTestUtils.setField(gateway, "apiKey", "fallback-key");
+        assertEquals("https://fallback.invalid/v1",
+                ReflectionTestUtils.invokeMethod(gateway, "resolveRef", null, "https://fallback.invalid/v1"));
     }
 }

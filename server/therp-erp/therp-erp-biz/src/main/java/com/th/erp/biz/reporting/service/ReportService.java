@@ -25,7 +25,6 @@ import com.alibaba.excel.ExcelWriter;
 import com.alibaba.excel.write.metadata.WriteSheet;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -45,6 +44,7 @@ public class ReportService {
     private final ReportMapper reportMapper;
     private final RptExportTaskMapper exportTaskMapper;
     private final ReportExportStorage storage;
+    private final ReportExportWorker exportWorker;
     private final ThreadLocal<Integer> exportRowCount = new ThreadLocal<>();
 
     public List<StoreSalesReportVO> storeSales(ReportQuery query) {
@@ -141,7 +141,6 @@ public class ReportService {
         }
     }
 
-    @Async("reportExportExecutor")
     public void exportAsync(Long taskId, ReportExportDTO query) {
         try {
             String filePath = storage.save(taskId, output -> writeExcel(query, output));
@@ -173,7 +172,7 @@ public class ReportService {
         task.setQueryParams(JsonUtil.toJson(query));
         task.setStatus(ErpStatus.ReportExportStatus.PENDING);
         exportTaskMapper.insert(task);
-        exportAsync(task.getId(), query);
+        exportWorker.execute(task.getId(), query);
         AsyncExportResultDTO result = new AsyncExportResultDTO();
         result.setTaskId(task.getId());
         result.setStatus(task.getStatus());
