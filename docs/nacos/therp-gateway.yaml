@@ -1,0 +1,49 @@
+spring:
+  data:
+    redis:
+      # 网关限流使用 Redis 令牌桶；与业务服务共用同一实例
+      host: 127.0.0.1
+      port: 6379
+      password: 123456
+      timeout: 3s
+  cloud:
+    loadbalancer:
+      nacos:
+        enabled: true
+      cache:
+        enabled: false
+    gateway:
+      server:
+        webflux:
+          # 开启网关拉取 nacos 的服务：路径前缀即服务名，StripPrefix=1 后转发到对应服务
+          discovery:
+            locator:
+              enabled: true
+              lower-case-service-id: true
+          # 全局过滤API请求路径
+          default-filters:
+            - StripPrefix=1
+            # 按客户端 IP 做粗粒度限流，避免公网刷接口；业务级细粒度限流在服务内
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@ipKeyResolver}"
+                redis-rate-limiter.replenishRate: 200
+                redis-rate-limiter.burstCapacity: 400
+                redis-rate-limiter.requestedTokens: 1
+          # 跨域配置
+          globalcors:
+            add-to-simple-url-handler-mapping: true
+            cors-configurations:
+              '[/**]':
+                allow-credentials: true
+                allowed-origin-patterns: "*"
+                allowed-headers: "*"
+                allowed-methods:
+                  - GET
+                  - POST
+                  - PUT
+                  - PATCH
+                  - DELETE
+                  - HEAD
+                  - OPTIONS
+                max-age: 18000

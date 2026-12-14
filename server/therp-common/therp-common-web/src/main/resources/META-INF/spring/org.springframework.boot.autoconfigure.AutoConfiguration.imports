@@ -1,0 +1,3 @@
+com.th.common.web.config.WebAutoConfiguration
+com.th.common.web.config.JacksonConfiguration
+com.th.common.web.config.SwaggerConfiguration
