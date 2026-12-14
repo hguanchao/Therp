@@ -23,6 +23,7 @@ import com.th.erp.api.procurement.entity.PurchaseReceiptLine;
 import com.th.erp.api.procurement.vo.PurchaseReceiptPostVO;
 import com.th.erp.api.procurement.vo.PurchaseReceiptVO;
 import com.th.erp.biz.common.util.ErpAmountUtil;
+import com.th.erp.biz.common.util.ErpExportUtil;
 import com.th.erp.api.finance.entity.FinVoucher;
 import com.th.erp.biz.finance.model.VoucherLineSpec;
 import com.th.erp.biz.finance.service.VoucherService;
@@ -37,11 +38,13 @@ import com.th.erp.biz.procurement.mapper.PurchaseReceiptLineMapper;
 import com.th.erp.biz.procurement.mapper.PurchaseReceiptMapper;
 import com.th.erp.biz.procurement.service.IPurchaseReceiptService;
 import com.th.erp.biz.procurement.wrapper.PurchaseReceiptWrapper;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.io.IOException;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -71,6 +74,14 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
     public IPage<PurchaseReceiptVO> pageList(PurchaseReceiptQuery query) {
         PurchaseReceiptWrapper wrapper = PurchaseReceiptWrapper.build();
         return wrapper.pageVo(page(Page.create(query), wrapper.lambda(query)));
+    }
+
+    @Override
+    public void export(PurchaseReceiptQuery query, HttpServletResponse response) throws IOException {
+        PurchaseReceiptWrapper wrapper = PurchaseReceiptWrapper.build();
+        query.setSize(10_000);
+        ErpExportUtil.exports("采购收货", wrapper.pageVo(page(Page.create(query), wrapper.lambda(query))).getRecords(),
+                PurchaseReceiptVO.class, response);
     }
 
     @Override

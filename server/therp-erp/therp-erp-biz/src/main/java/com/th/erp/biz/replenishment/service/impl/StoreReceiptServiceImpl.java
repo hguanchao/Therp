@@ -21,6 +21,7 @@ import com.th.erp.api.replenishment.entity.StoreReceipt;
 import com.th.erp.api.replenishment.entity.StoreReceiptLine;
 import com.th.erp.api.replenishment.vo.StoreReceiptVO;
 import com.th.erp.biz.common.util.ErpAmountUtil;
+import com.th.erp.biz.common.util.ErpExportUtil;
 import com.th.erp.biz.inventory.service.InventoryService;
 import com.th.erp.biz.masterdata.service.IStoreService;
 import com.th.erp.biz.platform.service.AuditLogService;
@@ -32,11 +33,13 @@ import com.th.erp.biz.replenishment.mapper.StoreReceiptLineMapper;
 import com.th.erp.biz.replenishment.mapper.StoreReceiptMapper;
 import com.th.erp.biz.replenishment.service.IStoreReceiptService;
 import com.th.erp.biz.replenishment.wrapper.StoreReceiptWrapper;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.io.IOException;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -62,6 +65,14 @@ public class StoreReceiptServiceImpl extends ServiceImpl<StoreReceiptMapper, Sto
     public IPage<StoreReceiptVO> pageList(StoreReceiptQuery query) {
         StoreReceiptWrapper wrapper = StoreReceiptWrapper.build();
         return wrapper.pageVo(page(Page.create(query), wrapper.lambda(query)));
+    }
+
+    @Override
+    public void export(StoreReceiptQuery query, HttpServletResponse response) throws IOException {
+        StoreReceiptWrapper wrapper = StoreReceiptWrapper.build();
+        query.setSize(10_000);
+        ErpExportUtil.exports("门店收货", wrapper.pageVo(page(Page.create(query), wrapper.lambda(query))).getRecords(),
+                StoreReceiptVO.class, response);
     }
 
     @Override

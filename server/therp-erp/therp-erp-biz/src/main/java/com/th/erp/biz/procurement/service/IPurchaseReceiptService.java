@@ -2,6 +2,7 @@ package com.th.erp.biz.procurement.service;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.th.common.jdbc.base.IService;
+import jakarta.servlet.http.HttpServletResponse;
 import com.th.erp.api.procurement.dto.PurchaseReceiptDTO;
 import com.th.erp.api.procurement.dto.PurchaseReceiptReverseDTO;
 import com.th.erp.api.procurement.dto.query.PurchaseReceiptQuery;
@@ -15,6 +16,8 @@ import com.th.erp.api.procurement.vo.PurchaseReceiptVO;
 public interface IPurchaseReceiptService extends IService<PurchaseReceipt> {
 
     IPage<PurchaseReceiptVO> pageList(PurchaseReceiptQuery query);
+
+    void export(PurchaseReceiptQuery query, HttpServletResponse response) throws java.io.IOException;
 
     PurchaseReceiptVO detail(Long id);
 

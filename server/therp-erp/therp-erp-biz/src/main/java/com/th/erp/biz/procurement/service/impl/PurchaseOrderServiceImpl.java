@@ -20,6 +20,7 @@ import com.th.erp.api.procurement.entity.PurchaseOrder;
 import com.th.erp.api.procurement.entity.PurchaseOrderLine;
 import com.th.erp.api.procurement.vo.PurchaseOrderVO;
 import com.th.erp.biz.common.util.ErpAmountUtil;
+import com.th.erp.biz.common.util.ErpExportUtil;
 import com.th.erp.biz.masterdata.service.ICompanyService;
 import com.th.erp.biz.masterdata.service.IProductService;
 import com.th.erp.biz.masterdata.service.ISupplierService;
@@ -30,11 +31,13 @@ import com.th.erp.biz.procurement.mapper.PurchaseOrderLineMapper;
 import com.th.erp.biz.procurement.mapper.PurchaseOrderMapper;
 import com.th.erp.biz.procurement.service.IPurchaseOrderService;
 import com.th.erp.biz.procurement.wrapper.PurchaseOrderWrapper;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.io.IOException;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -59,6 +62,14 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
     public IPage<PurchaseOrderVO> pageList(PurchaseOrderQuery query) {
         PurchaseOrderWrapper wrapper = PurchaseOrderWrapper.build();
         return wrapper.pageVo(page(Page.create(query), wrapper.lambda(query)));
+    }
+
+    @Override
+    public void export(PurchaseOrderQuery query, HttpServletResponse response) throws IOException {
+        PurchaseOrderWrapper wrapper = PurchaseOrderWrapper.build();
+        query.setSize(10_000);
+        ErpExportUtil.exports("采购订单", wrapper.pageVo(page(Page.create(query), wrapper.lambda(query))).getRecords(),
+                PurchaseOrderVO.class, response);
     }
 
     @Override

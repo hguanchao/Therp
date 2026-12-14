@@ -9,6 +9,7 @@ import com.th.erp.api.procurement.vo.PurchaseOrderVO;
 import com.th.erp.biz.procurement.service.IPurchaseOrderService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,6 +17,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.io.IOException;
 
 /**
  * 采购订单接口
@@ -33,6 +36,13 @@ public class PurchaseOrderController {
     @Operation(summary = "采购订单-分页列表")
     public R<IPage<PurchaseOrderVO>> pageList(@RequestBody PurchaseOrderQuery body) {
         return R.data(service.pageList(body));
+    }
+
+    @PostMapping("/export")
+    @PreAuthorize("purchase:order:pageList")
+    @Operation(summary = "采购订单-导出xlsx")
+    public void export(@RequestBody PurchaseOrderQuery body, HttpServletResponse response) throws IOException {
+        service.export(body, response);
     }
 
     @PostMapping("/detail")
