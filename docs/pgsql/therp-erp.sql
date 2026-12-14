@@ -14,7 +14,6 @@ DROP TABLE IF EXISTS ai_feedback;
 DROP TABLE IF EXISTS ai_suggestion;
 DROP TABLE IF EXISTS ai_call_log;
 DROP TABLE IF EXISTS ai_prompt_template;
-DROP TABLE IF EXISTS ai_model_config;
 DROP TABLE IF EXISTS rpt_export_task;
 DROP TABLE IF EXISTS fin_voucher_line;
 DROP TABLE IF EXISTS fin_voucher;
@@ -584,6 +583,7 @@ CREATE TABLE inv_balance (
     CONSTRAINT ck_inv_balance_qty CHECK (qty >= 0 AND locked_qty >= 0 AND amount >= 0)
 );
 CREATE INDEX idx_inv_balance_product_warehouse ON inv_balance (product_id, warehouse_id);
+CREATE INDEX idx_inv_balance_company_warehouse_product ON inv_balance (company_id, warehouse_id, product_id);
 
 CREATE TABLE inv_txn (
     id           bigint       NOT NULL,
@@ -665,6 +665,7 @@ CREATE TABLE pos_sale (
     CONSTRAINT uk_pos_sale_sale_no UNIQUE (sale_no)
 );
 CREATE INDEX idx_pos_sale_store_date_status ON pos_sale (store_id, biz_date, status);
+CREATE INDEX idx_pos_sale_company_store_date ON pos_sale (company_id, store_id, biz_date);
 CREATE INDEX idx_pos_sale_shift_id ON pos_sale (shift_id);
 CREATE INDEX idx_pos_sale_daily_id ON pos_sale (daily_id);
 CREATE UNIQUE INDEX uk_pos_sale_store_client
@@ -924,35 +925,6 @@ CREATE INDEX idx_rpt_export_task_user_create_time ON rpt_export_task (user_id, c
 CREATE INDEX idx_rpt_export_task_company_status ON rpt_export_task (company_id, status);
 
 -- AI 辅助
-CREATE TABLE ai_model_config (
-    id                   bigint       NOT NULL,
-    scene                smallint     NOT NULL,
-    version              varchar(32)  NOT NULL,
-    provider             varchar(32)  NOT NULL,
-    model_code           varchar(64)  NOT NULL,
-    base_url_ref         varchar(200),
-    api_key_ref          varchar(200),
-    prompt_version       varchar(32)  NOT NULL,
-    timeout_ms           integer      NOT NULL DEFAULT 30000,
-    max_tokens           integer      NOT NULL DEFAULT 2000,
-    temperature          numeric(3,2) NOT NULL DEFAULT 0.20,
-    confidence_threshold numeric(5,2) NOT NULL DEFAULT 0.80,
-    daily_token_limit    bigint,
-    status               smallint     NOT NULL DEFAULT 0,
-    create_user          bigint,
-    create_time          timestamptz(0) DEFAULT now(),
-    update_user          bigint,
-    update_time          timestamptz(0),
-    is_deleted           smallint     NOT NULL DEFAULT 0,
-    CONSTRAINT pk_ai_model_config PRIMARY KEY (id),
-    CONSTRAINT uk_ai_model_config_scene_version UNIQUE (scene, version),
-    CONSTRAINT ck_ai_model_status CHECK (status IN (0, 1)),
-    CONSTRAINT ck_ai_model_temp CHECK (temperature >= 0 AND temperature <= 2),
-    CONSTRAINT ck_ai_model_confidence CHECK (confidence_threshold >= 0 AND confidence_threshold <= 1),
-    CONSTRAINT ck_ai_model_limit CHECK (daily_token_limit IS NULL OR daily_token_limit >= 0)
-);
-CREATE UNIQUE INDEX uk_ai_model_config_active ON ai_model_config (scene) WHERE status = 1;
-
 CREATE TABLE ai_prompt_template (
     id            bigint       NOT NULL,
     scene         smallint     NOT NULL,

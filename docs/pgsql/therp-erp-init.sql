@@ -4,7 +4,7 @@
 BEGIN;
 
 INSERT INTO ep_company (id, code, name, tax_no, status, address, remark)
-VALUES (1, 'DEMO', '赛尔连锁药房有限公司', '91310000DEMO0001', 1, '上海市浦东新区演示路 1 号', '演示公司')
+VALUES (1, 'DEMO', '演示连锁零售有限公司', '91310000DEMO0001', 1, '上海市浦东新区演示路 1 号', '演示公司')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO ep_store (id, company_id, code, name, price_group, status, address, contact_name, contact_phone)

@@ -43,8 +43,8 @@ therp:
   # MybatisPlus配置
   mybatis-plus:
     max-limit: 100
-    # 数据库类型，支持 mysql / postgresql，按服务覆盖；变更后重启生效
-    db-type: mysql
+    # 数据库类型，支持 mysql / postgresql；当前所有服务统一使用 postgresql
+    db-type: postgresql
     tenant:
       # Therp 不做多租户，默认关闭租户拦截器
       enabled: false

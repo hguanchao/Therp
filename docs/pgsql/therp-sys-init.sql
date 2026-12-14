@@ -18,7 +18,7 @@ INSERT INTO sys_config (id, tenant_id, name, code, value, is_internal,
 VALUES (1, '000000', '默认密码', 'SYS_DEFAULT_PASSWORD', '123456', 1, 1, NOW(), 1, NOW(), 0),
        (2, '000000', '登录验证码开关', 'SYS_LOGIN_CAPTCHA_ENABLED', 'true', 1, 1, NOW(), 1, NOW(), 0),
        (3, '000000', '报表同步导出上限', 'ERP_REPORT_EXPORT_MAX_ROWS', '10000', 1, 1, NOW(), 1, NOW(), 0),
-       (4, '000000', 'AI 总开关', 'ERP_AI_ENABLED', 'false', 1, 1, NOW(), 1, NOW(), 0),
+       (4, '000000', 'AI 场景开关', 'AI_SCENE_ENABLED', 'false', 1, 1, NOW(), 1, NOW(), 0),
        (5, '000000', '离线销售支付方式', 'ERP_OFFLINE_PAYMENT_METHOD', 'CASH', 1, 1, NOW(), 1, NOW(), 0)
 ON CONFLICT (id) DO NOTHING;
 
@@ -30,7 +30,9 @@ VALUES (101, '000000', 0, NULL, 'HQ', '总部', 1, 1, 1, NOW(), 1, NOW(), 0),
        (104, '000000', 101, '101', 'FIN', '财务部', 1, 3, 1, NOW(), 1, NOW(), 0),
        (105, '000000', 101, '101', 'IT', '信息部', 1, 4, 1, NOW(), 1, NOW(), 0),
        (106, '000000', 101, '101', 'DC', '配送仓', 1, 5, 1, NOW(), 1, NOW(), 0),
-       (107, '000000', 101, '101', 'STORE', '门店', 1, 6, 1, NOW(), 1, NOW(), 0)
+       (107, '000000', 101, '101', 'STORE', '门店', 1, 6, 1, NOW(), 1, NOW(), 0),
+       (1, '000000', 101, '101', 'DEMO', '演示连锁零售有限公司', 1, 1, 1, NOW(), 1, NOW(), 0),
+       (1000000000000000001, '000000', 1, '101,1', 'S001', '演示门店', 1, 1, 1, NOW(), 1, NOW(), 0)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO sys_dict (id, tenant_id, parent_id, code, label, value, sort,
@@ -95,7 +97,7 @@ VALUES (0, '000000', 'admin', '超级管理员', 1, 1, 1, '系统内置超级管
         1, NOW(), 1, NOW(), 0),
        (408, '000000', 'system_admin', '系统管理员', 1, 1, 9, '用户、角色、菜单、参数与审计',
         1, NOW(), 1, NOW(), 0),
-       (409, '000000', 'ai_admin', 'AI 管理员', 1, 1, 10, '模型配置、提示词与调用审计',
+       (409, '000000', 'ai_admin', 'AI 管理员', 1, 1, 10, 'AI 调用审计与反馈统计',
         1, NOW(), 1, NOW(), 0)
 ON CONFLICT (id) DO NOTHING;
 
@@ -202,5 +204,10 @@ SET tenant_id = EXCLUDED.tenant_id,
 INSERT INTO sys_user_role (user_id, role_id, create_user, create_time, update_user, update_time, is_deleted)
 VALUES (1, 0, 1, NOW(), 1, NOW(), 0)
 ON CONFLICT (user_id, role_id) DO NOTHING;
+
+INSERT INTO sys_role_dept (role_id, dept_id, create_user, create_time, update_user, update_time, is_deleted)
+SELECT 402, id, 1, NOW(), 1, NOW(), 0 FROM sys_dept
+WHERE tenant_id = '000000' AND is_deleted = 0 AND code IN ('DEMO', 'S001')
+ON CONFLICT (role_id, dept_id) DO NOTHING;
 
 COMMIT;
