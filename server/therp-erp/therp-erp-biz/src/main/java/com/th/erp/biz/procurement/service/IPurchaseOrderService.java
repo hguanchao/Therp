@@ -1,0 +1,26 @@
+package com.th.erp.biz.procurement.service;
+
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.th.common.jdbc.base.IService;
+import com.th.erp.api.procurement.dto.PurchaseOrderDTO;
+import com.th.erp.api.procurement.dto.query.PurchaseOrderQuery;
+import com.th.erp.api.procurement.entity.PurchaseOrder;
+import com.th.erp.api.procurement.vo.PurchaseOrderVO;
+
+/**
+ * 采购订单服务
+ */
+public interface IPurchaseOrderService extends IService<PurchaseOrder> {
+
+    IPage<PurchaseOrderVO> pageList(PurchaseOrderQuery query);
+
+    PurchaseOrderVO detail(Long id);
+
+    PurchaseOrderVO save(PurchaseOrderDTO body);
+
+    PurchaseOrderVO submit(Long id);
+
+    PurchaseOrderVO approve(Long id);
+
+    PurchaseOrderVO cancel(Long id);
+}

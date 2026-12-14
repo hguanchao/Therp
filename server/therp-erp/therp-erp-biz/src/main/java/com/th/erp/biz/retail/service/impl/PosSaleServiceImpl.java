@@ -1,0 +1,690 @@
+package com.th.erp.biz.retail.service.impl;
+
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.th.common.core.exception.ServiceException;
+import com.th.common.core.utils.BeanUtil;
+import com.th.common.core.utils.DateUtil;
+import com.th.common.core.utils.ObjUtil;
+import com.th.common.jdbc.base.ServiceImpl;
+import com.th.common.jdbc.provider.Page;
+import com.th.common.security.utils.AuthUtil;
+import com.th.erp.api.common.constant.ErpStatus;
+import com.th.erp.api.inventory.entity.InventoryBalance;
+import com.th.erp.api.inventory.entity.InventoryBatch;
+import com.th.erp.api.masterdata.entity.Product;
+import com.th.erp.api.masterdata.entity.Store;
+import com.th.erp.api.masterdata.entity.StoreProduct;
+import com.th.erp.api.masterdata.entity.Warehouse;
+import com.th.erp.api.retail.dto.PosReturnDTO;
+import com.th.erp.api.retail.dto.PosSaleDTO;
+import com.th.erp.api.retail.dto.query.PosProductQuery;
+import com.th.erp.api.retail.dto.query.PosSaleQuery;
+import com.th.erp.api.retail.dto.query.PosStockQuery;
+import com.th.erp.api.retail.entity.PosPayment;
+import com.th.erp.api.retail.entity.PosSale;
+import com.th.erp.api.retail.entity.PosSaleLine;
+import com.th.erp.api.retail.entity.PosShift;
+import com.th.erp.api.retail.vo.PosProductVO;
+import com.th.erp.api.retail.vo.PosSalePostVO;
+import com.th.erp.api.retail.vo.PosSaleVO;
+import com.th.erp.api.retail.vo.PosStockVO;
+import com.th.erp.biz.common.util.ErpAmountUtil;
+import com.th.erp.biz.inventory.mapper.InventoryBatchMapper;
+import com.th.erp.biz.inventory.service.InventoryService;
+import com.th.erp.biz.masterdata.service.IProductService;
+import com.th.erp.biz.masterdata.service.IStoreProductService;
+import com.th.erp.biz.masterdata.service.IStoreService;
+import com.th.erp.biz.masterdata.service.IWarehouseService;
+import com.th.erp.biz.platform.service.AuditLogService;
+import com.th.erp.biz.platform.service.SequenceService;
+import com.th.erp.biz.retail.mapper.PosCatalogMapper;
+import com.th.erp.biz.retail.mapper.PosPaymentMapper;
+import com.th.erp.biz.retail.mapper.PosSaleLineMapper;
+import com.th.erp.biz.retail.mapper.PosSaleMapper;
+import com.th.erp.biz.retail.mapper.PosShiftMapper;
+import com.th.erp.biz.retail.service.IPosSaleService;
+import com.th.erp.biz.retail.wrapper.PosSaleWrapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * POS 销售服务实现
+ */
+@Service
+@RequiredArgsConstructor
+public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> implements IPosSaleService {
+
+    private final PosSaleLineMapper lineMapper;
+    private final PosPaymentMapper paymentMapper;
+    private final PosShiftMapper shiftMapper;
+    private final PosCatalogMapper catalogMapper;
+    private final InventoryBatchMapper batchMapper;
+    private final IStoreService storeService;
+    private final IProductService productService;
+    private final IStoreProductService storeProductService;
+    private final IWarehouseService warehouseService;
+    private final InventoryService inventoryService;
+    private final SequenceService sequenceService;
+    private final AuditLogService auditLogService;
+
+    @Override
+    public List<PosProductVO> products(PosProductQuery query) {
+        Store store = requireStore(query.getStoreId());
+        Warehouse warehouse = storeWarehouse(store.getId());
+        List<PosProductVO> products = catalogMapper.listProducts(store.getId(), warehouse.getId(),
+                trim(query.getKeyword()), trim(query.getBarcode()));
+        List<PosStockVO> stockRows = catalogMapper.listStock(warehouse.getId(), null, null);
+        Map<Long, List<PosStockVO>> stockByProduct = stockRows.stream()
+                .collect(Collectors.groupingBy(PosStockVO::getProductId));
+        for (PosProductVO product : products) {
+            List<PosStockVO> rows = stockByProduct.getOrDefault(product.getProductId(), List.of());
+            BigDecimal available = rows.stream()
+                    .filter(row -> !isExpired(row.getExpiryDate()))
+                    .map(row -> ErpAmountUtil.nvl(row.getQty()))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            product.setStockQty(available);
+            if (available.signum() <= 0) {
+                product.setSaleable(false);
+                product.setHint(ErpAmountUtil.nvl(product.getStockQty()).signum() <= 0
+                        ? "无库存" : "可用批次已过期");
+            } else {
+                product.setSaleable(true);
+                product.setHint(null);
+            }
+        }
+        return products;
+    }
+
+    @Override
+    public List<PosStockVO> stock(PosStockQuery query) {
+        Store store = requireStore(query.getStoreId());
+        Warehouse warehouse = storeWarehouse(store.getId());
+        List<PosStockVO> rows = catalogMapper.listStock(warehouse.getId(), query.getProductId(),
+                trim(query.getKeyword()));
+        LocalDate today = LocalDate.now();
+        for (PosStockVO row : rows) {
+            row.setExpired(isExpired(row.getExpiryDate()));
+        }
+        if (Boolean.TRUE.equals(query.getExpiryWarnOnly())) {
+            return rows.stream()
+                    .filter(row -> Boolean.TRUE.equals(row.getExpired()) || isWithinWarnDays(row, today))
+                    .toList();
+        }
+        return rows;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public PosSalePostVO createSale(PosSaleDTO body, boolean offlineSync) {
+        PosSale existing = getBaseMapper().selectByClientSaleId(body.getStoreId(), body.getClientSaleId());
+        if (existing != null) {
+            if (Integer.valueOf(ErpStatus.SyncStatus.CONFLICT).equals(existing.getSyncStatus())) {
+                throw new ServiceException("该离线销售存在库存冲突，请先处理冲突后重试");
+            }
+            return toPost(existing);
+        }
+        Store store = requireStore(body.getStoreId());
+        PosShift shift = requireOpenShift(body.getShiftId(), store.getId());
+        Warehouse warehouse = storeWarehouse(store.getId());
+        Date bizDate = body.getBizDate() == null ? startOfDay(new Date()) : body.getBizDate();
+        boolean offline = offlineSync || Boolean.TRUE.equals(body.getOffline());
+        if (offline && body.getPayments().stream()
+                .anyMatch(payment -> !Integer.valueOf(ErpStatus.PaymentMethod.CASH).equals(payment.getMethod()))) {
+            throw new ServiceException("离线销售仅支持现金支付");
+        }
+        List<Allocation> allocations = resolveSaleAllocations(store, warehouse, body.getItems(), offline);
+        BigDecimal grossAmount = allocations.stream()
+                .map(Allocation::grossAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal netAmount = allocations.stream()
+                .map(Allocation::netAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal taxAmount = grossAmount.subtract(netAmount);
+        validatePayments(body.getPayments(), grossAmount, false);
+
+        PosSale sale = new PosSale();
+        sale.setCompanyId(store.getCompanyId());
+        sale.setStoreId(store.getId());
+        sale.setShiftId(shift.getId());
+        sale.setSaleNo(sequenceService.nextNo(store.getCompanyId(), ErpStatus.SequenceType.POS_SALE,
+                "PS", DateUtil.format(bizDate, DateUtil.PURE_DATE_PATTERN)));
+        sale.setClientSaleId(body.getClientSaleId());
+        sale.setSaleType(ErpStatus.PosSaleType.SALE);
+        sale.setBizDate(bizDate);
+        sale.setStatus(ErpStatus.PosSale.COMPLETED);
+        sale.setGrossAmount(grossAmount);
+        sale.setDiscountAmount(BigDecimal.ZERO);
+        sale.setNetAmount(netAmount);
+        sale.setTaxAmount(taxAmount);
+        sale.setCostAmount(BigDecimal.ZERO);
+        sale.setOfflineFlag(offline ? 1 : 0);
+        sale.setSyncStatus(ErpStatus.SyncStatus.SYNCED);
+        sale.setVersion(0);
+        save(sale);
+
+        BigDecimal costAmount = BigDecimal.ZERO;
+        int lineNo = 1;
+        for (Allocation allocation : allocations) {
+            PosSaleLine line = new PosSaleLine();
+            line.setSaleId(sale.getId());
+            line.setLineNo(lineNo++);
+            line.setProductId(allocation.product().getId());
+            line.setBatchId(allocation.balance().getBatchId());
+            line.setQty(allocation.qty());
+            line.setRetailPrice(allocation.retailPrice());
+            line.setNetAmount(allocation.netAmount());
+            line.setTaxRate(ErpAmountUtil.nvl(allocation.product().getTaxRate()));
+            line.setTaxAmount(allocation.taxAmount());
+            line.setCostUnit(BigDecimal.ZERO);
+            line.setCostAmount(BigDecimal.ZERO);
+            lineMapper.insert(line);
+            InventoryService.DecreaseResult result = inventoryService.decrease(store.getCompanyId(),
+                    warehouse.getId(), allocation.product().getId(), allocation.balance().getBatchId(),
+                    allocation.qty(), ErpStatus.InventoryBizType.SALE_OUT, sale.getId(), line.getId(), bizDate);
+            line.setCostUnit(result.unitCost());
+            line.setCostAmount(result.amount());
+            lineMapper.updateById(line);
+            costAmount = costAmount.add(result.amount());
+        }
+        sale.setCostAmount(costAmount);
+        updateById(sale);
+        savePayments(sale.getId(), body.getPayments(), false);
+        auditLogService.record(sale.getCompanyId(), sale.getStoreId(), ErpStatus.AuditBizType.POS_SALE,
+                sale.getId(), ErpStatus.AuditAction.CREATE, null, body);
+        return toPost(sale);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public PosSalePostVO createReturn(PosReturnDTO body, boolean offlineSync) {
+        PosSale existing = getBaseMapper().selectByClientSaleId(body.getStoreId(), body.getClientSaleId());
+        if (existing != null) {
+            if (Integer.valueOf(ErpStatus.SyncStatus.CONFLICT).equals(existing.getSyncStatus())) {
+                throw new ServiceException("该离线销售存在库存冲突，请先处理冲突后重试");
+            }
+            return toPost(existing);
+        }
+        Store store = requireStore(body.getStoreId());
+        PosShift shift = requireOpenShift(body.getShiftId(), store.getId());
+        Warehouse warehouse = storeWarehouse(store.getId());
+        PosSale original = getBaseMapper().selectForUpdate(body.getOriginalSaleId());
+        if (original == null || !store.getId().equals(original.getStoreId())
+                || !Integer.valueOf(ErpStatus.PosSaleType.SALE).equals(original.getSaleType())) {
+            throw new ServiceException(40910, "原销售单不存在或不可退");
+        }
+        if (original.getStatus() != ErpStatus.PosSale.COMPLETED
+                && original.getStatus() != ErpStatus.PosSale.PARTIALLY_RETURNED) {
+            throw new ServiceException(40910, "原销售单不可退");
+        }
+        if (original.getDailyId() != null) {
+            throw new ServiceException("原销售单已日结锁定，不能退货");
+        }
+        List<PosSaleLine> originalLines = lineMapper.selectList(Wrappers.<PosSaleLine>lambdaQuery()
+                .eq(PosSaleLine::getSaleId, original.getId())
+                .orderByAsc(PosSaleLine::getLineNo));
+        Map<Long, BigDecimal> originalQtyByProduct = originalLines.stream()
+                .collect(Collectors.groupingBy(PosSaleLine::getProductId,
+                        Collectors.reducing(BigDecimal.ZERO, PosSaleLine::getQty, BigDecimal::add)));
+        Map<String, BigDecimal> originalQtyByBatch = originalLines.stream()
+                .collect(Collectors.groupingBy(line -> batchKey(line.getProductId(), line.getBatchId()),
+                        Collectors.reducing(BigDecimal.ZERO, PosSaleLine::getQty, BigDecimal::add)));
+        Map<String, BigDecimal> returnedByBatch = new HashMap<>();
+        for (PosSaleLine line : originalLines) {
+            returnedByBatch.computeIfAbsent(batchKey(line.getProductId(), line.getBatchId()), key ->
+                    ErpAmountUtil.nvl(lineMapper.returnedQtyByProductBatch(original.getId(),
+                            line.getProductId(), line.getBatchId())));
+        }
+        List<ReturnAllocation> allocations = new ArrayList<>();
+        Set<Long> productIds = new HashSet<>();
+        for (PosReturnDTO.Item item : body.getItems()) {
+            if (!productIds.add(item.getProductId())) {
+                throw new ServiceException("退货明细存在重复商品");
+            }
+            BigDecimal originalQty = originalQtyByProduct.get(item.getProductId());
+            if (originalQty == null) {
+                throw new ServiceException("退货商品不在原销售单中");
+            }
+            BigDecimal returned = ErpAmountUtil.nvl(lineMapper.returnedQty(original.getId(), item.getProductId()));
+            if (item.getQty().compareTo(originalQty.subtract(returned)) > 0) {
+                throw new ServiceException("退货数量超过可退数量");
+            }
+            BigDecimal remaining = item.getQty();
+            for (PosSaleLine originalLine : originalLines) {
+                if (!originalLine.getProductId().equals(item.getProductId()) || remaining.signum() <= 0) {
+                    continue;
+                }
+                String key = batchKey(originalLine.getProductId(), originalLine.getBatchId());
+                BigDecimal pool = ErpAmountUtil.nvl(originalQtyByBatch.get(key))
+                        .subtract(ErpAmountUtil.nvl(returnedByBatch.get(key)));
+                BigDecimal take = remaining.min(pool);
+                if (take.signum() <= 0) {
+                    continue;
+                }
+                allocations.add(new ReturnAllocation(originalLine, take));
+                returnedByBatch.put(key, ErpAmountUtil.nvl(returnedByBatch.get(key)).add(take));
+                remaining = remaining.subtract(take);
+            }
+            if (remaining.signum() > 0) {
+                throw new ServiceException("退货数量超过可退数量");
+            }
+        }
+        if (allocations.isEmpty()) {
+            throw new ServiceException("退货明细不能为空");
+        }
+        BigDecimal refundGross = allocations.stream()
+                .map(allocation -> ErpAmountUtil.amount(allocation.qty(), allocation.originalLine().getRetailPrice()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        validateReturnPayments(body.getPayments(), refundGross);
+
+        Date bizDate = body.getBizDate() == null ? startOfDay(new Date()) : body.getBizDate();
+        PosSale sale = new PosSale();
+        sale.setCompanyId(store.getCompanyId());
+        sale.setStoreId(store.getId());
+        sale.setShiftId(shift.getId());
+        sale.setSaleNo(sequenceService.nextNo(store.getCompanyId(), ErpStatus.SequenceType.POS_SALE,
+                "RT", DateUtil.format(bizDate, DateUtil.PURE_DATE_PATTERN)));
+        sale.setClientSaleId(body.getClientSaleId());
+        sale.setSaleType(ErpStatus.PosSaleType.RETURN);
+        sale.setOriginalSaleId(original.getId());
+        sale.setBizDate(bizDate);
+        sale.setStatus(ErpStatus.PosSale.COMPLETED);
+        sale.setGrossAmount(refundGross.negate());
+        sale.setDiscountAmount(BigDecimal.ZERO);
+        sale.setNetAmount(BigDecimal.ZERO);
+        sale.setTaxAmount(BigDecimal.ZERO);
+        sale.setCostAmount(BigDecimal.ZERO);
+        sale.setOfflineFlag(offlineSync ? 1 : 0);
+        sale.setSyncStatus(ErpStatus.SyncStatus.SYNCED);
+        sale.setVersion(0);
+        save(sale);
+
+        BigDecimal netAmount = BigDecimal.ZERO;
+        BigDecimal taxAmount = BigDecimal.ZERO;
+        BigDecimal costAmount = BigDecimal.ZERO;
+        int lineNo = 1;
+        for (ReturnAllocation allocation : allocations) {
+            PosSaleLine originalLine = allocation.originalLine();
+            BigDecimal gross = ErpAmountUtil.amount(allocation.qty(), originalLine.getRetailPrice());
+            BigDecimal net = ErpAmountUtil.netFromGross(gross, originalLine.getTaxRate());
+            BigDecimal tax = ErpAmountUtil.taxFromGross(gross, originalLine.getTaxRate());
+            BigDecimal cost = ErpAmountUtil.amount(allocation.qty(), originalLine.getCostUnit());
+            PosSaleLine line = new PosSaleLine();
+            line.setSaleId(sale.getId());
+            line.setLineNo(lineNo++);
+            line.setProductId(originalLine.getProductId());
+            line.setBatchId(originalLine.getBatchId());
+            line.setQty(allocation.qty());
+            line.setRetailPrice(originalLine.getRetailPrice());
+            line.setNetAmount(net.negate());
+            line.setTaxRate(originalLine.getTaxRate());
+            line.setTaxAmount(tax.negate());
+            line.setCostUnit(originalLine.getCostUnit());
+            line.setCostAmount(cost.negate());
+            lineMapper.insert(line);
+            inventoryService.increase(store.getCompanyId(), warehouse.getId(), originalLine.getProductId(),
+                    originalLine.getBatchId(), allocation.qty(), originalLine.getCostUnit(), cost,
+                    ErpStatus.InventoryBizType.SALE_RETURN, sale.getId(), line.getId(), bizDate);
+            netAmount = netAmount.add(net);
+            taxAmount = taxAmount.add(tax);
+            costAmount = costAmount.add(cost);
+        }
+        sale.setNetAmount(netAmount.negate());
+        sale.setTaxAmount(taxAmount.negate());
+        sale.setCostAmount(costAmount.negate());
+        updateById(sale);
+        saveReturnPayments(sale.getId(), body.getPayments());
+
+        BigDecimal soldQty = ErpAmountUtil.nvl(lineMapper.soldQty(original.getId()));
+        BigDecimal returnedQty = ErpAmountUtil.nvl(lineMapper.returnedQtyByOriginal(original.getId()));
+        original.setStatus(returnedQty.compareTo(soldQty) >= 0
+                ? ErpStatus.PosSale.RETURNED : ErpStatus.PosSale.PARTIALLY_RETURNED);
+        original.setVersion((original.getVersion() == null ? 0 : original.getVersion()) + 1);
+        updateById(original);
+        auditLogService.record(sale.getCompanyId(), sale.getStoreId(), ErpStatus.AuditBizType.POS_SALE,
+                sale.getId(), ErpStatus.AuditAction.CREATE, null, body);
+        return toPost(sale);
+    }
+
+    @Override
+    public IPage<PosSaleVO> pageList(PosSaleQuery query) {
+        PosSaleWrapper wrapper = PosSaleWrapper.build();
+        return wrapper.pageVo(page(Page.create(query), wrapper.lambda(query)));
+    }
+
+    @Override
+    public PosSaleVO detail(Long id) {
+        PosSale sale = getById(id);
+        if (sale == null) {
+            throw new ServiceException("POS 销售单不存在");
+        }
+        PosSaleVO vo = PosSaleWrapper.build().vo(sale);
+        List<PosSaleLine> lines = lineMapper.selectList(Wrappers.<PosSaleLine>lambdaQuery()
+                .eq(PosSaleLine::getSaleId, id)
+                .orderByAsc(PosSaleLine::getLineNo));
+        Map<Long, Product> products = productService.listByIds(lines.stream()
+                        .map(PosSaleLine::getProductId)
+                        .distinct()
+                        .toList())
+                .stream()
+                .collect(Collectors.toMap(Product::getId, Function.identity()));
+        vo.setLines(lines.stream().map(line -> {
+            PosSaleVO.Line item = BeanUtil.copy(line, PosSaleVO.Line.class);
+            Product product = products.get(line.getProductId());
+            if (product != null) {
+                item.setProductCode(product.getCode());
+                item.setProductName(product.getName());
+            }
+            return item;
+        }).toList());
+        vo.setPayments(paymentMapper.selectList(Wrappers.<PosPayment>lambdaQuery()
+                        .eq(PosPayment::getSaleId, id)
+                        .orderByAsc(PosPayment::getId))
+                .stream()
+                .map(payment -> BeanUtil.copy(payment, PosSaleVO.Payment.class))
+                .toList());
+        if (sale.getOriginalSaleId() != null) {
+            PosSale original = getById(sale.getOriginalSaleId());
+            if (original != null) {
+                vo.setOriginalSaleNo(original.getSaleNo());
+            }
+        }
+        return vo;
+    }
+
+    @Override
+    public PosSale findByClientSaleId(Long storeId, String clientSaleId) {
+        return getBaseMapper().selectByClientSaleId(storeId, clientSaleId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void recordConflict(PosSaleDTO body) {
+        PosSale existing = getBaseMapper().selectByClientSaleId(body.getStoreId(), body.getClientSaleId());
+        if (existing != null) {
+            return;
+        }
+        Store store = storeService.getById(body.getStoreId());
+        if (store == null) {
+            throw new ServiceException("门店不存在，无法登记离线冲突");
+        }
+        Date bizDate = body.getBizDate() == null ? startOfDay(new Date()) : body.getBizDate();
+        PosSale sale = new PosSale();
+        sale.setCompanyId(store.getCompanyId());
+        sale.setStoreId(store.getId());
+        sale.setShiftId(body.getShiftId());
+        sale.setSaleNo(sequenceService.nextNo(store.getCompanyId(), ErpStatus.SequenceType.POS_SALE,
+                "CF", DateUtil.format(bizDate, DateUtil.PURE_DATE_PATTERN)));
+        sale.setClientSaleId(body.getClientSaleId());
+        sale.setSaleType(ErpStatus.PosSaleType.SALE);
+        sale.setBizDate(bizDate);
+        sale.setStatus(ErpStatus.PosSale.CANCELLED);
+        sale.setGrossAmount(BigDecimal.ZERO);
+        sale.setDiscountAmount(BigDecimal.ZERO);
+        sale.setNetAmount(BigDecimal.ZERO);
+        sale.setTaxAmount(BigDecimal.ZERO);
+        sale.setCostAmount(BigDecimal.ZERO);
+        sale.setOfflineFlag(1);
+        sale.setSyncStatus(ErpStatus.SyncStatus.CONFLICT);
+        sale.setVersion(0);
+        save(sale);
+        auditLogService.record(sale.getCompanyId(), sale.getStoreId(), ErpStatus.AuditBizType.POS_SALE,
+                sale.getId(), ErpStatus.AuditAction.CREATE, null, "离线销售同步冲突");
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void resolveConflict(Long id) {
+        PosSale sale = getById(id);
+        if (sale == null) {
+            throw new ServiceException("POS 销售单不存在");
+        }
+        if (!Integer.valueOf(ErpStatus.SyncStatus.CONFLICT).equals(sale.getSyncStatus())) {
+            throw new ServiceException("仅离线同步冲突记录可以处理");
+        }
+        removeById(id);
+        auditLogService.record(sale.getCompanyId(), sale.getStoreId(), ErpStatus.AuditBizType.POS_SALE,
+                id, ErpStatus.AuditAction.CANCEL, null, "离线销售冲突已处理");
+    }
+
+    private List<Allocation> resolveSaleAllocations(Store store, Warehouse warehouse,
+                                                    List<PosSaleDTO.Item> items, boolean offline) {
+        List<Allocation> allocations = new ArrayList<>();
+        for (PosSaleDTO.Item item : items) {
+            Product product = productService.getById(item.getProductId());
+            if (product == null || !Integer.valueOf(1).equals(product.getStatus())) {
+                throw new ServiceException("商品不存在或已停用");
+            }
+            StoreProduct storeProduct = storeProductService.getOne(Wrappers.<StoreProduct>lambdaQuery()
+                    .eq(StoreProduct::getStoreId, store.getId())
+                    .eq(StoreProduct::getProductId, product.getId())
+                    .eq(StoreProduct::getStatus, 1)
+                    .le(StoreProduct::getEffectiveStart, new Date())
+                    .and(w -> w.isNull(StoreProduct::getEffectiveEnd)
+                            .or().gt(StoreProduct::getEffectiveEnd, new Date()))
+                    .last("LIMIT 1"));
+            if (storeProduct == null) {
+                throw new ServiceException("商品[" + product.getCode() + "]未在门店上架");
+            }
+            BigDecimal retailPrice = storeProduct.getRetailPrice();
+            if (item.getRetailPrice() != null) {
+                if (!offline && item.getRetailPrice().compareTo(retailPrice) != 0) {
+                    throw new ServiceException("商品[" + product.getCode() + "]价格已变更，请刷新后重试");
+                }
+                if (offline && item.getRetailPrice().signum() > 0) {
+                    retailPrice = item.getRetailPrice();
+                }
+            }
+            List<InventoryBalance> balances = inventoryService.listBalance(store.getCompanyId(),
+                    warehouse.getId(), product.getId());
+            if (item.getBatchId() != null) {
+                balances = balances.stream()
+                        .filter(balance -> item.getBatchId().equals(balance.getBatchId()))
+                        .toList();
+            }
+            if (Integer.valueOf(1).equals(product.getBatchManaged())) {
+                Map<Long, InventoryBatch> batches = batchMapper.selectBatchIds(balances.stream()
+                                .map(InventoryBalance::getBatchId)
+                                .filter(batchId -> batchId != null && batchId > 0)
+                                .distinct()
+                                .toList())
+                        .stream()
+                        .collect(Collectors.toMap(InventoryBatch::getId, Function.identity()));
+                balances = balances.stream()
+                        .filter(balance -> balance.getBatchId() != null && balance.getBatchId() > 0)
+                        .filter(balance -> {
+                            InventoryBatch batch = batches.get(balance.getBatchId());
+                            return batch != null && !isExpired(batch.getExpiryDate());
+                        })
+                        .sorted(Comparator.comparing(balance ->
+                                batches.get(balance.getBatchId()).getExpiryDate(),
+                                Comparator.nullsLast(Comparator.naturalOrder())))
+                        .toList();
+            } else {
+                if (item.getBatchId() != null && item.getBatchId() != 0) {
+                    throw new ServiceException("非批次商品不能指定批次");
+                }
+                balances = balances.stream()
+                        .sorted(Comparator.comparing(InventoryBalance::getBatchId))
+                        .toList();
+            }
+            BigDecimal remaining = item.getQty();
+            for (InventoryBalance balance : balances) {
+                if (remaining.signum() <= 0) {
+                    break;
+                }
+                BigDecimal take = remaining.min(ErpAmountUtil.nvl(balance.getQty()));
+                if (take.signum() <= 0) {
+                    continue;
+                }
+                BigDecimal gross = ErpAmountUtil.amount(take, retailPrice);
+                BigDecimal net = ErpAmountUtil.netFromGross(gross, product.getTaxRate());
+                allocations.add(new Allocation(product, balance, take, retailPrice,
+                        net, gross.subtract(net)));
+                remaining = remaining.subtract(take);
+            }
+            if (remaining.signum() > 0) {
+                throw new ServiceException("商品[" + product.getCode() + "]库存不足");
+            }
+        }
+        return allocations;
+    }
+
+    private void validatePayments(List<PosSaleDTO.Payment> payments, BigDecimal receivable, boolean refund) {
+        BigDecimal total = BigDecimal.ZERO;
+        for (PosSaleDTO.Payment payment : payments) {
+            validatePaymentMethod(payment.getMethod());
+            if (payment.getAmount() == null || payment.getAmount().signum() <= 0) {
+                throw new ServiceException("支付金额必须大于0");
+            }
+            total = total.add(payment.getAmount());
+        }
+        if (total.compareTo(receivable) != 0) {
+            throw new ServiceException(40909, (refund ? "退款金额" : "支付金额") + "与应收金额不一致");
+        }
+    }
+
+    private void validateReturnPayments(List<PosReturnDTO.Payment> payments, BigDecimal refundable) {
+        BigDecimal total = BigDecimal.ZERO;
+        for (PosReturnDTO.Payment payment : payments) {
+            validatePaymentMethod(payment.getMethod());
+            if (payment.getAmount() == null || payment.getAmount().signum() <= 0) {
+                throw new ServiceException("退款金额必须大于0");
+            }
+            total = total.add(payment.getAmount());
+        }
+        if (total.compareTo(refundable) != 0) {
+            throw new ServiceException(40909, "退款金额与应收金额不一致");
+        }
+    }
+
+    private void validatePaymentMethod(Integer method) {
+        if (method == null || (method != ErpStatus.PaymentMethod.CASH
+                && method != ErpStatus.PaymentMethod.WECHAT
+                && method != ErpStatus.PaymentMethod.ALIPAY)) {
+            throw new ServiceException("不支持的支付方式");
+        }
+    }
+
+    private void savePayments(Long saleId, List<PosSaleDTO.Payment> payments, boolean refund) {
+        for (PosSaleDTO.Payment payment : payments) {
+            PosPayment entity = new PosPayment();
+            entity.setSaleId(saleId);
+            entity.setPaymentMethod(payment.getMethod());
+            entity.setAmount(refund ? payment.getAmount().negate() : payment.getAmount());
+            entity.setTransactionNo(payment.getTransactionNo());
+            entity.setStatus(1);
+            paymentMapper.insert(entity);
+        }
+    }
+
+    private void saveReturnPayments(Long saleId, List<PosReturnDTO.Payment> payments) {
+        for (PosReturnDTO.Payment payment : payments) {
+            PosPayment entity = new PosPayment();
+            entity.setSaleId(saleId);
+            entity.setPaymentMethod(payment.getMethod());
+            entity.setAmount(payment.getAmount().negate());
+            entity.setTransactionNo(payment.getTransactionNo());
+            entity.setStatus(1);
+            paymentMapper.insert(entity);
+        }
+    }
+
+    private PosShift requireOpenShift(Long shiftId, Long storeId) {
+        PosShift shift = shiftMapper.selectForUpdate(shiftId);
+        if (shift == null || !storeId.equals(shift.getStoreId())
+                || shift.getStatus() != ErpStatus.PosShift.OPEN) {
+            throw new ServiceException(40908, "班次未开班或已关闭");
+        }
+        if (!java.util.Objects.equals(shift.getUserId(), AuthUtil.getUserId())) {
+            throw new ServiceException(40908, "班次不属于当前收银员");
+        }
+        return shift;
+    }
+
+    private Store requireStore(Long storeId) {
+        Store store = storeService.getById(storeId);
+        if (store == null || !Integer.valueOf(1).equals(store.getStatus())) {
+            throw new ServiceException("门店不存在或已停用");
+        }
+        return store;
+    }
+
+    private Warehouse storeWarehouse(Long storeId) {
+        Warehouse warehouse = warehouseService.getOne(Wrappers.<Warehouse>lambdaQuery()
+                .eq(Warehouse::getStoreId, storeId)
+                .eq(Warehouse::getWarehouseType, ErpStatus.WarehouseType.STORE)
+                .eq(Warehouse::getStatus, 1)
+                .last("LIMIT 1"));
+        if (warehouse == null) {
+            throw new ServiceException("门店未绑定门店仓");
+        }
+        return warehouse;
+    }
+
+    private PosSalePostVO toPost(PosSale sale) {
+        PosSalePostVO vo = new PosSalePostVO();
+        vo.setSaleId(sale.getId());
+        vo.setSaleNo(sale.getSaleNo());
+        vo.setStatus(sale.getStatus());
+        vo.setSyncStatus(sale.getSyncStatus());
+        vo.setGrossAmount(sale.getGrossAmount());
+        vo.setNetAmount(sale.getNetAmount());
+        vo.setTaxAmount(sale.getTaxAmount());
+        vo.setCostAmount(sale.getCostAmount());
+        return vo;
+    }
+
+    private boolean isExpired(Date expiryDate) {
+        return expiryDate != null && expiryDate.toInstant()
+                .atZone(ZoneId.systemDefault()).toLocalDate().isBefore(LocalDate.now());
+    }
+
+    private boolean isWithinWarnDays(PosStockVO row, LocalDate today) {
+        if (row.getExpiryDate() == null) {
+            return false;
+        }
+        int warnDays = row.getExpiryWarnDays() == null ? 0 : Math.max(row.getExpiryWarnDays(), 0);
+        LocalDate expiry = row.getExpiryDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+        return !expiry.isAfter(today.plusDays(warnDays));
+    }
+
+    private Date startOfDay(Date date) {
+        return Date.from(date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate()
+                .atStartOfDay(ZoneId.systemDefault()).toInstant());
+    }
+
+    private String trim(String value) {
+        return ObjUtil.isEmpty(value) ? null : value.trim();
+    }
+
+    private String batchKey(Long productId, Long batchId) {
+        return productId + ":" + (batchId == null ? 0L : batchId);
+    }
+
+    private record Allocation(Product product, InventoryBalance balance, BigDecimal qty,
+                              BigDecimal retailPrice, BigDecimal netAmount, BigDecimal taxAmount) {
+
+        BigDecimal grossAmount() {
+            return ErpAmountUtil.amount(qty, retailPrice);
+        }
+    }
+
+    private record ReturnAllocation(PosSaleLine originalLine, BigDecimal qty) {
+    }
+}

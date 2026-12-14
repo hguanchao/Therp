@@ -1,0 +1,29 @@
+package com.th.erp.api.masterdata.dto.query;
+
+import com.th.common.jdbc.provider.Query;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+
+/**
+ * 门店查询条件
+ */
+@Data
+@EqualsAndHashCode(callSuper = true)
+public class StoreQuery extends Query {
+
+    @Schema(description = "所属公司id")
+    private Long companyId;
+
+    @Schema(description = "区域id")
+    private Long regionId;
+
+    @Schema(description = "门店编码")
+    private String code;
+
+    @Schema(description = "门店名称")
+    private String name;
+
+    @Schema(description = "状态 0=停用 1=启用")
+    private Integer status;
+}
