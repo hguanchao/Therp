@@ -13,7 +13,6 @@ import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
 import org.redisson.api.RRateLimiter;
-import org.redisson.api.RateIntervalUnit;
 import org.redisson.api.RateType;
 import org.redisson.api.RedissonClient;
 import org.springframework.core.DefaultParameterNameDiscoverer;
@@ -26,6 +25,7 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.lang.reflect.Method;
+import java.time.Duration;
 
 /**
  * Redisson 限流切面：按注解声明的窗口与次数放行，Redis 不可用时放行。
@@ -46,7 +46,7 @@ public class RateLimitAspect {
         String key = buildKey(joinPoint, rateLimit);
         try {
             RRateLimiter limiter = redissonClient.getRateLimiter(key);
-            limiter.trySetRate(RateType.OVERALL, rateLimit.permits(), rateLimit.interval(), RateIntervalUnit.SECONDS);
+            limiter.trySetRate(RateType.OVERALL, rateLimit.permits(), Duration.ofSeconds(rateLimit.interval()));
             if (!limiter.tryAcquire()) {
                 throw new ServiceException(HttpStatus.TOO_MANY_REQUESTS, rateLimit.message());
             }
