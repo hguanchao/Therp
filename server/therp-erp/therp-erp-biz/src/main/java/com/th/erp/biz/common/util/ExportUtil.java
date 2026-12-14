@@ -10,9 +10,9 @@ import java.util.List;
 /**
  * ERP 列表导出工具
  */
-public final class ErpExportUtil {
+public final class ExportUtil {
 
-    private ErpExportUtil() {
+    private ExportUtil() {
     }
 
     /**

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.th.erp.biz.platform.mapper.OrgDeptMapper">
+
+    <sql id="orgDeptColumns">
+        id, parent_id AS parentId, ancestors, code, name, status
+    </sql>
+
+    <select id="selectByIds" resultType="com.th.erp.api.platform.vo.OrgDeptVO">
+        SELECT <include refid="orgDeptColumns"/>
+        FROM sys_dept
+        WHERE is_deleted = 0
+        AND id IN
+        <foreach collection="ids" item="deptId" open="(" separator="," close=")">
+            #{deptId}
+        </foreach>
+    </select>
+
+    <select id="selectAll" resultType="com.th.erp.api.platform.vo.OrgDeptVO">
+        SELECT <include refid="orgDeptColumns"/>
+        FROM sys_dept
+        WHERE is_deleted = 0
+    </select>
+
+    <select id="selectById" resultType="com.th.erp.api.platform.vo.OrgDeptVO">
+        SELECT <include refid="orgDeptColumns"/>
+        FROM sys_dept
+        WHERE is_deleted = 0
+          AND id = #{id}
+    </select>
+
+</mapper>

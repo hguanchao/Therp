@@ -19,13 +19,23 @@ public class SequenceService {
     }
 
     public String nextNo(Long companyId, Integer seqType, String prefix, String period, int width) {
-        Long value = sequenceMapper.nextValue(IdWorker.getId(), companyId, seqType, period);
+        Long value = nextValue(companyId, seqType, period);
         return prefix + period + String.format("%0" + width + "d", value);
     }
 
     public String nextNo(Long companyId, Integer seqType, String prefix, String period,
                          String separator, int width) {
-        Long value = sequenceMapper.nextValue(IdWorker.getId(), companyId, seqType, period);
+        Long value = nextValue(companyId, seqType, period);
         return prefix + period + separator + String.format("%0" + width + "d", value);
+    }
+
+    private Long nextValue(Long companyId, Integer seqType, String period) {
+        SequenceMapper.SequenceQuery query = new SequenceMapper.SequenceQuery();
+        query.setId(IdWorker.getId());
+        query.setCompanyId(companyId);
+        query.setSeqType(seqType);
+        query.setPeriod(period);
+        query.setBatchSize(1);
+        return sequenceMapper.nextValue(query);
     }
 }

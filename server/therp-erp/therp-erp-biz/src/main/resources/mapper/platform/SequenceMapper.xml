@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.th.erp.biz.platform.mapper.SequenceMapper">
+
+    <select id="nextValue" resultType="java.lang.Long">
+        INSERT INTO ep_sequence (id, company_id, seq_type, period, current_value, create_time)
+        VALUES (#{query.id}, #{query.companyId}, #{query.seqType}, #{query.period}, 1, now())
+        ON CONFLICT (company_id, seq_type, period)
+        DO UPDATE SET current_value = ep_sequence.current_value + #{query.batchSize}, update_time = now()
+        RETURNING current_value
+    </select>
+
+</mapper>

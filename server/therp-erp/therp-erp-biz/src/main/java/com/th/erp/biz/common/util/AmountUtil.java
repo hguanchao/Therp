@@ -6,12 +6,12 @@ import java.math.RoundingMode;
 /**
  * ERP 金额、税额与成本计算
  */
-public final class ErpAmountUtil {
+public final class AmountUtil {
 
     public static final int SCALE = 4;
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
-    private ErpAmountUtil() {
+    private AmountUtil() {
     }
 
     public static BigDecimal amount(BigDecimal qty, BigDecimal price) {
