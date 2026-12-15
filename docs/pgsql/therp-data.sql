@@ -120,6 +120,7 @@ VALUES
 (1010000000000000008, '000000', 1010000000000000001, '商品条码', 1, NULL, 'product-barcodes', 'CrudView', 'masterdata:productBarcode:pageList', 1, 0, 1, 1, 7, 0, NOW(), 0, NOW(), 0),
 (1010000000000000009, '000000', 1010000000000000001, '调价审批', 1, NULL, 'price-changes', 'PriceChangeView', 'masterdata:priceChange:pageList', 1, 0, 1, 1, 8, 0, NOW(), 0, NOW(), 0),
 (1010000000000000038, '000000', 1010000000000000001, '期初库存导入', 1, NULL, 'masterdata/initial-stock', 'InitialStockView', 'masterdata:storeProduct:save', 1, 0, 1, 1, 9, 0, NOW(), 0, NOW(), 0),
+(1010000000000000039, '000000', 1010000000000000001, '库存调整', 1, NULL, 'inventory/adjustments', 'InventoryAdjustmentView', 'inventory:adjust:pageList', 1, 0, 1, 1, 10, 0, NOW(), 0, NOW(), 0),
 -- 采购与补货
 (1010000000000000010, '000000', 0, '采购与补货', 0, 'ShoppingCart', '/purchase', NULL, NULL, 1, 0, 1, 1, 20, 0, NOW(), 0, NOW(), 0),
 (1010000000000000011, '000000', 1010000000000000010, '采购订单', 1, NULL, 'purchase/orders', 'PurchaseOrderView', 'purchase:order:pageList', 1, 0, 1, 1, 1, 0, NOW(), 0, NOW(), 0),
@@ -341,7 +342,11 @@ FROM (VALUES
     (1010000000000001109, 36, '区域懒加载', 'system:region:lazyList'),
     (1010000000000001110, 30, '角色菜单查询', 'system:role:menuList'),
     (1010000000000001111, 30, '角色数据范围授权', 'system:role:authorizeDataScope'),
-    (1010000000000001112, 29, '用户详情', 'system:user:detail')
+    (1010000000000001112, 29, '用户详情', 'system:user:detail'),
+    (1010000000000001113, 39, '库存调整维护', 'inventory:adjust:save'),
+    (1010000000000001114, 39, '库存调整详情', 'inventory:adjust:detail'),
+    (1010000000000001115, 39, '库存调整过账', 'inventory:adjust:post'),
+    (1010000000000001116, 39, '库存调整取消', 'inventory:adjust:cancel')
 ) AS v(id, page_no, name, perms)
 JOIN (VALUES
     (2, 1010000000000000002), (3, 1010000000000000003), (4, 1010000000000000004),
@@ -355,7 +360,8 @@ JOIN (VALUES
     (27, 1010000000000000027),
     (29, 1010000000000000029), (30, 1010000000000000030), (31, 1010000000000000031),
     (32, 1010000000000000032), (33, 1010000000000000033), (34, 1010000000000000034),
-    (35, 1010000000000000035), (36, 1010000000000000036), (37, 1010000000000000037)
+    (35, 1010000000000000035), (36, 1010000000000000036), (37, 1010000000000000037),
+    (39, 1010000000000000039)
 ) AS p(page_no, parent_id) ON p.page_no = v.page_no
 ON CONFLICT (id) DO NOTHING;
 
@@ -364,9 +370,10 @@ SELECT v.role_id, m.id, 0, NOW(), 0, NOW(), 0
 FROM (VALUES
     (401, 'suppliers'), (401, 'purchase/orders'), (401, 'purchase/receipts'),
     (402, 'store-products'), (402, 'replenishment/requests'), (402, 'replenishment/store-receipts'),
-    (402, 'settlements'), (402, 'reports'), (402, 'pos/sales'),
+    (402, 'settlements'), (402, 'reports'), (402, 'pos/sales'), (402, 'inventory/adjustments'),
     (403, 'pos'),
-    (404, 'warehouses'), (404, 'products'), (404, 'purchase/receipts'), (404, 'replenishment/transfers'),
+    (404, 'warehouses'), (404, 'products'), (404, 'purchase/receipts'), (404, 'replenishment/requests'),
+    (404, 'replenishment/transfers'), (404, 'inventory/adjustments'),
     (405, 'finance/accounts'), (405, 'finance/vouchers'), (405, 'finance/rules'), (405, 'finance/periods'),
     (405, 'reports'),
     (406, 'finance/accounts'), (406, 'finance/vouchers'), (406, 'finance/rules'), (406, 'finance/periods'),
