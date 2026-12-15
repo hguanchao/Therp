@@ -54,6 +54,11 @@ public class InventoryTransferLine extends BaseEntity implements Serializable {
     private BigDecimal receivedQty;
 
     /**
+     * 收货差异核销数量
+     */
+    private BigDecimal diffQty;
+
+    /**
      * 调拨结转单位成本
      */
     private BigDecimal unitCost;

@@ -113,6 +113,7 @@ void Promise.all([loadOptions(), load()])
       <el-table-column prop="productName" label="商品" />
       <el-table-column prop="shippedQty" label="已发数量" />
       <el-table-column prop="receivedQty" label="已收数量" />
+      <el-table-column prop="diffQty" label="差异核销" />
       <el-table-column prop="inTransitQty" label="在途数量" />
       <el-table-column prop="requestId" label="补货单 ID" />
     </el-table>
@@ -131,6 +132,7 @@ void Promise.all([loadOptions(), load()])
         <el-table-column prop="batchId" label="批次 ID" />
         <el-table-column prop="qty" label="发货数量" />
         <el-table-column prop="receivedQty" label="已收数量" />
+        <el-table-column prop="diffQty" label="差异核销" />
         <el-table-column prop="unitCost" label="单位成本" />
         <el-table-column prop="amount" label="金额" />
       </el-table>

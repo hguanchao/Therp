@@ -70,6 +70,8 @@ public class InventoryTransferVO {
         private BigDecimal qty;
         @Schema(description = "已收货数量")
         private BigDecimal receivedQty;
+        @Schema(description = "收货差异核销数量")
+        private BigDecimal diffQty;
         @Schema(description = "调拨结转单位成本")
         private BigDecimal unitCost;
         @Schema(description = "金额")

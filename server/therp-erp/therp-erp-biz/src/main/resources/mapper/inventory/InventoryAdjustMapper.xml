@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.th.erp.biz.inventory.mapper.InventoryAdjustMapper">
+
+    <select id="selectForUpdate" resultType="com.th.erp.api.inventory.entity.InventoryAdjust">
+        SELECT * FROM inv_adjust WHERE id = #{id} AND is_deleted = 0 FOR UPDATE
+    </select>
+
+    <select id="selectPageList" resultType="com.th.erp.api.inventory.vo.InventoryAdjustVO">
+        SELECT a.id,
+               a.company_id,
+               a.adjust_no,
+               a.warehouse_id,
+               w.name AS warehouse_name,
+               a.adjust_type,
+               a.adjust_date,
+               a.status,
+               a.reason,
+               a.posted_by,
+               a.posted_at,
+               a.create_time
+          FROM inv_adjust a
+          LEFT JOIN md_warehouse w ON w.id = a.warehouse_id
+         WHERE a.is_deleted = 0
+        <if test="query.allowedCompanyIds != null or query.selfUserId != null">
+           AND (
+            <trim prefixOverrides="AND |OR ">
+                <if test="query.allowedCompanyIds != null and !query.allowedCompanyIds.isEmpty()">
+                    a.company_id IN
+                    <foreach collection="query.allowedCompanyIds" item="companyId" open="(" separator="," close=")">
+                        #{companyId}
+                    </foreach>
+                </if>
+                <if test="query.selfUserId != null">
+                    OR a.create_user = #{query.selfUserId}
+                </if>
+            </trim>
+           )
+        </if>
+        <if test="query.companyId != null">
+            AND a.company_id = #{query.companyId}
+        </if>
+        <if test="query.adjustNo != null and query.adjustNo.trim() != ''">
+            AND a.adjust_no LIKE CONCAT('%', #{query.adjustNo}, '%')
+        </if>
+        <if test="query.warehouseId != null">
+            AND a.warehouse_id = #{query.warehouseId}
+        </if>
+        <if test="query.adjustType != null">
+            AND a.adjust_type = #{query.adjustType}
+        </if>
+        <if test="query.status != null">
+            AND a.status = #{query.status}
+        </if>
+        <if test="query.startDate != null">
+            AND a.adjust_date &gt;= #{query.startDate}
+        </if>
+        <if test="query.endDate != null">
+            AND a.adjust_date &lt;= #{query.endDate}
+        </if>
+         ORDER BY a.create_time DESC, a.id DESC
+    </select>
+
+</mapper>

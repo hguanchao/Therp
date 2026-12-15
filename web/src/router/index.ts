@@ -38,6 +38,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'masterdata/product-barcodes', name: 'product-barcodes', component: () => import('@/views/CrudView.vue'), meta: { title: '商品条码', resource: 'product-barcodes', permission: 'masterdata:productBarcode:pageList' } },
       { path: 'masterdata/initial-stock', name: 'initial-stock', component: () => import('@/views/InitialStockView.vue'), meta: { title: '期初库存导入', permission: 'masterdata:storeProduct:save' } },
       { path: 'masterdata/price-changes', name: 'price-changes', component: () => import('@/views/PriceChangeView.vue'), meta: { title: '调价审批', resource: 'price-changes', permission: 'masterdata:priceChange:pageList' } },
+      { path: 'inventory/adjustments', name: 'inventory-adjustments', component: () => import('@/views/InventoryAdjustmentView.vue'), meta: { title: '库存调整', permission: 'inventory:adjust:pageList' } },
       { path: 'purchase/orders', name: 'purchase-orders', component: () => import('@/views/PurchaseOrderView.vue'), meta: { title: '采购订单', resource: 'purchase-orders', permission: 'purchase:order:pageList' } },
       { path: 'purchase/receipts', name: 'purchase-receipts', component: () => import('@/views/PurchaseReceiptView.vue'), meta: { title: '采购收货', resource: 'purchase-receipts', permission: 'purchase:receipt:pageList' } },
       { path: 'replenishment/requests', name: 'replenishments', component: () => import('@/views/ReplenishmentView.vue'), meta: { title: '补货申请', resource: 'replenishments', permission: 'replenishment:request:pageList' } },

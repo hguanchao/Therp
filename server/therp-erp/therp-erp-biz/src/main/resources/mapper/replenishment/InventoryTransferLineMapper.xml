@@ -8,7 +8,7 @@
     </delete>
 
     <select id="inTransitQty" resultType="java.math.BigDecimal">
-        SELECT COALESCE(SUM(l.qty - l.received_qty), 0)
+        SELECT COALESCE(SUM(l.qty - l.received_qty - l.diff_qty), 0)
         FROM inv_transfer_line l
         JOIN inv_transfer t ON t.id = l.transfer_id
         WHERE t.to_store_id = #{query.storeId}
@@ -28,7 +28,8 @@
                t.request_id,
                SUM(l.qty) AS shipped_qty,
                SUM(l.received_qty) AS received_qty,
-               SUM(l.qty - l.received_qty) AS in_transit_qty
+               SUM(l.diff_qty) AS diff_qty,
+               SUM(l.qty - l.received_qty - l.diff_qty) AS in_transit_qty
         FROM inv_transfer_line l
         JOIN inv_transfer t ON t.id = l.transfer_id
         JOIN md_product p ON p.id = l.product_id

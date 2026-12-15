@@ -98,7 +98,7 @@
     </select>
 
     <select id="availableQty" resultType="java.math.BigDecimal">
-        SELECT coalesce(sum(qty), 0)
+        SELECT coalesce(sum(qty - locked_qty), 0)
         FROM inv_balance
         WHERE warehouse_id = #{warehouseId}
           AND product_id = #{productId}

@@ -22,6 +22,7 @@ const allMenus = [
       { title: '商品条码', name: 'product-barcodes' },
       { title: '期初库存导入', name: 'initial-stock' },
       { title: '调价审批', name: 'price-changes' },
+      { title: '库存调整', name: 'inventory-adjustments' },
     ],
   },
   {

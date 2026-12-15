@@ -156,13 +156,18 @@ public class StoreReceiptServiceImpl extends ServiceImpl<StoreReceiptMapper, Sto
                 throw new ServiceException("收货明细存在重复调拨行");
             }
             BigDecimal remaining = AmountUtil.nvl(transferLine.getQty())
-                    .subtract(AmountUtil.nvl(transferLine.getReceivedQty()));
+                    .subtract(AmountUtil.nvl(transferLine.getReceivedQty()))
+                    .subtract(AmountUtil.nvl(transferLine.getDiffQty()));
             if (line.getQty().compareTo(remaining) > 0) {
                 throw new ServiceException("实收数量超过发货数量");
             }
             BigDecimal diffQty = remaining.subtract(line.getQty());
             if (diffQty.signum() > 0 && line.getDiffReason() == null) {
                 throw new ServiceException("存在收货差异时必须选择差异原因");
+            }
+            if (diffQty.signum() > 0
+                    && !configService.dictValueEnabled("ERP_DIFF_REASON", String.valueOf(line.getDiffReason()))) {
+                throw new ServiceException("差异原因已停用或不存在");
             }
             StoreReceiptLine entity = new StoreReceiptLine();
             entity.setReceiptId(receipt.getId());
@@ -264,7 +269,8 @@ public class StoreReceiptServiceImpl extends ServiceImpl<StoreReceiptMapper, Sto
                 throw new ServiceException("调拨明细不存在");
             }
             BigDecimal remaining = AmountUtil.nvl(transferLine.getQty())
-                    .subtract(AmountUtil.nvl(transferLine.getReceivedQty()));
+                    .subtract(AmountUtil.nvl(transferLine.getReceivedQty()))
+                    .subtract(AmountUtil.nvl(transferLine.getDiffQty()));
             if (line.getQty().compareTo(remaining) > 0) {
                 throw new ServiceException("实收数量超过发货数量");
             }
@@ -292,11 +298,13 @@ public class StoreReceiptServiceImpl extends ServiceImpl<StoreReceiptMapper, Sto
                 }
             }
             transferLine.setReceivedQty(AmountUtil.nvl(transferLine.getReceivedQty()).add(line.getQty()));
+            transferLine.setDiffQty(AmountUtil.nvl(transferLine.getDiffQty()).add(AmountUtil.nvl(line.getDiffQty())));
             transferLineMapper.updateById(transferLine);
         }
         List<InventoryTransferLine> allLines = transferLineMapper.listByTransferId(transfer.getId());
         boolean received = allLines.stream().allMatch(line ->
-                AmountUtil.nvl(line.getReceivedQty()).compareTo(AmountUtil.nvl(line.getQty())) >= 0);
+                AmountUtil.nvl(line.getReceivedQty()).add(AmountUtil.nvl(line.getDiffQty()))
+                        .compareTo(AmountUtil.nvl(line.getQty())) >= 0);
         transfer.setStatus(received ? ErpStatus.Transfer.RECEIVED : ErpStatus.Transfer.PARTIALLY_RECEIVED);
         transfer.setVersion((transfer.getVersion() == null ? 0 : transfer.getVersion()) + 1);
         transferMapper.updateById(transfer);

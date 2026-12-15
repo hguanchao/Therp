@@ -40,6 +40,9 @@ public class InTransitVO implements Serializable {
     @Schema(description = "收货数量")
     private BigDecimal receivedQty;
 
+    @Schema(description = "收货差异核销数量")
+    private BigDecimal diffQty;
+
     @Schema(description = "在途数量")
     private BigDecimal inTransitQty;
 }
