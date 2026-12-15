@@ -7,6 +7,15 @@ import type { PageResult } from '@/types/api'
 type Row = Record<string, any> & { id: number }
 type Option = Record<string, any> & { id: number }
 type Line = { productId?: number; requestQty: number }
+type StockBatch = { batchId: number; batchNo?: string; expiryDate?: string; qty: number; batchManaged?: number }
+type ShipLine = {
+  requestLineId: number
+  productId: number
+  productName: string
+  approvedQty: number
+  batchId?: number
+  batches: StockBatch[]
+}
 
 const statusText: Record<number, string> = {
   1: '草稿', 2: '已提交', 3: '已审批', 4: '已驳回', 5: '已分配',
@@ -44,6 +53,7 @@ const aiLoading = ref(false)
 const shipVisible = ref(false)
 const shipTarget = ref<Row | null>(null)
 const shipWarehouseId = ref<number | undefined>()
+const shipLines = ref<ShipLine[]>([])
 
 function params() {
   return {
@@ -161,10 +171,36 @@ async function submitApprove() {
   }
 }
 
-function openShip(row: Row) {
+async function openShip(row: Row) {
   shipTarget.value = row
-  shipWarehouseId.value = warehouses.value.find((item) => item.companyId === row.companyId)?.id
+  shipWarehouseId.value = warehouses.value.find((item) =>
+    item.companyId === row.companyId && item.warehouseType === 1)?.id
+  const value = await erpApi.detail<Row>('replenishments', row.id)
+  shipLines.value = (value.lines ?? [])
+    .filter((line: Record<string, any>) => Number(line.approvedQty) > 0)
+    .map((line: Record<string, any>) => ({
+      requestLineId: line.id,
+      productId: line.productId,
+      productName: name(products.value, line.productId),
+      approvedQty: Number(line.approvedQty),
+      batchId: undefined,
+      batches: [],
+    }))
+  await loadShipBatches()
   shipVisible.value = true
+}
+
+async function loadShipBatches() {
+  if (!shipWarehouseId.value) return
+  await Promise.all(shipLines.value.map(async (line) => {
+    const rows = await erpApi.get<StockBatch[]>('inventory/adjustments/stock', {
+      warehouseId: shipWarehouseId.value, productId: line.productId,
+    })
+    line.batches = (rows ?? []).filter((batch) => Number(batch.qty) > 0)
+    if (line.batchId && !line.batches.some((batch) => batch.batchId === line.batchId)) {
+      line.batchId = undefined
+    }
+  }))
 }
 
 async function submitShip() {
@@ -172,6 +208,9 @@ async function submitShip() {
   try {
     const transfer = await erpApi.action<Record<string, any>>('replenishments', shipTarget.value.id, 'ship', {
       fromWarehouseId: shipWarehouseId.value,
+      lines: shipLines.value
+        .filter((line) => line.batchId)
+        .map((line) => ({ requestLineId: line.requestLineId, batchId: line.batchId })),
     })
     shipVisible.value = false
     ElMessage.success(`调拨出库成功，调拨单号：${transfer.transferNo ?? '-'}`)
@@ -338,14 +377,28 @@ void Promise.all([load(), loadOptions()])
       </template>
     </el-dialog>
 
-    <el-dialog v-model="shipVisible" title="调拨出库" width="520px">
+    <el-dialog v-model="shipVisible" title="调拨出库" width="760px">
       <el-form label-width="100px">
         <el-form-item label="调出配送仓" required>
-          <el-select v-model="shipWarehouseId" style="width: 100%">
-            <el-option v-for="item in warehouses.filter((item) => item.companyId === shipTarget?.companyId)" :key="item.id" :label="item.name" :value="item.id" />
+          <el-select v-model="shipWarehouseId" style="width: 100%" @change="loadShipBatches">
+            <el-option v-for="item in warehouses.filter((item) => item.companyId === shipTarget?.companyId && item.warehouseType === 1)"
+                       :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
       </el-form>
+      <el-table :data="shipLines" border size="small">
+        <el-table-column prop="productName" label="商品" min-width="180" />
+        <el-table-column prop="approvedQty" label="批准数量" width="110" />
+        <el-table-column label="出库批次（不选则按先到期先出）" min-width="260">
+          <template #default="{ row }">
+            <el-select v-model="row.batchId" clearable filterable placeholder="自动分配" style="width: 100%">
+              <el-option v-for="batch in row.batches" :key="batch.batchId"
+                         :label="`${batch.batchNo || '无批号'} / 库存 ${batch.qty}${batch.expiryDate ? ' / 效期 ' + batch.expiryDate : ''}`"
+                         :value="batch.batchId" />
+            </el-select>
+          </template>
+        </el-table-column>
+      </el-table>
       <template #footer>
         <el-button @click="shipVisible = false">取消</el-button>
         <el-button type="primary" @click="submitShip">确认出库</el-button>

@@ -48,6 +48,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -360,22 +362,32 @@ public class ReplenishmentRequestServiceImpl
     private List<BalanceAllocation> allocateBalances(Long companyId, Long warehouseId, Long productId,
                                                      Long batchId, BigDecimal qty) {
         List<InventoryBalance> balances = inventoryService.listBalance(companyId, warehouseId, productId);
+        Map<Long, InventoryBatch> batches = batchMapper.selectByIds(balances.stream()
+                        .map(InventoryBalance::getBatchId)
+                        .filter(id -> id != null && id > 0)
+                        .distinct()
+                        .toList())
+                .stream()
+                .collect(Collectors.toMap(InventoryBatch::getId, Function.identity()));
+        LocalDate today = LocalDate.now();
+        Map<Long, InventoryBatch> finalBatches = batches;
         if (batchId != null) {
+            InventoryBatch selected = finalBatches.get(batchId);
+            if (batchId > 0 && selected != null && expired(selected, today)) {
+                throw new ServiceException("所选批次已过期");
+            }
             balances = balances.stream()
                     .filter(balance -> batchId.equals(balance.getBatchId()))
                     .toList();
         } else {
-            Map<Long, InventoryBatch> batches = batchMapper.selectByIds(balances.stream()
-                            .map(InventoryBalance::getBatchId)
-                            .filter(id -> id != null && id > 0)
-                            .distinct()
-                            .toList())
-                    .stream()
-                    .collect(Collectors.toMap(InventoryBatch::getId, Function.identity()));
             balances = balances.stream()
+                    .filter(balance -> {
+                        InventoryBatch batch = finalBatches.get(balance.getBatchId());
+                        return batch == null || !expired(batch, today);
+                    })
                     .sorted(Comparator
                             .comparing((InventoryBalance balance) -> {
-                                InventoryBatch batch = batches.get(balance.getBatchId());
+                                InventoryBatch batch = finalBatches.get(balance.getBatchId());
                                 return batch == null ? null : batch.getExpiryDate();
                             }, Comparator.nullsLast(Comparator.naturalOrder()))
                             .thenComparing(InventoryBalance::getBatchId))
@@ -398,6 +410,12 @@ public class ReplenishmentRequestServiceImpl
             throw new ServiceException("可分配库存不足");
         }
         return allocations;
+    }
+
+    private boolean expired(InventoryBatch batch, LocalDate today) {
+        return batch.getExpiryDate() != null
+                && batch.getExpiryDate().toInstant().atZone(ZoneId.systemDefault())
+                .toLocalDate().isBefore(today);
     }
 
     private record BalanceAllocation(InventoryBalance balance, BigDecimal qty) {
