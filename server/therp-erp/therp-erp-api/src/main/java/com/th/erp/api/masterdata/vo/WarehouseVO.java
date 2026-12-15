@@ -11,31 +11,31 @@ import java.util.Date;
  * 仓库展示对象
  */
 @Data
-@Schema(description = "Warehouse")
+@Schema(description = "配送仓和门店仓档案")
 public class WarehouseVO {
 
-    @Schema(description = "id")
+    @Schema(description = "主键id")
     private Long id;
 
-    @Schema(description = "公司id")
+    @Schema(description = "所属公司id")
     private Long companyId;
 
-    @Schema(description = "编码")
+    @Schema(description = "仓库编码")
     private String code;
 
     @Schema(description = "名称")
     private String name;
 
-    @Schema(description = "warehouse类型")
+    @Schema(description = "仓库类型 1=配送仓 2=门店仓")
     private Integer warehouseType;
 
-    @Schema(description = "门店id")
+    @Schema(description = "所属门店id")
     private Long storeId;
 
-    @Schema(description = "allowNegative库存")
+    @Schema(description = "是否允许负库存 0=否 1=是")
     private Integer allowNegativeStock;
 
-    @Schema(description = "状态")
+    @Schema(description = "状态 0=停用 1=启用")
     private Integer status;
 
     @Schema(description = "地址")

@@ -9,10 +9,10 @@ import lombok.Data;
  * 凭证红冲参数
  */
 @Data
-@Schema(description = "Fin凭证Reverse")
+@Schema(description = "凭证红冲参数")
 public class FinVoucherReverseDTO {
 
     @NotBlank(message = "红冲原因不能为空")
-    @Schema(description = "reason")
+    @Schema(description = "红冲原因")
     private String reason;
 }

@@ -34,7 +34,7 @@ public class StoreSalesReportVO {
     private BigDecimal grossSales;
 
     @ExcelProperty("退货金额")
-    @Schema(description = "return金额")
+    @Schema(description = "退货金额")
     private BigDecimal returnAmount;
 
     @ExcelProperty("净销售")
@@ -50,22 +50,22 @@ public class StoreSalesReportVO {
     private BigDecimal costAmount;
 
     @ExcelProperty("销售笔数")
-    @Schema(description = "order数量")
+    @Schema(description = "订单数")
     private Long orderCount;
 
     @ExcelProperty("客单价")
-    @Schema(description = "average订单金额")
+    @Schema(description = "客单价")
     private BigDecimal averageOrderAmount;
 
     @ExcelProperty("现金")
-    @Schema(description = "cash金额")
+    @Schema(description = "现金金额")
     private BigDecimal cashAmount;
 
     @ExcelProperty("微信")
-    @Schema(description = "wechat金额")
+    @Schema(description = "微信金额")
     private BigDecimal wechatAmount;
 
     @ExcelProperty("支付宝")
-    @Schema(description = "alipay金额")
+    @Schema(description = "支付宝金额")
     private BigDecimal alipayAmount;
 }

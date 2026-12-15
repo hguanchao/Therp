@@ -10,13 +10,13 @@ import java.util.List;
  * 补货调拨出库参数
  */
 @Data
-@Schema(description = "ReplenishmentShip")
+@Schema(description = "补货调拨出库参数")
 public class ReplenishmentShipDTO {
 
-    @Schema(description = "fromWarehouseid")
+    @Schema(description = "调出仓库id")
     private Long fromWarehouseId;
 
-    @Schema(description = "明细列表")
+    @Schema(description = "出库明细")
     private List<Line> lines;
 
     @Data
@@ -24,7 +24,7 @@ public class ReplenishmentShipDTO {
     public static class Line {
         @Schema(description = "申请明细id")
         private Long requestLineId;
-        @Schema(description = "批次id")
+        @Schema(description = "库存批次id")
         private Long batchId;
     }
 }

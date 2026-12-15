@@ -14,10 +14,10 @@ import java.util.Date;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
-@Schema(description = "价格Change")
+@Schema(description = "门店零售调价申请与生效记录")
 public class PriceChangeQuery extends Query {
 
-    @Schema(description = "公司id")
+    @Schema(description = "所属公司id")
     private Long companyId;
 
     @Schema(description = "门店id")
@@ -26,7 +26,7 @@ public class PriceChangeQuery extends Query {
     @Schema(description = "商品id")
     private Long productId;
 
-    @Schema(description = "状态")
+    @Schema(description = "调价状态 1=草稿 2=已提交 3=已通过 4=已驳回 5=已取消")
     private Integer status;
 
     @Schema(description = "申请开始时间")

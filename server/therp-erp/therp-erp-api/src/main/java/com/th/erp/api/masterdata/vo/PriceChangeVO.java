@@ -13,48 +13,48 @@ import java.util.Date;
  * 调价申请展示对象
  */
 @Data
-@Schema(description = "价格Change")
+@Schema(description = "门店零售调价申请与生效记录")
 public class PriceChangeVO implements Serializable {
 
-    @Schema(description = "id")
+    @Schema(description = "主键id")
     private Long id;
 
-    @Schema(description = "公司id")
+    @Schema(description = "所属公司id")
     private Long companyId;
 
     @Schema(description = "门店id")
     private Long storeId;
 
-    @Schema(description = "store商品id")
+    @Schema(description = "门店商品id")
     private Long storeProductId;
 
     @Schema(description = "商品id")
     private Long productId;
 
-    @Schema(description = "old价格")
+    @Schema(description = "调价前零售价")
     private BigDecimal oldPrice;
 
-    @Schema(description = "new价格")
+    @Schema(description = "申请的新零售价")
     private BigDecimal newPrice;
 
-    @Schema(description = "生效时间")
+    @Schema(description = "计划生效时间")
     @JsonFormat(pattern = DateUtil.NORM_DATETIME_PATTERN)
     private Date effectiveTime;
 
-    @Schema(description = "状态")
+    @Schema(description = "调价状态 1=草稿 2=已提交 3=已通过 4=已驳回 5=已取消")
     private Integer status;
 
-    @Schema(description = "reason")
+    @Schema(description = "原因或说明")
     private String reason;
 
-    @Schema(description = "appliedBy")
+    @Schema(description = "申请人ID")
     private Long appliedBy;
 
-    @Schema(description = "approvedBy")
+    @Schema(description = "审批人ID")
     private Long approvedBy;
 
     @JsonFormat(pattern = DateUtil.NORM_DATETIME_PATTERN)
-    @Schema(description = "approvedAt")
+    @Schema(description = "审批时间")
     private Date approvedAt;
 
     @JsonFormat(pattern = DateUtil.NORM_DATETIME_PATTERN)

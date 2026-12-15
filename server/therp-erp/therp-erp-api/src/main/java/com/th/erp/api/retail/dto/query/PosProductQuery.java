@@ -9,15 +9,15 @@ import lombok.Data;
  * POS 商品查询条件
  */
 @Data
-@Schema(description = "Pos商品")
+@Schema(description = "POS商品查询")
 public class PosProductQuery {
 
     @NotNull(message = "门店不能为空")
     @Schema(description = "门店id")
     private Long storeId;
 
-    @Schema(description = "keyword")
+    @Schema(description = "查询关键字")
     private String keyword;
-    @Schema(description = "条码")
+    @Schema(description = "商品条码")
     private String barcode;
 }

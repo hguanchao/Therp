@@ -22,7 +22,7 @@ public class StoreProfitReportVO {
     private String storeName;
 
     @ExcelProperty("销售收入")
-    @Schema(description = "revenue")
+    @Schema(description = "销售收入")
     private BigDecimal revenue;
 
     @ExcelProperty("销售成本")
@@ -34,6 +34,6 @@ public class StoreProfitReportVO {
     private BigDecimal grossProfit;
 
     @ExcelProperty("毛利率")
-    @Schema(description = "grossMargin")
+    @Schema(description = "毛利率")
     private BigDecimal grossMargin;
 }

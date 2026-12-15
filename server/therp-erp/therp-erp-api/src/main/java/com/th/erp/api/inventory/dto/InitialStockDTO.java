@@ -12,17 +12,17 @@ import java.util.Date;
  * 期初库存导入行
  */
 @Data
-@Schema(description = "Initial库存")
+@Schema(description = "期初库存导入行")
 public class InitialStockDTO {
 
     @NotNull private Long companyId;
     @NotNull private Long warehouseId;
     @NotNull private Long productId;
-    @Schema(description = "batch编号")
+    @Schema(description = "批次号")
     private String batchNo;
     @Schema(description = "生产日期")
     private Date productionDate;
-    @Schema(description = "效期")
+    @Schema(description = "有效期至")
     private Date expiryDate;
 
     @NotNull
@@ -32,6 +32,6 @@ public class InitialStockDTO {
 
     @NotNull
     @DecimalMin(value = "0", message = "单位成本不能小于0")
-    @Schema(description = "unit成本")
+    @Schema(description = "单位成本")
     private BigDecimal unitCost;
 }

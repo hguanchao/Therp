@@ -10,10 +10,10 @@ import lombok.EqualsAndHashCode;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
-@Schema(description = "Supplier")
+@Schema(description = "供应商档案")
 public class SupplierQuery extends Query {
 
-    @Schema(description = "编码")
+    @Schema(description = "供应商编码")
     private String code;
 
     @Schema(description = "名称")
@@ -22,6 +22,6 @@ public class SupplierQuery extends Query {
     @Schema(description = "联系人")
     private String contactName;
 
-    @Schema(description = "状态")
+    @Schema(description = "状态 0=停用 1=启用")
     private Integer status;
 }

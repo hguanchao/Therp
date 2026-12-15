@@ -10,13 +10,13 @@ import lombok.EqualsAndHashCode;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
-@Schema(description = "InTransit")
+@Schema(description = "在途库存查询")
 public class InTransitQuery extends Query {
 
     @Schema(description = "门店id")
     private Long storeId;
 
-    @Schema(description = "请求id")
+    @Schema(description = "补货申请id")
     private Long requestId;
 
     @Schema(description = "商品id")

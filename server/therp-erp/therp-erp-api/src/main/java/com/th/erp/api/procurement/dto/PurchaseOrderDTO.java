@@ -22,7 +22,7 @@ import java.util.List;
 @Schema(description = "采购订单")
 public class PurchaseOrderDTO {
 
-    @Schema(description = "id")
+    @Schema(description = "主键id")
     private Long id;
 
     @Schema(description = "所属公司id")
@@ -33,11 +33,11 @@ public class PurchaseOrderDTO {
     @NotNull(message = "供应商不能为空")
     private Long supplierId;
 
-    @Schema(description = "收货仓库id")
+    @Schema(description = "仓库id")
     @NotNull(message = "收货仓库不能为空")
     private Long warehouseId;
 
-    @Schema(description = "订单日期")
+    @Schema(description = "采购订单业务日期")
     @NotNull(message = "订单日期不能为空")
     @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)
     @DateTimeFormat(pattern = DateUtil.NORM_DATE_PATTERN)
@@ -57,24 +57,24 @@ public class PurchaseOrderDTO {
     private List<Line> lines;
 
     @Data
-    @Schema(description = "明细")
+    @Schema(description = "采购订单商品明细")
     public static class Line {
 
         @Schema(description = "商品id")
         @NotNull(message = "商品不能为空")
         private Long productId;
 
-        @Schema(description = "采购数量")
+        @Schema(description = "数量")
         @NotNull(message = "采购数量不能为空")
         @DecimalMin(value = "0", inclusive = false, message = "采购数量必须大于0")
         private BigDecimal qty;
 
-        @Schema(description = "不含税单价")
+        @Schema(description = "含税采购单价")
         @NotNull(message = "采购单价不能为空")
         @DecimalMin(value = "0", message = "采购单价不能小于0")
         private BigDecimal price;
 
-        @Schema(description = "税率")
+        @Schema(description = "税率百分比")
         @NotNull(message = "税率不能为空")
         @DecimalMin(value = "0", message = "税率不能小于0")
         @DecimalMax(value = "100", message = "税率不能大于100")

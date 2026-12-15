@@ -12,25 +12,25 @@ import java.util.Date;
  * 商品条码展示对象
  */
 @Data
-@Schema(description = "商品条码")
+@Schema(description = "商品条码及包装单位换算")
 public class ProductBarcodeVO {
 
-    @Schema(description = "id")
+    @Schema(description = "主键id")
     private Long id;
 
     @Schema(description = "商品id")
     private Long productId;
 
-    @Schema(description = "条码")
+    @Schema(description = "商品条码")
     private String barcode;
 
-    @Schema(description = "unit")
+    @Schema(description = "包装单位")
     private String unit;
 
-    @Schema(description = "conversion比率")
+    @Schema(description = "包装单位换算率")
     private BigDecimal conversionRate;
 
-    @Schema(description = "状态")
+    @Schema(description = "状态 0=停用 1=启用")
     private Integer status;
 
     @Schema(description = "创建时间")

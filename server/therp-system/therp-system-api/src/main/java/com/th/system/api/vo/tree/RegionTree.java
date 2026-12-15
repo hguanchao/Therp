@@ -13,16 +13,16 @@ import java.util.Date;
 @EqualsAndHashCode(callSuper = true)
 public class RegionTree extends TreeNode<RegionTree> {
 
-    @Schema(description = "区域编码")
+    @Schema(description = "业务编码")
     private String code;
 
-    @Schema(description = "区域名称")
+    @Schema(description = "名称")
     private String name;
 
-    @Schema(description = "排序")
+    @Schema(description = "显示排序值")
     private Integer sort;
 
-    @Schema(description = "状态 0=禁用 1=正常")
+    @Schema(description = "状态 0=停用 1=启用")
     private Integer status;
 
     @Schema(description = "是否叶子节点（无下级区划）")

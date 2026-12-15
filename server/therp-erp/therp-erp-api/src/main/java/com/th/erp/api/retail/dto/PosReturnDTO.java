@@ -20,11 +20,11 @@ import java.util.List;
  * POS 退货参数
  */
 @Data
-@Schema(description = "PosReturn")
+@Schema(description = "POS 销售单和退货单")
 public class PosReturnDTO {
 
     @NotBlank(message = "客户端退货标识不能为空")
-    @Schema(description = "客户端销售单id")
+    @Schema(description = "客户端生成的销售唯一标识")
     private String clientSaleId;
 
     @NotNull(message = "门店不能为空")
@@ -32,11 +32,11 @@ public class PosReturnDTO {
     private Long storeId;
 
     @NotNull(message = "班次不能为空")
-    @Schema(description = "班次id")
+    @Schema(description = "POS班次id")
     private Long shiftId;
 
     @NotNull(message = "原销售单不能为空")
-    @Schema(description = "原销售单id")
+    @Schema(description = "退货对应的原销售单id")
     private Long originalSaleId;
 
     @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)
@@ -46,7 +46,7 @@ public class PosReturnDTO {
 
     @Valid
     @NotEmpty(message = "退货明细不能为空")
-    @Schema(description = "items")
+    @Schema(description = "退货明细")
     private List<Item> items;
 
     @Valid
@@ -55,7 +55,7 @@ public class PosReturnDTO {
     private List<Payment> payments;
 
     @Data
-    @Schema(description = "条目")
+    @Schema(description = "POS 销售商品明细")
     public static class Item {
 
         @NotNull(message = "商品不能为空")
@@ -69,19 +69,19 @@ public class PosReturnDTO {
     }
 
     @Data
-    @Schema(description = "支付")
+    @Schema(description = "POS 支付和退款明细")
     public static class Payment {
 
         @NotNull(message = "退款方式不能为空")
-        @Schema(description = "method")
+        @Schema(description = "退款方式")
         private Integer method;
 
         @NotNull(message = "退款金额不能为空")
         @DecimalMin(value = "0", inclusive = false, message = "退款金额必须大于0")
-        @Schema(description = "金额")
+        @Schema(description = "支付金额")
         private BigDecimal amount;
 
-        @Schema(description = "交易流水号")
+        @Schema(description = "支付或退款交易流水号")
         private String transactionNo;
     }
 }

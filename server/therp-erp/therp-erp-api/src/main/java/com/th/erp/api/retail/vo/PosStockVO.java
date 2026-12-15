@@ -13,7 +13,7 @@ import java.util.Date;
  * POS 门店库存展示对象
  */
 @Data
-@Schema(description = "Pos库存")
+@Schema(description = "POS库存")
 public class PosStockVO {
 
     @Schema(description = "商品id")
@@ -22,13 +22,13 @@ public class PosStockVO {
     private String productCode;
     @Schema(description = "商品名称")
     private String productName;
-    @Schema(description = "unit")
+    @Schema(description = "单位")
     private String unit;
-    @Schema(description = "expiryWarnDays")
+    @Schema(description = "效期预警天数")
     private Integer expiryWarnDays;
-    @Schema(description = "批次id")
+    @Schema(description = "库存批次id")
     private Long batchId;
-    @Schema(description = "batch编号")
+    @Schema(description = "批次号")
     private String batchNo;
 
     @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)
@@ -36,13 +36,13 @@ public class PosStockVO {
     private Date productionDate;
 
     @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)
-    @Schema(description = "效期")
+    @Schema(description = "有效期至")
     private Date expiryDate;
 
-    @Schema(description = "数量")
+    @Schema(description = "当前库存数量")
     private BigDecimal qty;
-    @Schema(description = "unit成本")
+    @Schema(description = "单位成本")
     private BigDecimal unitCost;
-    @Schema(description = "expired")
+    @Schema(description = "是否过期")
     private Boolean expired;
 }

@@ -10,10 +10,10 @@ import lombok.EqualsAndHashCode;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
-@Schema(description = "商品")
+@Schema(description = "商品档案")
 public class ProductQuery extends Query {
 
-    @Schema(description = "编码")
+    @Schema(description = "商品编码")
     private String code;
 
     @Schema(description = "名称")
@@ -22,18 +22,18 @@ public class ProductQuery extends Query {
     @Schema(description = "商品品类")
     private String category;
 
-    @Schema(description = "generic名称")
+    @Schema(description = "商品通用名")
     private String genericName;
 
-    @Schema(description = "manufacturer")
+    @Schema(description = "生产厂家")
     private String manufacturer;
 
-    @Schema(description = "prescription类型")
+    @Schema(description = "处方类型 0=其他 1=处方药 2=非处方药")
     private Integer prescriptionType;
 
-    @Schema(description = "batchManaged")
+    @Schema(description = "是否启用批次管理 0=否 1=是")
     private Integer batchManaged;
 
-    @Schema(description = "状态")
+    @Schema(description = "状态 0=停用 1=启用")
     private Integer status;
 }

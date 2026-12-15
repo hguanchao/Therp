@@ -14,18 +14,18 @@ import java.util.List;
  * 补货申请展示对象
  */
 @Data
-@Schema(description = "补货申请")
+@Schema(description = "门店补货申请")
 public class ReplenishmentRequestVO {
 
-    @Schema(description = "id")
+    @Schema(description = "主键id")
     private Long id;
-    @Schema(description = "公司id")
+    @Schema(description = "所属公司id")
     private Long companyId;
     @Schema(description = "门店id")
     private Long storeId;
-    @Schema(description = "request编号")
+    @Schema(description = "补货申请单号")
     private String requestNo;
-    @Schema(description = "状态")
+    @Schema(description = "补货状态 1=草稿 2=已提交 3=已审批 4=已驳回 5=已分配 6=已发货 7=已收货 8=已关闭 9=已取消")
     private Integer status;
 
     @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)
@@ -34,21 +34,21 @@ public class ReplenishmentRequestVO {
 
     @Schema(description = "备注")
     private String remark;
-    @Schema(description = "submittedBy")
+    @Schema(description = "提交人ID")
     private Long submittedBy;
 
     @JsonFormat(pattern = DateUtil.NORM_DATETIME_PATTERN)
-    @Schema(description = "submittedAt")
+    @Schema(description = "提交时间")
     private Date submittedAt;
 
-    @Schema(description = "approvedBy")
+    @Schema(description = "审批人ID")
     private Long approvedBy;
 
     @JsonFormat(pattern = DateUtil.NORM_DATETIME_PATTERN)
-    @Schema(description = "approvedAt")
+    @Schema(description = "审批时间")
     private Date approvedAt;
 
-    @Schema(description = "approve备注")
+    @Schema(description = "审批意见")
     private String approveRemark;
 
     @JsonFormat(pattern = DateUtil.NORM_DATETIME_PATTERN)
@@ -59,23 +59,23 @@ public class ReplenishmentRequestVO {
     private List<Line> lines;
 
     @Data
-    @Schema(description = "明细")
+    @Schema(description = "补货申请商品明细")
     public static class Line {
-        @Schema(description = "id")
+        @Schema(description = "主键id")
         private Long id;
-        @Schema(description = "行号")
+        @Schema(description = "单据行号")
         private Integer lineNo;
         @Schema(description = "商品id")
         private Long productId;
-        @Schema(description = "current数量")
+        @Schema(description = "提交时门店当前可用库存快照")
         private BigDecimal currentQty;
-        @Schema(description = "inTransit数量")
+        @Schema(description = "提交时门店在途库存快照")
         private BigDecimal inTransitQty;
-        @Schema(description = "suggested数量")
+        @Schema(description = "按目标库存减当前库存和在途库存计算的建议补货量")
         private BigDecimal suggestedQty;
-        @Schema(description = "request数量")
+        @Schema(description = "申请数量")
         private BigDecimal requestQty;
-        @Schema(description = "approved数量")
+        @Schema(description = "审批通过数量")
         private BigDecimal approvedQty;
     }
 }

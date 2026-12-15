@@ -13,31 +13,31 @@ import java.util.Date;
  * AI 建议展示对象
  */
 @Data
-@Schema(description = "AiSuggestion")
+@Schema(description = "AI建议")
 public class AiSuggestionVO {
 
-    @Schema(description = "id")
+    @Schema(description = "主键id")
     private Long id;
-    @Schema(description = "场景")
+    @Schema(description = "AI场景")
     private Integer scene;
-    @Schema(description = "biz类型")
+    @Schema(description = "业务类型")
     private Integer bizType;
-    @Schema(description = "业务id")
+    @Schema(description = "业务单据id")
     private Long bizId;
-    @Schema(description = "suggestionJson")
+    @Schema(description = "建议内容")
     private String suggestionJson;
     @Schema(description = "置信度")
     private BigDecimal confidence;
-    @Schema(description = "状态")
+    @Schema(description = "建议状态")
     private Integer status;
-    @Schema(description = "acceptedBy")
+    @Schema(description = "采纳人id")
     private Long acceptedBy;
 
     @JsonFormat(pattern = DateUtil.NORM_DATETIME_PATTERN)
-    @Schema(description = "acceptedAt")
+    @Schema(description = "采纳时间")
     private Date acceptedAt;
 
     @JsonFormat(pattern = DateUtil.NORM_DATETIME_PATTERN)
-    @Schema(description = "expiresAt")
+    @Schema(description = "过期时间")
     private Date expiresAt;
 }

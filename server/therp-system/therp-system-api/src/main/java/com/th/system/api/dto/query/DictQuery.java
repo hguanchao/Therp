@@ -7,18 +7,18 @@ import lombok.EqualsAndHashCode;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
-@Schema(description = "Dict")
+@Schema(description = "数据字典及字典项")
 public class DictQuery extends Query {
 
-    @Schema(description = "父级id")
+    @Schema(description = "父字典id")
     private Long parentId;
 
-    @Schema(description = "编码")
+    @Schema(description = "字典分组编码")
     private String code;
 
-    @Schema(description = "label")
+    @Schema(description = "字典显示标签")
     private String label;
 
-    @Schema(description = "状态")
+    @Schema(description = "状态 0=停用 1=启用")
     private Integer status;
 }

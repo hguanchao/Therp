@@ -10,18 +10,18 @@ import lombok.EqualsAndHashCode;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
-@Schema(description = "商品条码")
+@Schema(description = "商品条码及包装单位换算")
 public class ProductBarcodeQuery extends Query {
 
     @Schema(description = "商品id")
     private Long productId;
 
-    @Schema(description = "条码")
+    @Schema(description = "商品条码")
     private String barcode;
 
-    @Schema(description = "unit")
+    @Schema(description = "包装单位")
     private String unit;
 
-    @Schema(description = "状态")
+    @Schema(description = "状态 0=停用 1=启用")
     private Integer status;
 }

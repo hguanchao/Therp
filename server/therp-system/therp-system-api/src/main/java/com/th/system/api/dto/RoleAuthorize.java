@@ -12,9 +12,9 @@ import java.util.List;
 @AllArgsConstructor
 public class RoleAuthorize<S, T> {
 
-    @Schema(description = "授权id")
+    @Schema(description = "授权id集合")
     private List<S> authorizeIds;
 
-    @Schema(description = "被授权id")
+    @Schema(description = "被授权id集合")
     private List<T> authorizedIds;
 }

@@ -15,12 +15,12 @@ import java.util.Date;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
-@Schema(description = "采购Receipt")
+@Schema(description = "采购收货单")
 public class PurchaseReceiptQuery extends Query {
 
-    @Schema(description = "公司id")
+    @Schema(description = "所属公司id")
     private Long companyId;
-    @Schema(description = "orderid")
+    @Schema(description = "采购订单id")
     private Long orderId;
 
     @Schema(description = "供应商id")
@@ -30,9 +30,9 @@ public class PurchaseReceiptQuery extends Query {
     private Long productId;
     @Schema(description = "仓库id")
     private Long warehouseId;
-    @Schema(description = "receipt编号")
+    @Schema(description = "采购收货单号")
     private String receiptNo;
-    @Schema(description = "状态")
+    @Schema(description = "收货状态 1=草稿 2=已过账 3=已取消 4=已红冲")
     private Integer status;
 
     @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)

@@ -8,21 +8,21 @@ import lombok.Data;
  * 登录请求
  */
 @Data
-@Schema(description = "Login")
+@Schema(description = "登录请求")
 public class LoginDTO {
 
     @Schema(description = "授权类型", example = "password")
     @NotBlank(message = "授权类型不能为空")
     private String grantType;
 
-    @Schema(description = "账号", example = "admin")
+    @Schema(description = "登录账号", example = "admin")
     @NotBlank(message = "账号不能为空")
     private String account;
 
-    @Schema(description = "密码")
+    @Schema(description = "登录密码")
     @NotBlank(message = "密码不能为空")
     private String password;
 
-    @Schema(description = "租户id")
+    @Schema(description = "租户编码")
     private String tenantId;
 }

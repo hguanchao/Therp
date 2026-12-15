@@ -30,7 +30,7 @@ public class ProductSalesReportVO {
     private String category;
 
     @ExcelProperty("单位")
-    @Schema(description = "unit")
+    @Schema(description = "单位")
     private String unit;
 
     @ExcelProperty("销售数量")
@@ -58,6 +58,6 @@ public class ProductSalesReportVO {
     private BigDecimal grossProfit;
 
     @ExcelProperty("毛利率")
-    @Schema(description = "grossMargin")
+    @Schema(description = "毛利率")
     private BigDecimal grossMargin;
 }

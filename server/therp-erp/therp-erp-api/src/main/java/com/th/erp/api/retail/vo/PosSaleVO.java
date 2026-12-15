@@ -14,24 +14,24 @@ import java.util.List;
  * POS 销售单展示对象
  */
 @Data
-@Schema(description = "POS 销售单展示对象")
+@Schema(description = "POS 销售单和退货单")
 public class PosSaleVO {
 
-    @Schema(description = "id")
+    @Schema(description = "主键id")
     private Long id;
-    @Schema(description = "公司id")
+    @Schema(description = "所属公司id")
     private Long companyId;
     @Schema(description = "门店id")
     private Long storeId;
-    @Schema(description = "班次id")
+    @Schema(description = "POS班次id")
     private Long shiftId;
-    @Schema(description = "销售单号")
+    @Schema(description = "销售或退货单号")
     private String saleNo;
-    @Schema(description = "客户端销售单id")
+    @Schema(description = "客户端生成的销售唯一标识")
     private String clientSaleId;
-    @Schema(description = "销售类型")
+    @Schema(description = "单据类型 1=销售 2=退货")
     private Integer saleType;
-    @Schema(description = "原销售单id")
+    @Schema(description = "退货对应的原销售单id")
     private Long originalSaleId;
     @Schema(description = "原销售单号")
     private String originalSaleNo;
@@ -40,23 +40,23 @@ public class PosSaleVO {
     @Schema(description = "业务日期")
     private Date bizDate;
 
-    @Schema(description = "状态")
+    @Schema(description = "单据状态 1=完成 2=部分退货 3=已全部退货 4=已取消")
     private Integer status;
     @Schema(description = "含税金额")
     private BigDecimal grossAmount;
-    @Schema(description = "优惠金额")
+    @Schema(description = "折扣金额")
     private BigDecimal discountAmount;
-    @Schema(description = "净额")
+    @Schema(description = "不含税净额")
     private BigDecimal netAmount;
     @Schema(description = "税额")
     private BigDecimal taxAmount;
     @Schema(description = "成本金额")
     private BigDecimal costAmount;
-    @Schema(description = "离线标记")
+    @Schema(description = "离线销售标记 0=在线 1=离线")
     private Integer offlineFlag;
-    @Schema(description = "同步状态")
+    @Schema(description = "离线同步状态 1=待同步 2=已同步 3=库存冲突")
     private Integer syncStatus;
-    @Schema(description = "日结id")
+    @Schema(description = "日结单id")
     private Long dailyId;
     @Schema(description = "收银员id")
     private Long cashierId;
@@ -71,11 +71,11 @@ public class PosSaleVO {
     private List<Payment> payments;
 
     @Data
-    @Schema(description = "明细")
+    @Schema(description = "POS 销售商品明细")
     public static class Line {
-        @Schema(description = "id")
+        @Schema(description = "主键id")
         private Long id;
-        @Schema(description = "行号")
+        @Schema(description = "单据行号")
         private Integer lineNo;
         @Schema(description = "商品id")
         private Long productId;
@@ -83,15 +83,15 @@ public class PosSaleVO {
         private String productCode;
         @Schema(description = "商品名称")
         private String productName;
-        @Schema(description = "批次id")
+        @Schema(description = "库存批次id")
         private Long batchId;
         @Schema(description = "数量")
         private BigDecimal qty;
-        @Schema(description = "零售价")
+        @Schema(description = "门店零售价")
         private BigDecimal retailPrice;
-        @Schema(description = "净额")
+        @Schema(description = "不含税净额")
         private BigDecimal netAmount;
-        @Schema(description = "税率")
+        @Schema(description = "税率百分比")
         private BigDecimal taxRate;
         @Schema(description = "税额")
         private BigDecimal taxAmount;
@@ -102,17 +102,17 @@ public class PosSaleVO {
     }
 
     @Data
-    @Schema(description = "支付")
+    @Schema(description = "POS 支付和退款明细")
     public static class Payment {
-        @Schema(description = "id")
+        @Schema(description = "主键id")
         private Long id;
-        @Schema(description = "支付方式")
+        @Schema(description = "支付方式 1=现金 2=微信 3=支付宝")
         private Integer paymentMethod;
-        @Schema(description = "金额")
+        @Schema(description = "支付金额")
         private BigDecimal amount;
-        @Schema(description = "交易流水号")
+        @Schema(description = "支付或退款交易流水号")
         private String transactionNo;
-        @Schema(description = "状态")
+        @Schema(description = "支付记录状态 1=有效")
         private Integer status;
     }
 }

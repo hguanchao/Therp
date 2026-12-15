@@ -13,9 +13,9 @@ import java.util.List;
 @Schema(description = "通用导入结果")
 public class ImportResultDTO {
 
-    @Schema(description = "总数")
+    @Schema(description = "总行数")
     private int total;
-    @Schema(description = "是否成功")
+    @Schema(description = "成功数")
     private int success;
     @Schema(description = "失败数")
     private int failed;
@@ -32,7 +32,10 @@ public class ImportResultDTO {
         success++;
     }
 
-    @Schema(description = "Error")
-    public record Error(int row, String message) {
+    @Schema(description = "导入错误行")
+    public record Error(
+            @Schema(description = "Excel行号") int row,
+            @Schema(description = "错误原因") String message
+    ) {
     }
 }

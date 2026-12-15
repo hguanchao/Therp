@@ -5,13 +5,13 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 
 @Data
-@Schema(description = "Config")
+@Schema(description = "系统参数配置")
 public class ConfigDTO {
 
-    @Schema(description = "id")
+    @Schema(description = "主键id")
     private Long id;
 
-    @Schema(description = "参数名称")
+    @Schema(description = "名称")
     @NotBlank(message = "参数名称不能为空")
     private String name;
 
@@ -19,10 +19,10 @@ public class ConfigDTO {
     @NotBlank(message = "参数键名不能为空")
     private String code;
 
-    @Schema(description = "参数键值")
+    @Schema(description = "参数值")
     @NotBlank(message = "参数值不能为空")
     private String value;
 
-    @Schema(description = "isInternal")
+    @Schema(description = "是否系统内置参数 0=否 1=是")
     private Integer isInternal;
 }

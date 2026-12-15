@@ -4,18 +4,18 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 @Data
-@Schema(description = "Tenant")
+@Schema(description = "租户")
 public class TenantDTO {
 
-    @Schema(description = "id")
+    @Schema(description = "主键id")
     private Long id;
 
-    @Schema(description = "编码")
+    @Schema(description = "业务编码")
     private String code;
 
     @Schema(description = "名称")
     private String name;
 
-    @Schema(description = "状态")
+    @Schema(description = "状态 0=禁用 1=正常")
     private Integer status;
 }

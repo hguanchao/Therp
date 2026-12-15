@@ -11,10 +11,10 @@ import java.math.BigDecimal;
  * POS 开班参数
  */
 @Data
-@Schema(description = "PosShiftOpen")
+@Schema(description = "POS 收银班次")
 public class PosShiftOpenDTO {
 
-    @Schema(description = "公司id")
+    @Schema(description = "所属公司id")
     private Long companyId;
 
     @NotNull(message = "门店不能为空")
@@ -23,6 +23,6 @@ public class PosShiftOpenDTO {
 
     @NotNull(message = "备用金不能为空")
     @DecimalMin(value = "0", message = "备用金不能小于0")
-    @Schema(description = "openingCash")
+    @Schema(description = "开班时录入的备用金")
     private BigDecimal openingCash;
 }

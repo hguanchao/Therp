@@ -9,14 +9,14 @@ import lombok.Data;
  * AI 凭证科目建议参数
  */
 @Data
-@Schema(description = "Ai凭证Suggest")
+@Schema(description = "AI凭证科目建议参数")
 public class AiVoucherSuggestDTO {
 
     @NotNull(message = "来源类型不能为空")
-    @Schema(description = "source类型")
+    @Schema(description = "来源类型")
     private Integer sourceType;
 
     @NotNull(message = "来源单据不能为空")
-    @Schema(description = "sourceid")
+    @Schema(description = "来源业务单据id")
     private Long sourceId;
 }

@@ -16,18 +16,18 @@ import java.util.Date;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
-@Schema(description = "AiCallLog")
+@Schema(description = "AI 模型和规则调用审计日志")
 public class AiCallLogQuery extends Query {
 
     @Schema(description = "用户id")
     private Long userId;
-    @Schema(description = "场景")
+    @Schema(description = "AI场景 1=收货识别 2=补货建议 3=日结异常 4=报表问数 5=凭证建议")
     private Integer scene;
-    @Schema(description = "biz类型")
+    @Schema(description = "业务类型码")
     private Integer bizType;
-    @Schema(description = "业务id")
+    @Schema(description = "业务单据ID")
     private Long bizId;
-    @Schema(description = "状态")
+    @Schema(description = "调用状态 1=成功 2=失败 3=超时 4=限流")
     private Integer status;
 
     @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)

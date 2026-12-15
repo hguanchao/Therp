@@ -40,14 +40,14 @@ public class StoreInventoryReportVO {
     private String category;
 
     @ExcelProperty("单位")
-    @Schema(description = "unit")
+    @Schema(description = "单位")
     private String unit;
 
-    @Schema(description = "批次id")
+    @Schema(description = "库存批次id")
     private Long batchId;
 
     @ExcelProperty("批号")
-    @Schema(description = "batch编号")
+    @Schema(description = "批次号")
     private String batchNo;
 
     @ExcelProperty("生产日期")
@@ -57,22 +57,22 @@ public class StoreInventoryReportVO {
 
     @ExcelProperty("到期日期")
     @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)
-    @Schema(description = "效期")
+    @Schema(description = "有效期至")
     private Date expiryDate;
 
     @ExcelProperty("现存量")
-    @Schema(description = "数量")
+    @Schema(description = "当前库存数量")
     private BigDecimal qty;
 
     @ExcelProperty("可用量")
-    @Schema(description = "可用库存")
+    @Schema(description = "可用库存数量")
     private BigDecimal availableQty;
 
     @ExcelProperty("在途量")
-    @Schema(description = "inTransit数量")
+    @Schema(description = "在途数量")
     private BigDecimal inTransitQty;
 
     @ExcelProperty("单位成本")
-    @Schema(description = "unit成本")
+    @Schema(description = "单位成本")
     private BigDecimal unitCost;
 }

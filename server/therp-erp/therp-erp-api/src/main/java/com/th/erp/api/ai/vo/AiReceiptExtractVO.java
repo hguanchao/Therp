@@ -16,18 +16,20 @@ import java.util.Map;
  * AI 收货单识别结果
  */
 @Data
-@Schema(description = "AiReceiptExtract")
+@Schema(description = "AI采购收货单识别结果")
 public class AiReceiptExtractVO {
 
-    @Schema(description = "suggestionid")
+    @Schema(description = "AI建议id")
     private Long suggestionId;
-    @Schema(description = "场景")
+    @Schema(description = "AI场景")
     private Integer scene;
-    @Schema(description = "状态")
+    @Schema(description = "建议状态")
     private Integer status;
     @Schema(description = "置信度")
     private BigDecimal confidence;
+    @Schema(description = "识别草稿")
     private Draft draft = new Draft();
+    @Schema(description = "校验警告")
     private List<Warning> warnings = new ArrayList<>();
 
     @Data
@@ -35,8 +37,9 @@ public class AiReceiptExtractVO {
     public static class Draft {
         @Schema(description = "供应商名称")
         private String supplierName;
-        @Schema(description = "deliveryNote编号")
+        @Schema(description = "随货单号")
         private String deliveryNoteNo;
+        @Schema(description = "商品明细")
         private List<Line> lines = new ArrayList<>();
     }
 
@@ -49,7 +52,7 @@ public class AiReceiptExtractVO {
         private String productName;
         @Schema(description = "数量")
         private BigDecimal qty;
-        @Schema(description = "batch编号")
+        @Schema(description = "批次号")
         private String batchNo;
 
         @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)
@@ -57,10 +60,10 @@ public class AiReceiptExtractVO {
         private Date productionDate;
 
         @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)
-        @Schema(description = "效期")
+        @Schema(description = "有效期至")
         private Date expiryDate;
 
-        @Schema(description = "field置信度")
+        @Schema(description = "字段置信度")
         private Map<String, BigDecimal> fieldConfidence;
         @Schema(description = "置信度")
         private BigDecimal confidence;
@@ -69,11 +72,11 @@ public class AiReceiptExtractVO {
     @Data
     @Schema(description = "警告")
     public static class Warning {
-        @Schema(description = "field")
+        @Schema(description = "字段名")
         private String field;
-        @Schema(description = "编码")
+        @Schema(description = "警告码")
         private String code;
-        @Schema(description = "消息")
+        @Schema(description = "警告信息")
         private String message;
     }
 }

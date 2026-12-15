@@ -12,13 +12,13 @@ import java.util.Date;
  * 门店商品展示对象
  */
 @Data
-@Schema(description = "门店商品")
+@Schema(description = "门店可售商品、零售价及生效期间")
 public class StoreProductVO {
 
-    @Schema(description = "id")
+    @Schema(description = "主键id")
     private Long id;
 
-    @Schema(description = "公司id")
+    @Schema(description = "所属公司id")
     private Long companyId;
 
     @Schema(description = "门店id")
@@ -27,18 +27,18 @@ public class StoreProductVO {
     @Schema(description = "商品id")
     private Long productId;
 
-    @Schema(description = "零售价")
+    @Schema(description = "门店零售价")
     private BigDecimal retailPrice;
 
-    @Schema(description = "生效开始时间")
+    @Schema(description = "价格生效开始时间")
     @JsonFormat(pattern = DateUtil.NORM_DATETIME_PATTERN)
     private Date effectiveStart;
 
-    @Schema(description = "生效结束时间")
+    @Schema(description = "价格生效结束时间")
     @JsonFormat(pattern = DateUtil.NORM_DATETIME_PATTERN)
     private Date effectiveEnd;
 
-    @Schema(description = "状态")
+    @Schema(description = "状态 0=停售 1=上架")
     private Integer status;
 
     @Schema(description = "创建时间")

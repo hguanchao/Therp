@@ -6,16 +6,16 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 @Data
-@Schema(description = "菜单")
+@Schema(description = "菜单、页面与按钮权限")
 public class MenuDTO {
 
-    @Schema(description = "id")
+    @Schema(description = "主键id")
     private Long id;
 
-    @Schema(description = "父级id")
+    @Schema(description = "父菜单id")
     private Long parentId;
 
-    @Schema(description = "菜单名称")
+    @Schema(description = "名称")
     @NotBlank(message = "菜单名称不能为空")
     private String name;
 
@@ -23,30 +23,30 @@ public class MenuDTO {
     @NotNull(message = "菜单类型不能为空")
     private Integer type;
 
-    @Schema(description = "icon")
+    @Schema(description = "菜单图标")
     private String icon;
 
-    @Schema(description = "path")
+    @Schema(description = "前端路由路径或权限标识路径")
     private String path;
 
-    @Schema(description = "component")
+    @Schema(description = "前端路由组件名称")
     private String component;
 
-    @Schema(description = "perms")
+    @Schema(description = "接口权限标识")
     private String perms;
 
-    @Schema(description = "isShow")
+    @Schema(description = "是否显示 0=隐藏 1=显示")
     private Integer isShow;
 
-    @Schema(description = "isFrame")
+    @Schema(description = "是否外链 0=否 1=是")
     private Integer isFrame;
 
-    @Schema(description = "isCache")
+    @Schema(description = "是否缓存 0=否 1=是")
     private Integer isCache;
 
-    @Schema(description = "状态")
+    @Schema(description = "状态 0=停用 1=启用")
     private Integer status;
 
-    @Schema(description = "排序")
+    @Schema(description = "显示排序值")
     private Integer sort;
 }

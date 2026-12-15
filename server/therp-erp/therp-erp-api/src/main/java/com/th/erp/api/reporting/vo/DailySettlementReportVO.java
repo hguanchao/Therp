@@ -14,7 +14,7 @@ import java.util.Date;
  * 日结汇总报表
  */
 @Data
-@Schema(description = "日结报表")
+@Schema(description = "门店日结单")
 public class DailySettlementReportVO {
 
     @Schema(description = "门店id")
@@ -29,7 +29,7 @@ public class DailySettlementReportVO {
     @Schema(description = "业务日期")
     private Date bizDate;
 
-    @Schema(description = "状态")
+    @Schema(description = "日结状态 1=待对账 2=对账中 3=差异待审批 4=已确认 5=已过账 6=已反结账")
     private Integer status;
 
     @ExcelProperty("含税销售")
@@ -37,7 +37,7 @@ public class DailySettlementReportVO {
     private BigDecimal grossSales;
 
     @ExcelProperty("退货金额")
-    @Schema(description = "return金额")
+    @Schema(description = "退货金额")
     private BigDecimal returnAmount;
 
     @ExcelProperty("净销售")
@@ -45,19 +45,19 @@ public class DailySettlementReportVO {
     private BigDecimal netSales;
 
     @ExcelProperty("系统现金")
-    @Schema(description = "expectedCash")
+    @Schema(description = "系统应收现金")
     private BigDecimal expectedCash;
 
     @ExcelProperty("实际现金")
-    @Schema(description = "actualCash")
+    @Schema(description = "实收现金")
     private BigDecimal actualCash;
 
     @ExcelProperty("现金差异")
-    @Schema(description = "cashDiff")
+    @Schema(description = "现金差异金额")
     private BigDecimal cashDiff;
 
     @ExcelProperty("总差异")
-    @Schema(description = "总数Diff")
+    @Schema(description = "各支付方式实际金额与系统应收金额差异合计")
     private BigDecimal totalDiff;
 
     @ExcelProperty("凭证号")

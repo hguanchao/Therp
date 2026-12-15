@@ -13,6 +13,6 @@ import lombok.Data;
 public class AiReportQueryDTO {
 
     @NotBlank(message = "问题不能为空")
-    @Schema(description = "question")
+    @Schema(description = "查询问题")
     private String question;
 }

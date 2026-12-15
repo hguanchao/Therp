@@ -21,14 +21,14 @@ public class ReportQuery {
     private Integer reportType;
 
     @JsonIgnore
-    @Schema(description = "可见公司id")
+    @Schema(description = "可见公司id集合")
     private Set<Long> allowedCompanyIds;
 
     @JsonIgnore
-    @Schema(description = "可见门店id")
+    @Schema(description = "可见门店id集合")
     private Set<Long> allowedStoreIds;
 
-    @Schema(description = "公司id")
+    @Schema(description = "所属公司id")
     private Long companyId;
 
     @Schema(description = "门店id")

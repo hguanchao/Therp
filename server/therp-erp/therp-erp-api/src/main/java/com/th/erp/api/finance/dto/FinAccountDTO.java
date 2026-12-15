@@ -9,21 +9,21 @@ import lombok.Data;
  * 会计科目编辑参数
  */
 @Data
-@Schema(description = "Fin账号")
+@Schema(description = "会计科目")
 public class FinAccountDTO {
 
-    @Schema(description = "id")
+    @Schema(description = "主键id")
     private Long id;
 
     @Schema(description = "所属公司id")
     @NotNull(message = "所属公司不能为空")
     private Long companyId;
 
-    @Schema(description = "科目编码")
+    @Schema(description = "会计科目编码")
     @NotBlank(message = "科目编码不能为空")
     private String code;
 
-    @Schema(description = "科目名称")
+    @Schema(description = "名称")
     @NotBlank(message = "科目名称不能为空")
     private String name;
 
@@ -31,13 +31,13 @@ public class FinAccountDTO {
     @NotNull(message = "科目类别不能为空")
     private Integer category;
 
-    @Schema(description = "余额方向 1=借 2=贷")
+    @Schema(description = "余额方向 1=借方 2=贷方")
     @NotNull(message = "余额方向不能为空")
     private Integer direction;
 
-    @Schema(description = "isLeaf")
+    @Schema(description = "是否末级科目 0=否 1=是")
     private Integer isLeaf;
 
-    @Schema(description = "状态")
+    @Schema(description = "状态 0=停用 1=启用")
     private Integer status;
 }

@@ -9,7 +9,7 @@ import lombok.Data;
  * POS 库存查询条件
  */
 @Data
-@Schema(description = "Pos库存")
+@Schema(description = "POS库存查询")
 public class PosStockQuery {
 
     @NotNull(message = "门店不能为空")
@@ -18,7 +18,7 @@ public class PosStockQuery {
 
     @Schema(description = "商品id")
     private Long productId;
-    @Schema(description = "keyword")
+    @Schema(description = "查询关键字")
     private String keyword;
     @Schema(description = "仅效期预警")
     private Boolean expiryWarnOnly;

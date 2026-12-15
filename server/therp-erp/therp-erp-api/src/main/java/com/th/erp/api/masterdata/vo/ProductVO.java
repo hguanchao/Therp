@@ -12,13 +12,13 @@ import java.util.Date;
  * 商品展示对象
  */
 @Data
-@Schema(description = "商品")
+@Schema(description = "商品档案")
 public class ProductVO {
 
-    @Schema(description = "id")
+    @Schema(description = "主键id")
     private Long id;
 
-    @Schema(description = "编码")
+    @Schema(description = "商品编码")
     private String code;
 
     @Schema(description = "名称")
@@ -27,40 +27,40 @@ public class ProductVO {
     @Schema(description = "商品品类")
     private String category;
 
-    @Schema(description = "generic名称")
+    @Schema(description = "商品通用名")
     private String genericName;
 
-    @Schema(description = "spec")
+    @Schema(description = "商品规格")
     private String spec;
 
-    @Schema(description = "dosageForm")
+    @Schema(description = "药品剂型")
     private String dosageForm;
 
-    @Schema(description = "manufacturer")
+    @Schema(description = "生产厂家")
     private String manufacturer;
 
-    @Schema(description = "approval编号")
+    @Schema(description = "药品批准文号")
     private String approvalNo;
 
-    @Schema(description = "prescription类型")
+    @Schema(description = "处方类型 0=其他 1=处方药 2=非处方药")
     private Integer prescriptionType;
 
-    @Schema(description = "storageCondition")
+    @Schema(description = "商品储存条件")
     private String storageCondition;
 
-    @Schema(description = "unit")
+    @Schema(description = "商品基本单位")
     private String unit;
 
-    @Schema(description = "税率")
+    @Schema(description = "税率百分比")
     private BigDecimal taxRate;
 
-    @Schema(description = "batchManaged")
+    @Schema(description = "是否启用批次管理 0=否 1=是")
     private Integer batchManaged;
 
-    @Schema(description = "expiryWarnDays")
+    @Schema(description = "效期预警提前天数")
     private Integer expiryWarnDays;
 
-    @Schema(description = "状态")
+    @Schema(description = "状态 0=停用 1=启用")
     private Integer status;
 
     @Schema(description = "备注")

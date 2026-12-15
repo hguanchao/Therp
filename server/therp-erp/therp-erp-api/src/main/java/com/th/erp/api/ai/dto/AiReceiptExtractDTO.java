@@ -9,13 +9,13 @@ import lombok.Data;
  * AI 收货单识别参数
  */
 @Data
-@Schema(description = "AiReceiptExtract")
+@Schema(description = "AI采购收货单识别参数")
 public class AiReceiptExtractDTO {
 
     @NotNull(message = "采购订单不能为空")
-    @Schema(description = "采购单id")
+    @Schema(description = "采购订单id")
     private Long purchaseOrderId;
 
-    @Schema(description = "document名称")
+    @Schema(description = "单据文件名")
     private String documentName;
 }

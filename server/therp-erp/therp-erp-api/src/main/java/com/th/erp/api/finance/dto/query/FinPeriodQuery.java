@@ -11,13 +11,13 @@ import lombok.EqualsAndHashCode;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
-@Schema(description = "FinPeriod")
+@Schema(description = "会计期间")
 public class FinPeriodQuery extends Query {
 
-    @Schema(description = "公司id")
+    @Schema(description = "所属公司id")
     private Long companyId;
-    @Schema(description = "period")
+    @Schema(description = "会计期间")
     private String period;
-    @Schema(description = "状态")
+    @Schema(description = "期间状态 1=开启 2=关闭")
     private Integer status;
 }

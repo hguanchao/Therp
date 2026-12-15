@@ -14,7 +14,7 @@ import java.util.Date;
  * 日结创建参数
  */
 @Data
-@Schema(description = "SettlementCreate")
+@Schema(description = "门店日结单")
 public class SettlementCreateDTO {
 
     @NotNull(message = "门店不能为空")

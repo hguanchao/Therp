@@ -17,7 +17,7 @@ public class PosSalePostVO {
     private Long saleId;
     @Schema(description = "销售单号")
     private String saleNo;
-    @Schema(description = "状态")
+    @Schema(description = "单据状态")
     private Integer status;
     @Schema(description = "同步状态")
     private Integer syncStatus;

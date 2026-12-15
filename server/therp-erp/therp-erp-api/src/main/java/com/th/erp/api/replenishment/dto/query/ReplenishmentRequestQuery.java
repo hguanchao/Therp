@@ -16,16 +16,16 @@ import java.util.Date;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
-@Schema(description = "补货申请")
+@Schema(description = "门店补货申请")
 public class ReplenishmentRequestQuery extends Query {
 
-    @Schema(description = "公司id")
+    @Schema(description = "所属公司id")
     private Long companyId;
     @Schema(description = "门店id")
     private Long storeId;
-    @Schema(description = "request编号")
+    @Schema(description = "补货申请单号")
     private String requestNo;
-    @Schema(description = "状态")
+    @Schema(description = "补货状态 1=草稿 2=已提交 3=已审批 4=已驳回 5=已分配 6=已发货 7=已收货 8=已关闭 9=已取消")
     private Integer status;
 
     @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)

@@ -16,41 +16,41 @@ import java.util.List;
 @Schema(description = "采购订单")
 public class PurchaseOrderVO {
 
-    @Schema(description = "id")
+    @Schema(description = "主键id")
     private Long id;
-    @Schema(description = "公司id")
+    @Schema(description = "所属公司id")
     private Long companyId;
-    @Schema(description = "order编号")
+    @Schema(description = "采购订单号")
     private String orderNo;
     @Schema(description = "供应商id")
     private Long supplierId;
     @Schema(description = "仓库id")
     private Long warehouseId;
-    @Schema(description = "状态")
+    @Schema(description = "订单状态 1=草稿 2=已提交 3=已审批 4=部分收货 5=已完成 6=已作废")
     private Integer status;
 
     @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)
-    @Schema(description = "订单日期")
+    @Schema(description = "采购订单业务日期")
     private Date orderDate;
 
     @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)
-    @Schema(description = "expected日期")
+    @Schema(description = "预计到货日期")
     private Date expectedDate;
 
     @Schema(description = "备注")
     private String remark;
-    @Schema(description = "submittedBy")
+    @Schema(description = "提交人ID")
     private Long submittedBy;
 
     @JsonFormat(pattern = DateUtil.NORM_DATETIME_PATTERN)
-    @Schema(description = "submittedAt")
+    @Schema(description = "提交时间")
     private Date submittedAt;
 
-    @Schema(description = "approvedBy")
+    @Schema(description = "审批人ID")
     private Long approvedBy;
 
     @JsonFormat(pattern = DateUtil.NORM_DATETIME_PATTERN)
-    @Schema(description = "approvedAt")
+    @Schema(description = "审批时间")
     private Date approvedAt;
 
     @JsonFormat(pattern = DateUtil.NORM_DATETIME_PATTERN)
@@ -61,27 +61,27 @@ public class PurchaseOrderVO {
     private List<Line> lines;
 
     @Data
-    @Schema(description = "明细")
+    @Schema(description = "采购订单商品明细")
     public static class Line {
-        @Schema(description = "id")
+        @Schema(description = "主键id")
         private Long id;
-        @Schema(description = "行号")
+        @Schema(description = "单据行号")
         private Integer lineNo;
         @Schema(description = "商品id")
         private Long productId;
         @Schema(description = "数量")
         private BigDecimal qty;
-        @Schema(description = "received数量")
+        @Schema(description = "累计已收货数量")
         private BigDecimal receivedQty;
-        @Schema(description = "价格")
+        @Schema(description = "含税采购单价")
         private BigDecimal price;
-        @Schema(description = "税率")
+        @Schema(description = "税率百分比")
         private BigDecimal taxRate;
-        @Schema(description = "金额")
+        @Schema(description = "含税采购金额")
         private BigDecimal amount;
-        @Schema(description = "税额")
+        @Schema(description = "采购税额")
         private BigDecimal taxAmount;
-        @Schema(description = "净额")
+        @Schema(description = "不含税采购金额")
         private BigDecimal netAmount;
     }
 }

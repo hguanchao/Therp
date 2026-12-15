@@ -9,10 +9,10 @@ import lombok.Data;
  * 日结反结账参数
  */
 @Data
-@Schema(description = "SettlementReopen")
+@Schema(description = "日结反结账参数")
 public class SettlementReopenDTO {
 
     @NotBlank(message = "反结账原因不能为空")
-    @Schema(description = "reason")
+    @Schema(description = "反结账原因")
     private String reason;
 }

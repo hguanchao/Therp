@@ -13,6 +13,6 @@ public class AsyncExportResultDTO {
 
     @Schema(description = "任务id")
     private Long taskId;
-    @Schema(description = "状态")
+    @Schema(description = "任务状态")
     private Integer status;
 }

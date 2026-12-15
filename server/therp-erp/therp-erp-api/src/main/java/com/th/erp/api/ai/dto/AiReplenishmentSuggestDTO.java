@@ -11,16 +11,16 @@ import java.util.List;
  * AI 补货建议参数
  */
 @Data
-@Schema(description = "AiReplenishmentSuggest")
+@Schema(description = "AI补货建议参数")
 public class AiReplenishmentSuggestDTO {
 
     @NotNull(message = "门店不能为空")
     @Schema(description = "门店id")
     private Long storeId;
 
-    @Schema(description = "productid集合")
+    @Schema(description = "商品id集合")
     private List<Long> productIds;
 
-    @Schema(description = "safetyDays")
+    @Schema(description = "安全库存天数")
     private Integer safetyDays;
 }

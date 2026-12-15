@@ -8,22 +8,22 @@ import lombok.Data;
 import java.util.Date;
 
 @Data
-@Schema(description = "Config")
+@Schema(description = "系统参数配置")
 public class ConfigVO {
 
-    @Schema(description = "id")
+    @Schema(description = "主键id")
     private Long id;
 
     @Schema(description = "名称")
     private String name;
 
-    @Schema(description = "编码")
+    @Schema(description = "参数键名")
     private String code;
 
-    @Schema(description = "value")
+    @Schema(description = "参数值")
     private String value;
 
-    @Schema(description = "isInternal")
+    @Schema(description = "是否系统内置参数 0=否 1=是")
     private Integer isInternal;
 
     @Schema(description = "创建时间")

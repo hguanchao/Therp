@@ -11,19 +11,19 @@ import java.util.Date;
  * 供应商展示对象
  */
 @Data
-@Schema(description = "Supplier")
+@Schema(description = "供应商档案")
 public class SupplierVO {
 
-    @Schema(description = "id")
+    @Schema(description = "主键id")
     private Long id;
 
-    @Schema(description = "编码")
+    @Schema(description = "供应商编码")
     private String code;
 
     @Schema(description = "名称")
     private String name;
 
-    @Schema(description = "税号")
+    @Schema(description = "纳税人识别号")
     private String taxNo;
 
     @Schema(description = "联系人")
@@ -32,14 +32,14 @@ public class SupplierVO {
     @Schema(description = "联系电话")
     private String contactPhone;
 
-    @Schema(description = "paymentDays")
+    @Schema(description = "账期天数")
     private Integer paymentDays;
 
-    @Schema(description = "资质有效期")
+    @Schema(description = "供应商资质有效期至")
     @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)
     private Date qualificationExpiryDate;
 
-    @Schema(description = "状态")
+    @Schema(description = "状态 0=停用 1=启用")
     private Integer status;
 
     @Schema(description = "地址")

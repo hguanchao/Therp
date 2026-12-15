@@ -18,7 +18,7 @@ import java.util.Date;
 @Schema(description = "采购订单")
 public class PurchaseOrderQuery extends Query {
 
-    @Schema(description = "公司id")
+    @Schema(description = "所属公司id")
     private Long companyId;
 
     @Schema(description = "供应商id")
@@ -30,10 +30,10 @@ public class PurchaseOrderQuery extends Query {
     @Schema(description = "商品id")
     private Long productId;
 
-    @Schema(description = "order编号")
+    @Schema(description = "采购订单号")
     private String orderNo;
 
-    @Schema(description = "状态")
+    @Schema(description = "订单状态 1=草稿 2=已提交 3=已审批 4=部分收货 5=已完成 6=已作废")
     private Integer status;
 
     @Schema(description = "开始日期")

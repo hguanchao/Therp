@@ -10,14 +10,14 @@ import lombok.Data;
  * 会计期间操作参数
  */
 @Data
-@Schema(description = "FinPeriod")
+@Schema(description = "会计期间")
 public class FinPeriodDTO {
 
     @NotNull(message = "所属公司不能为空")
-    @Schema(description = "公司id")
+    @Schema(description = "所属公司id")
     private Long companyId;
 
     @NotBlank(message = "会计期间不能为空")
-    @Schema(description = "period")
+    @Schema(description = "会计期间")
     private String period;
 }

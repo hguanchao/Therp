@@ -13,14 +13,14 @@ import java.util.List;
 @Schema(description = "采购收货过账结果")
 public class PurchaseReceiptPostVO {
 
-    @Schema(description = "receiptid")
+    @Schema(description = "收货单id")
     private Long receiptId;
-    @Schema(description = "receipt编号")
+    @Schema(description = "收货单号")
     private String receiptNo;
-    @Schema(description = "状态")
+    @Schema(description = "收货状态")
     private Integer status;
-    @Schema(description = "inventoryTxnid集合")
+    @Schema(description = "库存流水id集合")
     private List<Long> inventoryTxnIds;
-    @Schema(description = "voucher编号")
+    @Schema(description = "会计凭证号")
     private String voucherNo;
 }

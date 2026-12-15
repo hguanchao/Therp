@@ -11,22 +11,22 @@ import lombok.Data;
  * AI 建议反馈参数
  */
 @Data
-@Schema(description = "AiFeedback")
+@Schema(description = "AI建议反馈参数")
 public class AiFeedbackDTO {
 
     @NotNull(message = "建议不能为空")
-    @Schema(description = "suggestionid")
+    @Schema(description = "AI建议id")
     private Long suggestionId;
 
     @NotNull(message = "反馈动作不能为空")
-    @Schema(description = "action")
+    @Schema(description = "反馈动作 1=采纳 2=拒绝 3=评分")
     private Integer action;
 
-    @Schema(description = "reason")
+    @Schema(description = "反馈原因")
     private String reason;
 
     @Min(value = 1, message = "评分不能小于1")
     @Max(value = 5, message = "评分不能大于5")
-    @Schema(description = "score")
+    @Schema(description = "反馈评分 1~5")
     private Integer score;
 }

@@ -15,26 +15,26 @@ import java.util.Date;
  * 门店商品调价参数
  */
 @Data
-@Schema(description = "价格Change")
+@Schema(description = "门店零售调价申请与生效记录")
 public class PriceChangeDTO {
 
-    @Schema(description = "id")
+    @Schema(description = "主键id")
     private Long id;
 
     @NotNull(message = "门店商品不能为空")
-    @Schema(description = "store商品id")
+    @Schema(description = "门店商品id")
     private Long storeProductId;
 
     @NotNull(message = "新零售价不能为空")
     @DecimalMin(value = "0", message = "新零售价不能小于0")
-    @Schema(description = "new价格")
+    @Schema(description = "申请的新零售价")
     private BigDecimal newPrice;
 
-    @Schema(description = "生效时间，默认当前时间")
+    @Schema(description = "计划生效时间")
     @JsonFormat(pattern = DateUtil.NORM_DATETIME_PATTERN)
     private Date effectiveTime;
 
     @Size(max = 255, message = "调价原因不能超过255个字符")
-    @Schema(description = "reason")
+    @Schema(description = "原因或说明")
     private String reason;
 }

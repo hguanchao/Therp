@@ -18,14 +18,14 @@ import java.util.List;
  * 补货申请编辑参数
  */
 @Data
-@Schema(description = "补货申请")
+@Schema(description = "门店补货申请")
 public class ReplenishmentRequestDTO {
 
-    @Schema(description = "id")
+    @Schema(description = "主键id")
     private Long id;
 
     @NotNull(message = "所属公司不能为空")
-    @Schema(description = "公司id")
+    @Schema(description = "所属公司id")
     private Long companyId;
 
     @NotNull(message = "门店不能为空")
@@ -47,14 +47,14 @@ public class ReplenishmentRequestDTO {
     private List<Line> lines;
 
     @Data
-    @Schema(description = "明细")
+    @Schema(description = "补货申请商品明细")
     public static class Line {
 
         @NotNull(message = "商品不能为空")
         @Schema(description = "商品id")
         private Long productId;
 
-        @Schema(description = "目标库存（申请数量），建议量=目标库存-当前库存-在途库存")
+        @Schema(description = "申请数量")
         @NotNull(message = "目标库存不能为空")
         @DecimalMin(value = "0", inclusive = false, message = "申请数量必须大于0")
         private BigDecimal requestQty;

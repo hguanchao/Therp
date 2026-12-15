@@ -8,7 +8,7 @@ import java.util.Map;
 /**
  * AI 反馈统计
  */
-@Schema(description = "AiFeedbackStats")
+@Schema(description = "AI反馈统计")
 public record AiFeedbackStatsVO(
         @Schema(description = "待确认建议数") Long pending,
         @Schema(description = "已采纳建议数") Long accepted,

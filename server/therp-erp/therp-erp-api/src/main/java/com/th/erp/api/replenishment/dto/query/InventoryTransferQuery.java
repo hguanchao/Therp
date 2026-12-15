@@ -16,18 +16,18 @@ import java.util.Date;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
-@Schema(description = "库存调拨")
+@Schema(description = "库存调拨单")
 public class InventoryTransferQuery extends Query {
 
-    @Schema(description = "公司id")
+    @Schema(description = "所属公司id")
     private Long companyId;
     @Schema(description = "门店id")
     private Long storeId;
-    @Schema(description = "请求id")
+    @Schema(description = "来源补货申请id")
     private Long requestId;
-    @Schema(description = "transfer编号")
+    @Schema(description = "调拨单号")
     private String transferNo;
-    @Schema(description = "状态")
+    @Schema(description = "调拨状态 1=已创建 2=已发货 3=部分收货 4=已收货 5=已关闭")
     private Integer status;
 
     @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)

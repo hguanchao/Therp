@@ -14,20 +14,20 @@ import java.util.List;
  * 门店收货展示对象
  */
 @Data
-@Schema(description = "门店Receipt")
+@Schema(description = "门店收货单")
 public class StoreReceiptVO {
 
-    @Schema(description = "id")
+    @Schema(description = "主键id")
     private Long id;
-    @Schema(description = "公司id")
+    @Schema(description = "所属公司id")
     private Long companyId;
-    @Schema(description = "receipt编号")
+    @Schema(description = "门店收货单号")
     private String receiptNo;
-    @Schema(description = "transferid")
+    @Schema(description = "调拨单id")
     private Long transferId;
     @Schema(description = "门店id")
     private Long storeId;
-    @Schema(description = "状态")
+    @Schema(description = "收货状态 1=草稿 2=已确认 3=已取消 4=差异待审批")
     private Integer status;
 
     @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)
@@ -36,11 +36,11 @@ public class StoreReceiptVO {
 
     @Schema(description = "备注")
     private String remark;
-    @Schema(description = "confirmedBy")
+    @Schema(description = "确认人ID")
     private Long confirmedBy;
 
     @JsonFormat(pattern = DateUtil.NORM_DATETIME_PATTERN)
-    @Schema(description = "confirmedAt")
+    @Schema(description = "确认时间")
     private Date confirmedAt;
 
     @JsonFormat(pattern = DateUtil.NORM_DATETIME_PATTERN)
@@ -51,23 +51,23 @@ public class StoreReceiptVO {
     private List<Line> lines;
 
     @Data
-    @Schema(description = "明细")
+    @Schema(description = "门店收货明细及差异记录")
     public static class Line {
-        @Schema(description = "id")
+        @Schema(description = "主键id")
         private Long id;
-        @Schema(description = "行号")
+        @Schema(description = "单据行号")
         private Integer lineNo;
         @Schema(description = "调拨明细id")
         private Long transferLineId;
         @Schema(description = "商品id")
         private Long productId;
-        @Schema(description = "批次id")
+        @Schema(description = "库存批次id")
         private Long batchId;
         @Schema(description = "数量")
         private BigDecimal qty;
-        @Schema(description = "diff数量")
+        @Schema(description = "发货数量减实收数量")
         private BigDecimal diffQty;
-        @Schema(description = "diff原因")
+        @Schema(description = "差异原因")
         private Integer diffReason;
     }
 }

@@ -16,20 +16,20 @@ import java.util.Date;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
-@Schema(description = "Fin凭证")
+@Schema(description = "会计凭证")
 public class FinVoucherQuery extends Query {
 
-    @Schema(description = "公司id")
+    @Schema(description = "所属公司id")
     private Long companyId;
-    @Schema(description = "voucher编号")
+    @Schema(description = "会计凭证号")
     private String voucherNo;
-    @Schema(description = "period")
+    @Schema(description = "会计期间")
     private String period;
-    @Schema(description = "source类型")
+    @Schema(description = "来源类型 1=采购收货 2=日结 3=凭证红冲")
     private Integer sourceType;
-    @Schema(description = "sourceid")
+    @Schema(description = "来源业务单据id")
     private Long sourceId;
-    @Schema(description = "状态")
+    @Schema(description = "凭证状态 1=草稿 2=已过账 3=已红冲 4=已取消")
     private Integer status;
     @Schema(description = "科目id")
     private Long accountId;

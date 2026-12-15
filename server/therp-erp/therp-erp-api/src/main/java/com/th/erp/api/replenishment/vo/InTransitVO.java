@@ -10,7 +10,7 @@ import java.math.BigDecimal;
  * 在途库存展示对象
  */
 @Data
-@Schema(description = "InTransit")
+@Schema(description = "在途库存")
 public class InTransitVO implements Serializable {
 
     @Schema(description = "门店id")
@@ -25,21 +25,21 @@ public class InTransitVO implements Serializable {
     @Schema(description = "商品名称")
     private String productName;
 
-    @Schema(description = "transferid")
+    @Schema(description = "调拨单id")
     private Long transferId;
 
-    @Schema(description = "transfer编号")
+    @Schema(description = "调拨单号")
     private String transferNo;
 
-    @Schema(description = "请求id")
+    @Schema(description = "补货申请id")
     private Long requestId;
 
-    @Schema(description = "shipped数量")
+    @Schema(description = "发货数量")
     private BigDecimal shippedQty;
 
-    @Schema(description = "received数量")
+    @Schema(description = "收货数量")
     private BigDecimal receivedQty;
 
-    @Schema(description = "inTransit数量")
+    @Schema(description = "在途数量")
     private BigDecimal inTransitQty;
 }

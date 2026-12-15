@@ -16,14 +16,14 @@ import java.util.Date;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
-@Schema(description = "Settlement")
+@Schema(description = "门店日结单")
 public class SettlementQuery extends Query {
 
-    @Schema(description = "公司id")
+    @Schema(description = "所属公司id")
     private Long companyId;
     @Schema(description = "门店id")
     private Long storeId;
-    @Schema(description = "状态")
+    @Schema(description = "日结状态 1=待对账 2=对账中 3=差异待审批 4=已确认 5=已过账 6=已反结账")
     private Integer status;
 
     @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)

@@ -10,10 +10,10 @@ import lombok.EqualsAndHashCode;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
-@Schema(description = "门店商品")
+@Schema(description = "门店可售商品、零售价及生效期间")
 public class StoreProductQuery extends Query {
 
-    @Schema(description = "公司id")
+    @Schema(description = "所属公司id")
     private Long companyId;
 
     @Schema(description = "门店id")
@@ -22,6 +22,6 @@ public class StoreProductQuery extends Query {
     @Schema(description = "商品id")
     private Long productId;
 
-    @Schema(description = "状态")
+    @Schema(description = "状态 0=停售 1=上架")
     private Integer status;
 }

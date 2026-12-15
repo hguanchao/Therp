@@ -17,11 +17,11 @@ import java.util.Date;
 @Schema(description = "补货报表")
 public class ReplenishmentReportVO {
 
-    @Schema(description = "请求id")
+    @Schema(description = "补货申请id")
     private Long requestId;
 
     @ExcelProperty("补货单号")
-    @Schema(description = "request编号")
+    @Schema(description = "补货申请单号")
     private String requestNo;
 
     @Schema(description = "门店id")
@@ -36,30 +36,30 @@ public class ReplenishmentReportVO {
     @Schema(description = "申请日期")
     private Date requestDate;
 
-    @Schema(description = "状态")
+    @Schema(description = "补货状态")
     private Integer status;
 
     @ExcelProperty("申请量")
-    @Schema(description = "requested数量")
+    @Schema(description = "申请数量")
     private BigDecimal requestedQty;
 
     @ExcelProperty("审批量")
-    @Schema(description = "approved数量")
+    @Schema(description = "审批数量")
     private BigDecimal approvedQty;
 
     @ExcelProperty("发货量")
-    @Schema(description = "shipped数量")
+    @Schema(description = "发货数量")
     private BigDecimal shippedQty;
 
     @ExcelProperty("收货量")
-    @Schema(description = "received数量")
+    @Schema(description = "收货数量")
     private BigDecimal receivedQty;
 
     @ExcelProperty("差异量")
-    @Schema(description = "diff数量")
+    @Schema(description = "差异数量")
     private BigDecimal diffQty;
 
     @ExcelProperty("执行率")
-    @Schema(description = "execution比率")
+    @Schema(description = "执行率")
     private BigDecimal executionRate;
 }

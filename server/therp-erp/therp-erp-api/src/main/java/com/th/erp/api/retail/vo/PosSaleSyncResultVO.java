@@ -14,16 +14,17 @@ import java.util.List;
 @Schema(description = "POS 销售同步结果")
 public class PosSaleSyncResultVO {
 
-    @Schema(description = "是否成功数量")
+    @Schema(description = "成功数")
     private int successCount;
-    @Schema(description = "失败数数量")
+    @Schema(description = "失败数")
     private int failedCount;
+    @Schema(description = "同步明细")
     private List<Item> items = new ArrayList<>();
 
     @Data
     @Schema(description = "条目")
     public static class Item {
-        @Schema(description = "客户端销售单id")
+        @Schema(description = "客户端销售id")
         private String clientSaleId;
         @Schema(description = "销售单id")
         private Long saleId;
@@ -31,7 +32,7 @@ public class PosSaleSyncResultVO {
         private String saleNo;
         @Schema(description = "是否成功")
         private Boolean success;
-        @Schema(description = "消息")
+        @Schema(description = "提示信息")
         private String message;
     }
 }

@@ -12,13 +12,14 @@ import java.util.List;
  * AI 补货建议结果
  */
 @Data
-@Schema(description = "AiReplenishmentSuggest")
+@Schema(description = "AI补货建议结果")
 public class AiReplenishmentSuggestVO {
 
-    @Schema(description = "fallback")
+    @Schema(description = "是否降级")
     private Boolean fallback;
-    @Schema(description = "suggestionid")
+    @Schema(description = "AI建议id")
     private Long suggestionId;
+    @Schema(description = "建议明细")
     private List<Item> items = new ArrayList<>();
 
     @Data
@@ -30,13 +31,13 @@ public class AiReplenishmentSuggestVO {
         private String productCode;
         @Schema(description = "商品名称")
         private String productName;
-        @Schema(description = "current数量")
+        @Schema(description = "当前库存数量")
         private BigDecimal currentQty;
-        @Schema(description = "inTransit数量")
+        @Schema(description = "在途数量")
         private BigDecimal inTransitQty;
         @Schema(description = "日均销量")
         private BigDecimal avgDailySales;
-        @Schema(description = "suggested数量")
+        @Schema(description = "建议补货数量")
         private BigDecimal suggestedQty;
         @Schema(description = "公式基线数量")
         private BigDecimal formulaQty;
@@ -44,7 +45,7 @@ public class AiReplenishmentSuggestVO {
         private BigDecimal expiryRiskQty;
         @Schema(description = "近期趋势系数")
         private BigDecimal trendFactor;
-        @Schema(description = "reason")
+        @Schema(description = "建议依据")
         private String reason;
     }
 }

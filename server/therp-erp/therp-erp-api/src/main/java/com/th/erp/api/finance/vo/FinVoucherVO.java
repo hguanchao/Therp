@@ -14,37 +14,37 @@ import java.util.List;
  * 会计凭证展示对象
  */
 @Data
-@Schema(description = "Fin凭证")
+@Schema(description = "会计凭证")
 public class FinVoucherVO {
 
-    @Schema(description = "id")
+    @Schema(description = "主键id")
     private Long id;
-    @Schema(description = "公司id")
+    @Schema(description = "所属公司id")
     private Long companyId;
-    @Schema(description = "voucher编号")
+    @Schema(description = "会计凭证号")
     private String voucherNo;
 
     @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)
-    @Schema(description = "voucher日期")
+    @Schema(description = "凭证日期")
     private Date voucherDate;
 
-    @Schema(description = "period")
+    @Schema(description = "会计期间")
     private String period;
-    @Schema(description = "source类型")
+    @Schema(description = "来源类型 1=采购收货 2=日结 3=凭证红冲")
     private Integer sourceType;
-    @Schema(description = "sourceid")
+    @Schema(description = "来源业务单据id")
     private Long sourceId;
-    @Schema(description = "状态")
+    @Schema(description = "凭证状态 1=草稿 2=已过账 3=已红冲 4=已取消")
     private Integer status;
-    @Schema(description = "总数Debit")
+    @Schema(description = "借方合计金额")
     private BigDecimal totalDebit;
-    @Schema(description = "总数Credit")
+    @Schema(description = "贷方合计金额")
     private BigDecimal totalCredit;
-    @Schema(description = "postedAt")
+    @Schema(description = "过账或记账时间")
     private Date postedAt;
-    @Schema(description = "postedBy")
+    @Schema(description = "过账或记账人ID")
     private Long postedBy;
-    @Schema(description = "reversed凭证id")
+    @Schema(description = "被当前红字凭证冲销的原凭证id")
     private Long reversedVoucherId;
     @Schema(description = "创建时间")
     private Date createTime;
@@ -52,23 +52,23 @@ public class FinVoucherVO {
     private List<Line> lines;
 
     @Data
-    @Schema(description = "明细")
+    @Schema(description = "会计凭证借贷分录")
     public static class Line {
-        @Schema(description = "id")
+        @Schema(description = "主键id")
         private Long id;
-        @Schema(description = "行号")
+        @Schema(description = "单据行号")
         private Integer lineNo;
-        @Schema(description = "科目id")
+        @Schema(description = "会计科目id")
         private Long accountId;
         @Schema(description = "账号编码")
         private String accountCode;
         @Schema(description = "账号名称")
         private String accountName;
-        @Schema(description = "summary")
+        @Schema(description = "业务摘要或凭证分录摘要")
         private String summary;
-        @Schema(description = "debit")
+        @Schema(description = "借方金额")
         private BigDecimal debit;
-        @Schema(description = "credit")
+        @Schema(description = "贷方金额")
         private BigDecimal credit;
         @Schema(description = "门店id")
         private Long storeId;

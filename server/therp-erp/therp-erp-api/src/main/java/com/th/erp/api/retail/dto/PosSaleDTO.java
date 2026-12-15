@@ -19,10 +19,10 @@ import java.util.List;
  * POS 销售提交参数
  */
 @Data
-@Schema(description = "POS 销售单展示对象")
+@Schema(description = "POS 销售单和退货单")
 public class PosSaleDTO {
 
-    @Schema(description = "客户端销售唯一标识")
+    @Schema(description = "客户端生成的销售唯一标识")
     @NotBlank(message = "客户端销售标识不能为空")
     private String clientSaleId;
 
@@ -31,20 +31,20 @@ public class PosSaleDTO {
     private Long storeId;
 
     @NotNull(message = "班次不能为空")
-    @Schema(description = "班次id")
+    @Schema(description = "POS班次id")
     private Long shiftId;
 
-    @Schema(description = "业务日期，默认当天")
+    @Schema(description = "业务日期")
     @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)
     @DateTimeFormat(pattern = DateUtil.NORM_DATE_PATTERN)
     private Date bizDate;
 
-    @Schema(description = "offline")
+    @Schema(description = "是否离线销售")
     private Boolean offline;
 
     @Valid
     @NotEmpty(message = "销售明细不能为空")
-    @Schema(description = "items")
+    @Schema(description = "销售明细")
     private List<Item> items;
 
     @Valid
@@ -53,14 +53,14 @@ public class PosSaleDTO {
     private List<Payment> payments;
 
     @Data
-    @Schema(description = "条目")
+    @Schema(description = "POS 销售商品明细")
     public static class Item {
 
         @NotNull(message = "商品不能为空")
         @Schema(description = "商品id")
         private Long productId;
 
-        @Schema(description = "批次id")
+        @Schema(description = "库存批次id")
         private Long batchId;
 
         @NotNull(message = "数量不能为空")
@@ -68,24 +68,24 @@ public class PosSaleDTO {
         @Schema(description = "数量")
         private BigDecimal qty;
 
-        @Schema(description = "零售价")
+        @Schema(description = "门店零售价")
         private BigDecimal retailPrice;
     }
 
     @Data
-    @Schema(description = "支付")
+    @Schema(description = "POS 支付和退款明细")
     public static class Payment {
 
         @NotNull(message = "支付方式不能为空")
-        @Schema(description = "method")
+        @Schema(description = "支付方式")
         private Integer method;
 
         @NotNull(message = "支付金额不能为空")
         @DecimalMin(value = "0", message = "支付金额不能小于0")
-        @Schema(description = "金额")
+        @Schema(description = "支付金额")
         private BigDecimal amount;
 
-        @Schema(description = "交易流水号")
+        @Schema(description = "支付或退款交易流水号")
         private String transactionNo;
     }
 }

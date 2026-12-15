@@ -9,13 +9,13 @@ import lombok.Data;
  * 日结差异审批参数
  */
 @Data
-@Schema(description = "SettlementDiffApprove")
+@Schema(description = "日结差异审批参数")
 public class SettlementDiffApproveDTO {
 
     @NotNull(message = "审批结果不能为空")
-    @Schema(description = "approved")
+    @Schema(description = "是否通过")
     private Boolean approved;
 
-    @Schema(description = "备注")
+    @Schema(description = "审批意见")
     private String remark;
 }

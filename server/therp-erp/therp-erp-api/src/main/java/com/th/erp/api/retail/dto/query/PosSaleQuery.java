@@ -16,26 +16,26 @@ import java.util.Date;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
-@Schema(description = "POS 销售单展示对象")
+@Schema(description = "POS 销售单和退货单")
 public class PosSaleQuery extends Query {
 
-    @Schema(description = "公司id")
+    @Schema(description = "所属公司id")
     private Long companyId;
     @Schema(description = "门店id")
     private Long storeId;
-    @Schema(description = "班次id")
+    @Schema(description = "POS班次id")
     private Long shiftId;
     @Schema(description = "用户id")
     private Long userId;
-    @Schema(description = "销售单号")
+    @Schema(description = "销售或退货单号")
     private String saleNo;
-    @Schema(description = "客户端销售单id")
+    @Schema(description = "客户端生成的销售唯一标识")
     private String clientSaleId;
-    @Schema(description = "状态")
+    @Schema(description = "单据状态 1=完成 2=部分退货 3=已全部退货 4=已取消")
     private Integer status;
-    @Schema(description = "销售类型")
+    @Schema(description = "单据类型 1=销售 2=退货")
     private Integer saleType;
-    @Schema(description = "同步状态")
+    @Schema(description = "离线同步状态 1=待同步 2=已同步 3=库存冲突")
     private Integer syncStatus;
 
     @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)

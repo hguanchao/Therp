@@ -18,10 +18,10 @@ import java.util.List;
  * 采购收货单编辑参数
  */
 @Data
-@Schema(description = "采购Receipt")
+@Schema(description = "采购收货单")
 public class PurchaseReceiptDTO {
 
-    @Schema(description = "id")
+    @Schema(description = "主键id")
     private Long id;
 
     @Schema(description = "所属公司id")
@@ -47,7 +47,7 @@ public class PurchaseReceiptDTO {
     private List<Line> lines;
 
     @Data
-    @Schema(description = "明细")
+    @Schema(description = "采购收货明细、批次和验收结果")
     public static class Line {
 
         @Schema(description = "采购订单明细id")
@@ -58,12 +58,12 @@ public class PurchaseReceiptDTO {
         @NotNull(message = "商品不能为空")
         private Long productId;
 
-        @Schema(description = "实收数量")
+        @Schema(description = "数量")
         @NotNull(message = "实收数量不能为空")
         @DecimalMin(value = "0", inclusive = false, message = "实收数量必须大于0")
         private BigDecimal qty;
 
-        @Schema(description = "batch编号")
+        @Schema(description = "批次号")
         private String batchNo;
 
         @Schema(description = "生产日期")
@@ -76,7 +76,7 @@ public class PurchaseReceiptDTO {
         @DateTimeFormat(pattern = DateUtil.NORM_DATE_PATTERN)
         private Date expiryDate;
 
-        @Schema(description = "验收结果")
+        @Schema(description = "验收结果 1=合格 2=不合格")
         private Integer acceptanceResult;
     }
 }

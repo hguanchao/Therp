@@ -13,13 +13,13 @@ import java.util.Date;
  * 支付对账流水展示对象
  */
 @Data
-@Schema(description = "支付Statement")
+@Schema(description = "微信和支付宝支付对账流水")
 public class PaymentStatementVO implements Serializable {
 
-    @Schema(description = "id")
+    @Schema(description = "主键id")
     private Long id;
 
-    @Schema(description = "公司id")
+    @Schema(description = "所属公司id")
     private Long companyId;
 
     @Schema(description = "门店id")
@@ -29,19 +29,19 @@ public class PaymentStatementVO implements Serializable {
     @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)
     private Date bizDate;
 
-    @Schema(description = "支付方式")
+    @Schema(description = "支付方式 2=微信 3=支付宝")
     private Integer paymentMethod;
 
-    @Schema(description = "交易流水号")
+    @Schema(description = "支付或退款交易流水号")
     private String transactionNo;
 
     @Schema(description = "金额")
     private BigDecimal amount;
 
-    @Schema(description = "sourceFile")
+    @Schema(description = "来源文件名")
     private String sourceFile;
 
     @JsonFormat(pattern = DateUtil.NORM_DATETIME_PATTERN)
-    @Schema(description = "importedAt")
+    @Schema(description = "导入时间")
     private Date importedAt;
 }

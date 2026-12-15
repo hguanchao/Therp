@@ -14,12 +14,12 @@ import java.util.List;
  * 日结对账参数
  */
 @Data
-@Schema(description = "SettlementReconcile")
+@Schema(description = "门店日结单")
 public class SettlementReconcileDTO {
 
     @NotNull(message = "实际现金不能为空")
     @DecimalMin(value = "0", message = "实际现金不能小于0")
-    @Schema(description = "actualCash")
+    @Schema(description = "实收现金")
     private BigDecimal actualCash;
 
     @Valid
@@ -30,16 +30,16 @@ public class SettlementReconcileDTO {
     private String differenceReason;
 
     @Data
-    @Schema(description = "支付")
+    @Schema(description = "日结各支付方式对账结果")
     public static class Payment {
 
         @NotNull(message = "支付方式不能为空")
-        @Schema(description = "method")
+        @Schema(description = "支付方式")
         private Integer method;
 
         @NotNull(message = "实际金额不能为空")
         @DecimalMin(value = "0", message = "实际金额不能小于0")
-        @Schema(description = "actual金额")
+        @Schema(description = "实际金额")
         private BigDecimal actualAmount;
 
         @Schema(description = "备注")

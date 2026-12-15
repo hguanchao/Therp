@@ -14,35 +14,35 @@ import java.util.List;
  * 调拨单展示对象
  */
 @Data
-@Schema(description = "库存调拨")
+@Schema(description = "库存调拨单")
 public class InventoryTransferVO {
 
-    @Schema(description = "id")
+    @Schema(description = "主键id")
     private Long id;
-    @Schema(description = "公司id")
+    @Schema(description = "所属公司id")
     private Long companyId;
-    @Schema(description = "transfer编号")
+    @Schema(description = "调拨单号")
     private String transferNo;
-    @Schema(description = "请求id")
+    @Schema(description = "来源补货申请id")
     private Long requestId;
-    @Schema(description = "fromWarehouseid")
+    @Schema(description = "调出仓库id")
     private Long fromWarehouseId;
-    @Schema(description = "to门店id")
+    @Schema(description = "调入门店id")
     private Long toStoreId;
-    @Schema(description = "toWarehouseid")
+    @Schema(description = "调入仓库id")
     private Long toWarehouseId;
-    @Schema(description = "状态")
+    @Schema(description = "调拨状态 1=已创建 2=已发货 3=部分收货 4=已收货 5=已关闭")
     private Integer status;
 
     @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)
-    @Schema(description = "发货日期")
+    @Schema(description = "调拨发货业务日期")
     private Date shipDate;
 
-    @Schema(description = "shippedBy")
+    @Schema(description = "发货人ID")
     private Long shippedBy;
 
     @JsonFormat(pattern = DateUtil.NORM_DATETIME_PATTERN)
-    @Schema(description = "shippedAt")
+    @Schema(description = "发货时间")
     private Date shippedAt;
 
     @Schema(description = "备注")
@@ -56,21 +56,21 @@ public class InventoryTransferVO {
     private List<Line> lines;
 
     @Data
-    @Schema(description = "明细")
+    @Schema(description = "调拨出库批次成本明细")
     public static class Line {
-        @Schema(description = "id")
+        @Schema(description = "主键id")
         private Long id;
-        @Schema(description = "行号")
+        @Schema(description = "单据行号")
         private Integer lineNo;
         @Schema(description = "商品id")
         private Long productId;
-        @Schema(description = "批次id")
+        @Schema(description = "出库批次id")
         private Long batchId;
         @Schema(description = "数量")
         private BigDecimal qty;
-        @Schema(description = "received数量")
+        @Schema(description = "已收货数量")
         private BigDecimal receivedQty;
-        @Schema(description = "unit成本")
+        @Schema(description = "调拨结转单位成本")
         private BigDecimal unitCost;
         @Schema(description = "金额")
         private BigDecimal amount;

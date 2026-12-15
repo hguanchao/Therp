@@ -16,19 +16,19 @@ public class DictTree extends TreeNode<DictTree> {
     @Schema(description = "租户编码")
     private String tenantId;
 
-    @Schema(description = "字典码")
+    @Schema(description = "字典分组编码")
     private String code;
 
-    @Schema(description = "字典标签")
+    @Schema(description = "字典显示标签")
     private String label;
 
-    @Schema(description = "字典值")
+    @Schema(description = "字典项值")
     private String value;
 
-    @Schema(description = "显示排序")
+    @Schema(description = "显示排序值")
     private Integer sort;
 
-    @Schema(description = "状态")
+    @Schema(description = "状态 0=停用 1=启用")
     private Integer status;
 
     @Schema(description = "创建时间")
