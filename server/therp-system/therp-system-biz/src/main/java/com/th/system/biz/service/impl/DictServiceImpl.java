@@ -20,6 +20,8 @@ import com.th.system.biz.service.IDictService;
 import com.th.system.biz.wrapper.DictWrapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.cache.annotation.CacheEvict;
+import com.th.system.api.feign.ISystemFeign;
 
 import java.util.List;
 
@@ -53,6 +55,7 @@ public class DictServiceImpl extends ServiceImpl<DictMapper, Dict> implements ID
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(cacheNames = ISystemFeign.DICT_CACHE, allEntries = true)
     public boolean save(DictDTO body) {
         Dict dict = BeanUtil.copy(body, Dict.class);
         if (dict.getStatus() == null) {
@@ -88,6 +91,7 @@ public class DictServiceImpl extends ServiceImpl<DictMapper, Dict> implements ID
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(cacheNames = ISystemFeign.DICT_CACHE, allEntries = true)
     public boolean deleted(List<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             throw new ServiceException("请选择要删除的字典");

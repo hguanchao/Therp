@@ -4,6 +4,8 @@ import com.th.common.core.utils.StrUtil;
 import com.th.common.security.model.AuthUser;
 import com.th.common.security.utils.AuthUtil;
 import com.th.system.api.feign.ISystemFeign;
+import com.th.system.api.entity.Config;
+import com.th.system.api.entity.Dict;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -27,8 +29,8 @@ public class ErpConfigService {
             return defaultValue;
         }
         try {
-            String value = systemFeign.configValue(user.getTenantId(), code);
-            return StrUtil.isBlank(value) ? defaultValue : value;
+            Config config = systemFeign.getConfig(user.getTenantId(), code);
+            return config == null || StrUtil.isBlank(config.getValue()) ? defaultValue : config.getValue();
         } catch (Exception e) {
             log.warn("读取系统参数失败，使用默认值：{}", code, e);
             return defaultValue;
@@ -64,8 +66,8 @@ public class ErpConfigService {
             return true;
         }
         try {
-            List<String> values = systemFeign.dictValues(user.getTenantId(), code);
-            return values.isEmpty() || values.contains(value);
+            List<Dict> dicts = systemFeign.dictList(user.getTenantId(), code);
+            return dicts.isEmpty() || dicts.stream().anyMatch(dict -> value.equals(dict.getValue()));
         } catch (Exception e) {
             log.warn("读取系统字典失败，跳过字典校验：{}", code, e);
             return true;

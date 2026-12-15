@@ -25,6 +25,7 @@ import com.th.system.biz.service.IUserRoleService;
 import com.th.system.biz.service.IUserService;
 import com.th.system.biz.service.IDictService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -68,27 +69,36 @@ public class SystemFeign implements ISystemFeign {
         return authUser;
     }
 
+    /**
+     * 按显式租户读取配置并缓存。
+     *
+     * <p>内部 Feign 请求没有用户会话，先关闭自动租户条件，避免与传入的 tenantId 条件重复或冲突。
+     */
     @Override
-    public String configValue(String tenantId, String code) {
-        Config config = configService.getOne(Wrappers.<Config>lambdaQuery()
-                .eq(Config::getTenantId, tenantId)
-                .eq(Config::getCode, code)
-                .last("LIMIT 1"));
-        return config == null ? null : config.getValue();
+    @Cacheable(cacheNames = ISystemFeign.CONFIG_CACHE,
+            key = "#root.args[0] + ':' + #root.args[1]", unless = "#result == null")
+    public Config getConfig(String tenantId, String code) {
+        return InterceptorIgnoreHelper.execute(
+                IgnoreStrategy.builder().tenantLine(true).build(),
+                () -> configService.getOne(Wrappers.<Config>lambdaQuery()
+                        .eq(Config::getTenantId, tenantId).eq(Config::getCode, code).last("LIMIT 1"))
+        );
     }
 
+    /**
+     * 按显式租户读取启用字典项并缓存。
+     *
+     * <p>与配置查询相同，自动租户拦截器在这里不可用，租户过滤只由方法参数显式提供。
+     */
     @Override
-    public List<String> dictValues(String tenantId, String code) {
-        return InterceptorIgnoreHelper.execute(IgnoreStrategy.builder().tenantLine(true).build(), () ->
-                dictService.list(Wrappers.<Dict>lambdaQuery()
-                                .eq(Dict::getTenantId, tenantId)
-                                .eq(Dict::getCode, code)
-                                .gt(Dict::getParentId, 0L)
-                                .eq(Dict::getStatus, 1)
-                                .isNotNull(Dict::getValue))
-                        .stream()
-                        .map(Dict::getValue)
-                        .toList());
+    @Cacheable(cacheNames = ISystemFeign.DICT_CACHE, key = "#root.args[0] + ':' + #root.args[1]")
+    public List<Dict> dictList(String tenantId, String code) {
+        return InterceptorIgnoreHelper.execute(
+                IgnoreStrategy.builder().tenantLine(true).build(),
+                () -> dictService.list(Wrappers.<Dict>lambdaQuery()
+                        .eq(Dict::getTenantId, tenantId).eq(Dict::getCode, code)
+                        .gt(Dict::getParentId, 0L).eq(Dict::getStatus, 1).isNotNull(Dict::getValue))
+        );
     }
 
     /**
@@ -97,9 +107,9 @@ public class SystemFeign implements ISystemFeign {
      * <p>登录时算一次随会话缓存，SQL 拦截器直接读快照，不在每次查询时回表。
      * 多角色取并集，任一角色可看全部即为全部。
      *
-     * @param authUser 认证用户
+     * @param authUser    认证用户
      * @param userDeptIds 用户所属组织节点id集合
-     * @param roles    用户角色列表
+     * @param roles       用户角色列表
      */
     private void fillDataScope(AuthUser authUser, List<Long> userDeptIds, List<Role> roles) {
         Set<Long> contextDeptIds = userDeptIds.stream()
