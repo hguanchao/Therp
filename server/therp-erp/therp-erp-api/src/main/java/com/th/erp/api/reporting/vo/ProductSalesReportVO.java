@@ -25,6 +25,10 @@ public class ProductSalesReportVO {
     @Schema(description = "商品名称")
     private String productName;
 
+    @ExcelProperty("品类")
+    @Schema(description = "商品品类")
+    private String category;
+
     @ExcelProperty("单位")
     @Schema(description = "unit")
     private String unit;

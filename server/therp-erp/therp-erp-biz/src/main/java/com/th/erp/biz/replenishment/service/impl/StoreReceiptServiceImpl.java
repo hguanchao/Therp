@@ -13,6 +13,7 @@ import com.th.erp.api.common.constant.ErpStatus;
 import com.th.erp.api.inventory.entity.InventoryBatch;
 import com.th.erp.api.masterdata.entity.Store;
 import com.th.erp.api.replenishment.dto.StoreReceiptDTO;
+import com.th.erp.api.replenishment.dto.StoreReceiptDiffApproveDTO;
 import com.th.erp.api.replenishment.dto.query.StoreReceiptQuery;
 import com.th.erp.api.replenishment.entity.InventoryTransfer;
 import com.th.erp.api.replenishment.entity.InventoryTransferLine;
@@ -26,6 +27,7 @@ import com.th.erp.biz.inventory.service.InventoryService;
 import com.th.erp.biz.masterdata.service.IStoreService;
 import com.th.erp.biz.platform.service.AuditLogService;
 import com.th.erp.biz.platform.service.DataScopeService;
+import com.th.erp.biz.platform.service.ErpConfigService;
 import com.th.erp.biz.platform.service.SequenceService;
 import com.th.erp.biz.replenishment.mapper.InventoryTransferLineMapper;
 import com.th.erp.biz.replenishment.mapper.InventoryTransferMapper;
@@ -63,6 +65,7 @@ public class StoreReceiptServiceImpl extends ServiceImpl<StoreReceiptMapper, Sto
     private final SequenceService sequenceService;
     private final AuditLogService auditLogService;
     private final DataScopeService dataScopeService;
+    private final ErpConfigService configService;
 
     @Override
     public IPage<StoreReceiptVO> pageList(StoreReceiptQuery query) {
@@ -190,8 +193,63 @@ public class StoreReceiptServiceImpl extends ServiceImpl<StoreReceiptMapper, Sto
             return detail(id);
         }
         if (receipt.getStatus() != ErpStatus.StoreReceipt.DRAFT) {
+            if (receipt.getStatus() == ErpStatus.StoreReceipt.DIFF_PENDING) {
+                throw new ServiceException("收货差异待审批，审批通过后才能确认");
+            }
             throw new ServiceException("仅草稿收货单可以确认");
         }
+        List<StoreReceiptLine> lines = lineMapper.listByReceiptId(id);
+        if (lines.isEmpty()) {
+            throw new ServiceException("收货明细不能为空");
+        }
+        BigDecimal threshold = configService.decimal("ERP_STORE_RECEIPT_DIFF_THRESHOLD", BigDecimal.ZERO)
+                .max(BigDecimal.ZERO);
+        boolean requiresApproval = lines.stream()
+                .map(StoreReceiptLine::getDiffQty)
+                .map(AmountUtil::nvl)
+                .anyMatch(diff -> diff.compareTo(threshold) > 0);
+        if (requiresApproval) {
+            receipt.setStatus(ErpStatus.StoreReceipt.DIFF_PENDING);
+            receipt.setVersion((receipt.getVersion() == null ? 0 : receipt.getVersion()) + 1);
+            updateById(receipt);
+            auditLogService.record(receipt.getCompanyId(), receipt.getStoreId(),
+                    ErpStatus.AuditBizType.STORE_RECEIPT, id, ErpStatus.AuditAction.SUBMIT,
+                    null, "收货差异提交审批");
+            return detail(id);
+        }
+        return confirmInternal(receipt, lines);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public StoreReceiptVO approveDiff(Long id, StoreReceiptDiffApproveDTO body) {
+        StoreReceipt receipt = getBaseMapper().selectForUpdate(id);
+        if (receipt == null) {
+            throw new ServiceException("门店收货单不存在");
+        }
+        dataScopeService.requireStore(receipt.getStoreId());
+        if (receipt.getStatus() == ErpStatus.StoreReceipt.DRAFT
+                && Boolean.TRUE.equals(body.getApproved())) {
+            return confirmInternal(receipt, lineMapper.listByReceiptId(id));
+        }
+        if (receipt.getStatus() != ErpStatus.StoreReceipt.DIFF_PENDING) {
+            throw new ServiceException("当前收货单不是待审批差异状态");
+        }
+        if (!Boolean.TRUE.equals(body.getApproved())) {
+            receipt.setStatus(ErpStatus.StoreReceipt.DRAFT);
+            receipt.setVersion((receipt.getVersion() == null ? 0 : receipt.getVersion()) + 1);
+            updateById(receipt);
+            auditLogService.record(receipt.getCompanyId(), receipt.getStoreId(),
+                    ErpStatus.AuditBizType.STORE_RECEIPT, id, ErpStatus.AuditAction.REJECT,
+                    null, body);
+            return detail(id);
+        }
+        receipt.setStatus(ErpStatus.StoreReceipt.DRAFT);
+        return confirmInternal(receipt, lineMapper.listByReceiptId(id));
+    }
+
+    private StoreReceiptVO confirmInternal(StoreReceipt receipt, List<StoreReceiptLine> lines) {
+        Long id = receipt.getId();
         InventoryTransfer transfer = transferMapper.selectForUpdate(receipt.getTransferId());
         if (transfer == null) {
             throw new ServiceException("调拨单不存在");
@@ -199,10 +257,6 @@ public class StoreReceiptServiceImpl extends ServiceImpl<StoreReceiptMapper, Sto
         if (transfer.getStatus() != ErpStatus.Transfer.SHIPPED
                 && transfer.getStatus() != ErpStatus.Transfer.PARTIALLY_RECEIVED) {
             throw new ServiceException("调拨单状态不允许收货");
-        }
-        List<StoreReceiptLine> lines = lineMapper.listByReceiptId(id);
-        if (lines.isEmpty()) {
-            throw new ServiceException("收货明细不能为空");
         }
         for (StoreReceiptLine line : lines) {
             InventoryTransferLine transferLine = transferLineMapper.selectById(line.getTransferLineId());

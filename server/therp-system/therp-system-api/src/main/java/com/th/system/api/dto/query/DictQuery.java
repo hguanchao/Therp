@@ -18,4 +18,7 @@ public class DictQuery extends Query {
 
     @Schema(description = "label")
     private String label;
+
+    @Schema(description = "状态")
+    private Integer status;
 }

@@ -12,12 +12,14 @@
                p.unit,
                p.tax_rate,
                p.batch_managed,
+               p.status AS product_status,
+               sp.status AS store_product_status,
+               (sp.effective_start <= now()
+                AND (sp.effective_end IS NULL OR sp.effective_end > now())) AS effective_active,
                sp.retail_price,
-               (SELECT b.barcode
-                  FROM md_product_barcode b
-                 WHERE b.product_id = p.id AND b.status = 1 AND b.is_deleted = 0
-                 ORDER BY b.id
-                 LIMIT 1) AS barcode,
+               mb.barcode,
+               mb.unit AS package_unit,
+               mb.conversion_rate,
                COALESCE((SELECT SUM(bal.qty)
                            FROM inv_balance bal
                           WHERE bal.warehouse_id = #{query.warehouseId}
@@ -27,13 +29,18 @@
                             AND bal.is_deleted = 0), 0) AS stock_qty
           FROM md_store_product sp
           JOIN md_product p ON p.id = sp.product_id
+          LEFT JOIN LATERAL (
+                SELECT b.barcode, b.unit, b.conversion_rate
+                  FROM md_product_barcode b
+                 WHERE b.product_id = p.id AND b.status = 1 AND b.is_deleted = 0
+                 ORDER BY (b.barcode = COALESCE(NULLIF(#{query.barcode}, ''), #{query.keyword})) DESC NULLS LAST,
+                          (b.barcode = #{query.keyword}) DESC NULLS LAST,
+                          b.id
+                 LIMIT 1
+          ) mb ON TRUE
          WHERE sp.store_id = #{query.storeId}
-           AND sp.status = 1
            AND sp.is_deleted = 0
-           AND p.status = 1
            AND p.is_deleted = 0
-           AND sp.effective_start <= now()
-           AND (sp.effective_end IS NULL OR sp.effective_end > now())
            AND (COALESCE(CAST(#{query.keyword} AS text), '') = ''
                 OR p.code ILIKE '%' || #{query.keyword} || '%'
                 OR p.name ILIKE '%' || #{query.keyword} || '%'

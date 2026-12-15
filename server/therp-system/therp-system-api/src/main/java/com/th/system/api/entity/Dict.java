@@ -51,4 +51,9 @@ public class Dict extends BaseEntity implements Serializable {
      * 显示顺序
      */
     private Integer sort;
+
+    /**
+     * 状态 0=停用 1=启用
+     */
+    private Integer status;
 }

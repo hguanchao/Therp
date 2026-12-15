@@ -16,13 +16,21 @@ import com.th.system.api.vo.ConfigVO;
 import com.th.system.biz.mapper.ConfigMapper;
 import com.th.system.biz.service.IConfigService;
 import com.th.system.biz.wrapper.ConfigWrapper;
+import com.th.common.security.utils.AuthUtil;
+import com.th.erp.api.common.constant.ErpStatus;
+import com.th.erp.api.platform.dto.AuditEventDTO;
+import com.th.erp.api.platform.feign.IAuditFeign;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class ConfigServiceImpl extends ServiceImpl<ConfigMapper, Config> implements IConfigService {
+
+    private final IAuditFeign auditFeign;
 
     @Override
     public IPage<ConfigVO> pageList(ConfigQuery body) {
@@ -42,7 +50,12 @@ public class ConfigServiceImpl extends ServiceImpl<ConfigMapper, Config> impleme
         if (count > IntConst.ZERO) {
             throw new ServiceException("配置键名[" + config.getCode() + "]已存在");
         }
-        return saveOrUpdate(config);
+        boolean success = saveOrUpdate(config);
+        if (success) {
+            audit(ObjUtil.isNotEmpty(body.getId()) ? ErpStatus.AuditAction.UPDATE : ErpStatus.AuditAction.CREATE,
+                    config.getId(), config.getCode() + "=" + config.getValue());
+        }
+        return success;
     }
 
     @Override
@@ -51,6 +64,24 @@ public class ConfigServiceImpl extends ServiceImpl<ConfigMapper, Config> impleme
         if (CollUtil.isEmpty(ids)) {
             throw new ServiceException("请选择要删除的配置");
         }
-        return removeByIds(ids);
+        boolean success = removeByIds(ids);
+        if (success) {
+            audit(ErpStatus.AuditAction.DELETE, ids.size() > 0 ? ids.get(0) : null, "删除参数：" + ids);
+        }
+        return success;
+    }
+
+    private void audit(int action, Long bizId, String detail) {
+        try {
+            AuditEventDTO event = new AuditEventDTO();
+            event.setUserId(AuthUtil.getUserId());
+            event.setBizType(ErpStatus.AuditBizType.AUTH);
+            event.setBizId(bizId);
+            event.setAction(action);
+            event.setDetail(detail);
+            auditFeign.record(event);
+        } catch (Exception ignored) {
+            // 审计失败不影响参数维护
+        }
     }
 }

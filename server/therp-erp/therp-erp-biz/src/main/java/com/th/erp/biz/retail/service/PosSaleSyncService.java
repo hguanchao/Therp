@@ -30,6 +30,8 @@ public class PosSaleSyncService {
             if (existing != null) {
                 if (Integer.valueOf(ErpStatus.SyncStatus.CONFLICT)
                         .equals(existing.getSyncStatus())) {
+                    item.setSaleId(existing.getId());
+                    item.setSaleNo(existing.getSaleNo());
                     item.setSuccess(false);
                     item.setMessage("该离线销售存在库存冲突，请先处理冲突后重试");
                     result.getItems().add(item);
@@ -57,6 +59,11 @@ public class PosSaleSyncService {
                 result.setFailedCount(result.getFailedCount() + 1);
                 try {
                     saleService.recordConflict(sale);
+                    PosSale conflict = saleService.findByClientSaleId(sale.getStoreId(), sale.getClientSaleId());
+                    if (conflict != null) {
+                        item.setSaleId(conflict.getId());
+                        item.setSaleNo(conflict.getSaleNo());
+                    }
                 } catch (Exception recordError) {
                     log.error("Failed to record POS sync conflict, clientSaleId={}",
                             sale.getClientSaleId(), recordError);

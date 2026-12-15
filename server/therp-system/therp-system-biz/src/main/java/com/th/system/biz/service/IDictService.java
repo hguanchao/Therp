@@ -51,4 +51,6 @@ public interface IDictService extends IService<Dict> {
      * @return 是否成功
      */
     boolean deleted(List<Long> ids);
+
+    List<DictTree> options(String code);
 }

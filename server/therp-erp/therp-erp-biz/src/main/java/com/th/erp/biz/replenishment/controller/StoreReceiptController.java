@@ -5,6 +5,7 @@ import com.th.common.core.http.R;
 import com.th.common.cache.annotation.Idempotent;
 import com.th.common.security.annotation.PreAuthorize;
 import com.th.erp.api.replenishment.dto.StoreReceiptDTO;
+import com.th.erp.api.replenishment.dto.StoreReceiptDiffApproveDTO;
 import com.th.erp.api.replenishment.dto.query.StoreReceiptQuery;
 import com.th.erp.api.replenishment.vo.StoreReceiptVO;
 import com.th.erp.biz.replenishment.service.IStoreReceiptService;
@@ -66,5 +67,13 @@ public class StoreReceiptController {
     @Operation(summary = "门店收货-确认收货")
     public R<StoreReceiptVO> confirm(@PathVariable Long id) {
         return R.data(service.confirm(id));
+    }
+
+    @PostMapping("/{id}/diff/approve")
+    @PreAuthorize("replenishment:receipt:approve")
+    @Operation(summary = "门店收货-差异审批")
+    public R<StoreReceiptVO> approveDiff(@PathVariable Long id,
+                                        @RequestBody @Valid StoreReceiptDiffApproveDTO body) {
+        return R.data(service.approveDiff(id, body));
     }
 }

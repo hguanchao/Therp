@@ -34,6 +34,11 @@ public class Product extends BaseEntity implements Serializable {
     private String name;
 
     /**
+     * 商品品类
+     */
+    private String category;
+
+    /**
      * 通用名
      */
     private String genericName;

@@ -9,7 +9,11 @@ import com.th.common.core.http.R;
 import com.th.common.core.utils.ObjUtil;
 import com.th.common.core.utils.SpringUtil;
 import com.th.common.security.model.AuthInfo;
+import com.th.common.security.model.AuthUser;
 import com.th.common.security.utils.AuthUtil;
+import com.th.erp.api.common.constant.ErpStatus;
+import com.th.erp.api.platform.dto.AuditEventDTO;
+import com.th.erp.api.platform.feign.IAuditFeign;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -28,6 +32,7 @@ import java.util.Map;
 @Tag(name = "认证服务", description = "认证服务API接口控制器")
 public class AuthController {
     private final ICaptchaAuthService captchaAuthService;
+    private final IAuditFeign auditFeign;
 
     @PostMapping("/login")
     @RateLimit(permits = 30, interval = 60)
@@ -53,7 +58,21 @@ public class AuthController {
     @PostMapping("/logout")
     @Operation(summary = "认证服务-退出登录")
     public R<String> logout(HttpServletRequest request) {
+        AuthUser user = AuthUtil.getUser();
         AuthUtil.logout(request);
+        if (user != null) {
+            try {
+                AuditEventDTO event = new AuditEventDTO();
+                event.setTenantId(user.getTenantId());
+                event.setUserId(user.getId());
+                event.setBizType(ErpStatus.AuditBizType.AUTH);
+                event.setAction(ErpStatus.AuditAction.LOGOUT);
+                event.setDetail(user.getAccount());
+                auditFeign.record(event);
+            } catch (Exception ignored) {
+                // 审计服务异常不阻断退出
+            }
+        }
         return R.success("退出成功");
     }
 

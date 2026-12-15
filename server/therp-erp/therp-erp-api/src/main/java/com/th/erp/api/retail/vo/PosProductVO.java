@@ -25,6 +25,10 @@ public class PosProductVO {
     private String unit;
     @Schema(description = "条码")
     private String barcode;
+    @Schema(description = "包装单位")
+    private String packageUnit;
+    @Schema(description = "换算率")
+    private BigDecimal conversionRate;
     @Schema(description = "零售价")
     private BigDecimal retailPrice;
     @Schema(description = "税率")
@@ -37,4 +41,10 @@ public class PosProductVO {
     private Boolean saleable;
     @Schema(description = "hint")
     private String hint;
+    @Schema(description = "商品状态")
+    private Integer productStatus;
+    @Schema(description = "门店商品状态")
+    private Integer storeProductStatus;
+    @Schema(description = "价格生效")
+    private Boolean effectiveActive;
 }

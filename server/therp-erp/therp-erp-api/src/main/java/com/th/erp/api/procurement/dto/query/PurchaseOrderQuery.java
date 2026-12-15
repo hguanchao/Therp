@@ -27,6 +27,9 @@ public class PurchaseOrderQuery extends Query {
     @Schema(description = "仓库id")
     private Long warehouseId;
 
+    @Schema(description = "商品id")
+    private Long productId;
+
     @Schema(description = "order编号")
     private String orderNo;
 

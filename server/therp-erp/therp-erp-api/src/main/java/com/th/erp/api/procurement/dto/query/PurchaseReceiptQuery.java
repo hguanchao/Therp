@@ -22,6 +22,12 @@ public class PurchaseReceiptQuery extends Query {
     private Long companyId;
     @Schema(description = "orderid")
     private Long orderId;
+
+    @Schema(description = "供应商id")
+    private Long supplierId;
+
+    @Schema(description = "商品id")
+    private Long productId;
     @Schema(description = "仓库id")
     private Long warehouseId;
     @Schema(description = "receipt编号")

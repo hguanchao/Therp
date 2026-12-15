@@ -29,6 +29,9 @@ public class DictVO {
     @Schema(description = "排序")
     private Integer sort;
 
+    @Schema(description = "状态")
+    private Integer status;
+
     @Schema(description = "创建时间")
     @JsonFormat(pattern = DateUtil.NORM_DATETIME_PATTERN)
     private Date createTime;

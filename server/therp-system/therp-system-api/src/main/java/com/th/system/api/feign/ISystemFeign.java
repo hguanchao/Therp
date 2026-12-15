@@ -24,4 +24,14 @@ public interface ISystemFeign {
      */
     @GetMapping(value = "/user/auth")
     AuthUser userAuth(@RequestParam("tenantId") String tenantId, @RequestParam("account") String account);
+
+    /**
+     * 读取租户级系统参数。
+     *
+     * @param tenantId 租户编码
+     * @param code     参数键名
+     * @return 参数值，未配置时返回 null
+     */
+    @GetMapping(value = "/config/value")
+    String configValue(@RequestParam("tenantId") String tenantId, @RequestParam("code") String code);
 }

@@ -15,6 +15,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.AllArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -68,5 +69,11 @@ public class DictController {
     public R<String> deleted(@RequestBody List<Long> ids) {
         boolean isSuccess = service.deleted(ids);
         return isSuccess ? R.success("删除成功") : R.fail("删除失败");
+    }
+
+    @GetMapping("/options/{code}")
+    @Operation(summary = "业务端读取启用字典项")
+    public R<List<DictTree>> options(@PathVariable("code") String code) {
+        return R.data(service.options(code));
     }
 }

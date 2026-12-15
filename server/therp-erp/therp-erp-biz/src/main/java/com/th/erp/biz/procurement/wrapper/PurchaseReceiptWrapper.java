@@ -31,7 +31,11 @@ public class PurchaseReceiptWrapper extends BaseEntityWrapper<PurchaseReceipt, P
                         PurchaseReceipt::getCompanyId, query.getAllowedCompanyIds())
                 .eq(ObjUtil.isNotEmpty(query.getCompanyId()), PurchaseReceipt::getCompanyId, query.getCompanyId())
                 .eq(ObjUtil.isNotEmpty(query.getOrderId()), PurchaseReceipt::getOrderId, query.getOrderId())
+                .eq(ObjUtil.isNotEmpty(query.getSupplierId()), PurchaseReceipt::getSupplierId, query.getSupplierId())
                 .eq(ObjUtil.isNotEmpty(query.getWarehouseId()), PurchaseReceipt::getWarehouseId, query.getWarehouseId())
+                .exists(ObjUtil.isNotEmpty(query.getProductId()),
+                        "SELECT 1 FROM pur_receipt_line l WHERE l.receipt_id = pur_receipt.id AND l.product_id = {0} AND l.is_deleted = 0",
+                        query.getProductId())
                 .like(StrUtil.isNotBlank(query.getReceiptNo()), PurchaseReceipt::getReceiptNo, query.getReceiptNo())
                 .eq(ObjUtil.isNotEmpty(query.getStatus()), PurchaseReceipt::getStatus, query.getStatus())
                 .ge(ObjUtil.isNotEmpty(query.getStartDate()), PurchaseReceipt::getReceiptDate, query.getStartDate())

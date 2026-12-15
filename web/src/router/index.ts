@@ -1,6 +1,7 @@
 import { createRouter, createWebHashHistory, type RouteRecordRaw } from 'vue-router'
 import { AUTH_STORAGE_KEY } from '@/constants/auth'
 import type { AuthSession } from '@/types/api'
+import { useAuthStore } from '@/stores/auth'
 
 function readToken(): string | null {
   const raw = localStorage.getItem(AUTH_STORAGE_KEY)
@@ -35,13 +36,14 @@ const routes: RouteRecordRaw[] = [
       { path: 'masterdata/warehouses', name: 'warehouses', component: () => import('@/views/CrudView.vue'), meta: { title: '仓库', resource: 'warehouses', permission: 'masterdata:warehouse:pageList' } },
       { path: 'masterdata/store-products', name: 'store-products', component: () => import('@/views/CrudView.vue'), meta: { title: '门店商品', resource: 'store-products', permission: 'masterdata:storeProduct:pageList' } },
       { path: 'masterdata/product-barcodes', name: 'product-barcodes', component: () => import('@/views/CrudView.vue'), meta: { title: '商品条码', resource: 'product-barcodes', permission: 'masterdata:productBarcode:pageList' } },
-      { path: 'masterdata/price-changes', name: 'price-changes', component: () => import('@/views/BusinessDocumentView.vue'), meta: { title: '调价审批', resource: 'price-changes', permission: 'masterdata:priceChange:pageList' } },
-      { path: 'purchase/orders', name: 'purchase-orders', component: () => import('@/views/CrudView.vue'), meta: { title: '采购订单', resource: 'purchase-orders', permission: 'purchase:order:pageList' } },
-      { path: 'purchase/receipts', name: 'purchase-receipts', component: () => import('@/views/CrudView.vue'), meta: { title: '采购收货', resource: 'purchase-receipts', permission: 'purchase:receipt:pageList' } },
-      { path: 'replenishment/requests', name: 'replenishments', component: () => import('@/views/CrudView.vue'), meta: { title: '补货申请', resource: 'replenishments', permission: 'replenishment:request:pageList' } },
-      { path: 'replenishment/store-receipts', name: 'store-receipts', component: () => import('@/views/CrudView.vue'), meta: { title: '门店收货', resource: 'store-receipts', permission: 'replenishment:receipt:pageList' } },
+      { path: 'masterdata/initial-stock', name: 'initial-stock', component: () => import('@/views/InitialStockView.vue'), meta: { title: '期初库存导入', permission: 'masterdata:storeProduct:save' } },
+      { path: 'masterdata/price-changes', name: 'price-changes', component: () => import('@/views/PriceChangeView.vue'), meta: { title: '调价审批', resource: 'price-changes', permission: 'masterdata:priceChange:pageList' } },
+      { path: 'purchase/orders', name: 'purchase-orders', component: () => import('@/views/PurchaseOrderView.vue'), meta: { title: '采购订单', resource: 'purchase-orders', permission: 'purchase:order:pageList' } },
+      { path: 'purchase/receipts', name: 'purchase-receipts', component: () => import('@/views/PurchaseReceiptView.vue'), meta: { title: '采购收货', resource: 'purchase-receipts', permission: 'purchase:receipt:pageList' } },
+      { path: 'replenishment/requests', name: 'replenishments', component: () => import('@/views/ReplenishmentView.vue'), meta: { title: '补货申请', resource: 'replenishments', permission: 'replenishment:request:pageList' } },
+      { path: 'replenishment/store-receipts', name: 'store-receipts', component: () => import('@/views/StoreReceiptView.vue'), meta: { title: '门店收货', resource: 'store-receipts', permission: 'replenishment:receipt:pageList' } },
       { path: 'replenishment/transfers', name: 'transfers', component: () => import('@/views/TransferView.vue'), meta: { title: '库存调拨/在途', permission: 'replenishment:transfer:pageList' } },
-      { path: 'pos/sales', name: 'pos-sales', component: () => import('@/views/BusinessDocumentView.vue'), meta: { title: 'POS 销售单', resource: 'pos/sales', permission: 'pos:sale:pageList' } },
+      { path: 'pos/sales', name: 'pos-sales', component: () => import('@/views/PosSalesView.vue'), meta: { title: 'POS 销售单', resource: 'pos/sales', permission: 'pos:sale:pageList' } },
       { path: 'settlements', name: 'settlements', component: () => import('@/views/SettlementView.vue'), meta: { title: '日结对账', permission: 'settlement:pageList' } },
       { path: 'finance/accounts', name: 'finance-accounts', component: () => import('@/views/FinanceView.vue'), meta: { title: '会计科目', resource: 'finance/accounts', permission: 'finance:account:pageList' } },
       { path: 'finance/vouchers', name: 'finance-vouchers', component: () => import('@/views/FinanceView.vue'), meta: { title: '会计凭证', resource: 'finance/vouchers', permission: 'finance:voucher:pageList' } },
@@ -75,6 +77,13 @@ router.beforeEach((to) => {
   }
   if (to.name === 'login' && readToken()) {
     return { name: 'dashboard' }
+  }
+  if (!to.meta.public) {
+    const auth = useAuthStore()
+    const permission = String(to.meta.permission ?? '')
+    if (permission && !auth.can(permission)) {
+      return { name: 'dashboard' }
+    }
   }
   return true
 })

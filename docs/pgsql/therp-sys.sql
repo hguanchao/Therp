@@ -48,6 +48,7 @@ CREATE TABLE sys_dict (
     label       varchar(50) NOT NULL,
     value       varchar(128),
     sort        integer     DEFAULT 1,
+    status      smallint    NOT NULL DEFAULT 1,
     create_user bigint,
     create_time timestamptz(0),
     update_user bigint,

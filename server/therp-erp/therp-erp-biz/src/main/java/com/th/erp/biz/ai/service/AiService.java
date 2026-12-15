@@ -32,8 +32,15 @@ import com.th.erp.api.masterdata.entity.Product;
 import com.th.erp.api.masterdata.entity.Store;
 import com.th.erp.api.masterdata.entity.StoreProduct;
 import com.th.erp.api.masterdata.entity.Warehouse;
+import com.th.erp.api.finance.entity.FinAccount;
+import com.th.erp.api.inventory.entity.InventoryBalance;
+import com.th.erp.api.inventory.entity.InventoryBatch;
+import com.th.erp.api.procurement.entity.PurchaseOrder;
+import com.th.erp.api.procurement.vo.PurchaseReceiptVO;
+import com.th.erp.api.retail.entity.PosSale;
 import com.th.erp.api.settlement.entity.DailySettlement;
 import com.th.erp.biz.platform.service.DataScopeService;
+import com.th.erp.biz.platform.service.ErpConfigService;
 import com.th.erp.biz.reporting.service.ReportService;
 import com.th.erp.api.reporting.dto.ReportQuery;
 import com.th.erp.biz.ai.mapper.AiCallLogMapper;
@@ -42,11 +49,16 @@ import com.th.erp.biz.ai.mapper.AiSuggestionMapper;
 import com.th.erp.biz.ai.gateway.AiGateway;
 import com.th.erp.biz.common.util.AmountUtil;
 import com.th.erp.biz.inventory.service.InventoryService;
+import com.th.erp.biz.inventory.mapper.InventoryBatchMapper;
+import com.th.erp.biz.finance.mapper.FinAccountMapper;
 import com.th.erp.biz.masterdata.service.IProductService;
 import com.th.erp.biz.masterdata.service.IStoreProductService;
 import com.th.erp.biz.masterdata.service.IStoreService;
 import com.th.erp.biz.masterdata.service.IWarehouseService;
 import com.th.erp.biz.replenishment.mapper.InventoryTransferLineMapper;
+import com.th.erp.biz.procurement.mapper.PurchaseOrderMapper;
+import com.th.erp.biz.procurement.service.IPurchaseReceiptService;
+import com.th.erp.biz.retail.mapper.PosSaleMapper;
 import com.th.erp.biz.retail.mapper.PosSaleLineMapper;
 import com.th.erp.biz.settlement.mapper.DailySettlementMapper;
 import lombok.RequiredArgsConstructor;
@@ -66,7 +78,12 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.HashMap;
+import java.util.Objects;
+import java.util.Calendar;
+import java.util.TreeMap;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -95,6 +112,12 @@ public class AiService {
     private final DailySettlementMapper settlementMapper;
     private final DataScopeService dataScopeService;
     private final ReportService reportService;
+    private final ErpConfigService configService;
+    private final PurchaseOrderMapper purchaseOrderMapper;
+    private final IPurchaseReceiptService purchaseReceiptService;
+    private final FinAccountMapper finAccountMapper;
+    private final InventoryBatchMapper batchMapper;
+    private final PosSaleMapper posSaleMapper;
 
     @Value("${spring.ai.openai.chat.model:}")
     private String modelCode;
@@ -107,13 +130,68 @@ public class AiService {
                                               String contentType, String fileName) {
         long start = System.currentTimeMillis();
         requireAiConfigured();
-        Map<String, Object> output = aiGateway.call(
-                "从采购收货单中抽取供应商、送货单号、商品行、批号和效期，仅返回 JSON 对象。",
-                JsonUtil.toJson(body), List.of("supplierName", "deliveryNoteNo", "lines"),
-                fileData, contentType, fileName);
+        PurchaseOrder order = purchaseOrderMapper.selectById(body.getPurchaseOrderId());
+        if (order == null) {
+            throw new ServiceException("采购订单不存在");
+        }
+        dataScopeService.requireCompany(order.getCompanyId());
+        Map<String, Object> output = callModel(ErpStatus.AiScene.RECEIPT_EXTRACT,
+                ErpStatus.AuditBizType.PURCHASE_RECEIPT, body.getPurchaseOrderId(), body, start,
+                () -> aiGateway.call(
+                "从采购收货单中抽取数据，仅返回 JSON 对象："
+                        + "{\"draft\":{\"supplierName\":\"\",\"deliveryNoteNo\":\"\","
+                        + "\"lines\":[{\"productCode\":\"\",\"productName\":\"\",\"qty\":0,"
+                        + "\"batchNo\":\"\",\"productionDate\":\"yyyy-MM-dd\",\"expiryDate\":\"yyyy-MM-dd\","
+                        + "\"fieldConfidence\":{},\"confidence\":0}]},\"warnings\":[]}。"
+                        + "无法确认的字段保留空值并降低置信度，不要猜测。",
+                JsonUtil.toJson(Map.of(
+                        "purchaseOrderId", body.getPurchaseOrderId(),
+                        "orderNo", order.getOrderNo(),
+                        "documentName", body.getDocumentName() == null ? "" : body.getDocumentName())),
+                List.of("draft", "warnings"),
+                fileData, contentType, fileName));
         AiReceiptExtractVO result = JsonUtil.convert(output, AiReceiptExtractVO.class);
+        if (result.getDraft() == null || result.getDraft().getLines() == null
+                || result.getDraft().getLines().isEmpty()) {
+            throw new ServiceException(42201, "AI 未识别出有效商品明细，请手工录入");
+        }
+        if (result.getWarnings() == null) {
+            result.setWarnings(new ArrayList<>());
+        }
         result.setScene(ErpStatus.AiScene.RECEIPT_EXTRACT);
-        result.setConfidence(BigDecimal.valueOf(0.90));
+        BigDecimal confidence = null;
+        for (AiReceiptExtractVO.Line line : result.getDraft().getLines()) {
+            if (line.getConfidence() != null) {
+                confidence = confidence == null ? line.getConfidence() : confidence.min(line.getConfidence());
+            }
+            if (line.getFieldConfidence() != null) {
+                for (BigDecimal fieldConfidence : line.getFieldConfidence().values()) {
+                    if (fieldConfidence != null) {
+                        confidence = confidence == null ? fieldConfidence : confidence.min(fieldConfidence);
+                    }
+                }
+            }
+            if (StrUtil.isBlank(line.getProductCode()) && StrUtil.isBlank(line.getProductName())) {
+                AiReceiptExtractVO.Warning warning = new AiReceiptExtractVO.Warning();
+                warning.setField("draft.lines");
+                warning.setCode("UNMATCHED_PRODUCT");
+                warning.setMessage("存在无法匹配的商品行，请人工映射商品");
+                result.getWarnings().add(warning);
+            }
+        }
+        if (confidence == null) {
+            confidence = new BigDecimal("0.90");
+        } else if (confidence.signum() == 0) {
+            confidence = BigDecimal.valueOf(0.50);
+        }
+        result.setConfidence(confidence);
+        if (confidence.compareTo(new BigDecimal("0.75")) < 0) {
+            AiReceiptExtractVO.Warning warning = new AiReceiptExtractVO.Warning();
+            warning.setField("draft");
+            warning.setCode("LOW_CONFIDENCE");
+            warning.setMessage("识别结果包含低置信度字段，请逐项核对后再生成收货草稿");
+            result.getWarnings().add(warning);
+        }
         AiSuggestion suggestion = recordSuggestion(result.getScene(),
                 ErpStatus.AuditBizType.PURCHASE_RECEIPT, body.getPurchaseOrderId(), result, result.getConfidence());
         result.setSuggestionId(suggestion.getId());
@@ -132,6 +210,9 @@ public class AiService {
                 && !filename.endsWith(".pdf")) {
             throw new ServiceException(42201, "仅支持 PNG、JPG 或 PDF 文件");
         }
+        if (file.getSize() > 10L * 1024 * 1024) {
+            throw new ServiceException(42201, "收货单文件不能超过 10MB");
+        }
         AiReceiptExtractDTO body = new AiReceiptExtractDTO();
         body.setPurchaseOrderId(purchaseOrderId);
         body.setDocumentName(filename);
@@ -148,9 +229,11 @@ public class AiService {
     public AiReportQueryVO reportQuery(AiReportQueryDTO body) {
         long start = System.currentTimeMillis();
         requireAiConfigured();
-        Map<String, Object> output = aiGateway.call(
+        Map<String, Object> output = callModel(ErpStatus.AiScene.REPORT_QUERY,
+                ErpStatus.AuditBizType.REPORT_QUERY, null, body, start,
+                () -> aiGateway.call(
                 "把用户问题转成报表查询意图，仅返回 JSON 对象：reportType、companyId、startDate、endDate。reportType只允许1门店销售、2商品销售、6门店毛利。",
-                JsonUtil.toJson(body), List.of("reportType", "companyId", "startDate", "endDate"));
+                JsonUtil.toJson(body), List.of("reportType", "companyId", "startDate", "endDate")));
         AiReportQueryVO result = new AiReportQueryVO();
         result.setScene(ErpStatus.AiScene.REPORT_QUERY);
         result.setQueryPlan(output);
@@ -178,11 +261,17 @@ public class AiService {
     public AiVoucherSuggestVO voucherSuggest(AiVoucherSuggestDTO body) {
         long start = System.currentTimeMillis();
         requireAiConfigured();
-        Map<String, Object> output = aiGateway.call(
-                "根据业务单据生成会计分录建议，仅返回 JSON 对象：lines、warnings。",
-                JsonUtil.toJson(body), List.of("lines", "warnings"));
+        Map<String, Object> context = voucherSourceContext(body);
+        Long companyId = Long.valueOf(String.valueOf(context.get("companyId")));
+        Map<String, Object> output = callModel(ErpStatus.AiScene.VOUCHER_SUGGEST,
+                ErpStatus.AuditBizType.VOUCHER, body.getSourceId(), context, start,
+                () -> aiGateway.call(
+                "根据业务单据生成会计分录建议，仅返回 JSON 对象：lines、warnings。"
+                        + "每行包含 accountCode、accountName、direction（1借2贷）、amount、summary；"
+                        + "借贷必须平衡，只能使用该公司已配置的末级科目编码。",
+                JsonUtil.toJson(context), List.of("lines", "warnings")));
         AiVoucherSuggestVO result = JsonUtil.convert(output, AiVoucherSuggestVO.class);
-        validateVoucherLines(result);
+        validateVoucherLines(result, companyId);
         result.setScene(ErpStatus.AiScene.VOUCHER_SUGGEST);
         result.setConfidence(BigDecimal.valueOf(0.85));
         AiSuggestion suggestion = recordSuggestion(result.getScene(),
@@ -194,13 +283,59 @@ public class AiService {
         return result;
     }
 
+    private Map<String, Object> voucherSourceContext(AiVoucherSuggestDTO body) {
+        Map<String, Object> context = new HashMap<>();
+        if (body.getSourceType() == ErpStatus.VoucherSource.PURCHASE_RECEIPT) {
+            PurchaseReceiptVO receipt = purchaseReceiptService.detail(body.getSourceId());
+            context.put("sourceType", "PURCHASE_RECEIPT");
+            context.put("companyId", receipt.getCompanyId());
+            context.put("receiptNo", receipt.getReceiptNo());
+            context.put("receiptDate", receipt.getReceiptDate());
+            context.put("netAmount", receipt.getLines().stream()
+                    .map(PurchaseReceiptVO.Line::getNetAmount).map(AmountUtil::nvl)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add));
+            context.put("taxAmount", receipt.getLines().stream()
+                    .map(PurchaseReceiptVO.Line::getTaxAmount).map(AmountUtil::nvl)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add));
+            context.put("amount", receipt.getLines().stream()
+                    .map(PurchaseReceiptVO.Line::getAmount).map(AmountUtil::nvl)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add));
+            context.put("lines", receipt.getLines());
+            return context;
+        }
+        if (body.getSourceType() == ErpStatus.VoucherSource.SETTLEMENT) {
+            DailySettlement daily = settlementMapper.selectById(body.getSourceId());
+            if (daily == null) {
+                throw new ServiceException("日结单不存在");
+            }
+            dataScopeService.requireStore(daily.getStoreId());
+            context.put("sourceType", "SETTLEMENT");
+            context.put("companyId", daily.getCompanyId());
+            context.put("bizDate", daily.getBizDate());
+            context.put("grossSales", daily.getGrossSales());
+            context.put("returnAmount", daily.getReturnAmount());
+            context.put("netSales", daily.getNetSales());
+            context.put("taxAmount", daily.getTaxAmount());
+            context.put("costAmount", daily.getCostAmount());
+            context.put("actualCash", daily.getActualCash());
+            context.put("totalDiff", daily.getTotalDiff());
+            return context;
+        }
+        throw new ServiceException("不支持的凭证来源类型");
+    }
+
     public AiReplenishmentSuggestVO replenishmentSuggest(AiReplenishmentSuggestDTO body) {
         long start = System.currentTimeMillis();
         dataScopeService.requireStore(body.getStoreId());
         Store store = requireStore(body.getStoreId());
         Warehouse warehouse = storeWarehouse(store.getId());
         int safetyDays = body.getSafetyDays() == null ? 15 : Math.max(body.getSafetyDays(), 1);
-        Date startDate = Date.from(LocalDate.now().minusDays(89)
+        LocalDate today = LocalDate.now();
+        Date startDate = Date.from(today.minusDays(89)
+                .atStartOfDay(ZoneId.systemDefault()).toInstant());
+        Date recentStartDate = Date.from(today.minusDays(29)
+                .atStartOfDay(ZoneId.systemDefault()).toInstant());
+        Date tomorrow = Date.from(today.plusDays(1)
                 .atStartOfDay(ZoneId.systemDefault()).toInstant());
         List<Long> productIds = body.getProductIds();
         if (productIds == null || productIds.isEmpty()) {
@@ -229,10 +364,27 @@ public class AiService {
             netSalesQuery.setStoreId(store.getId());
             netSalesQuery.setProductId(productId);
             netSalesQuery.setStartDate(startDate);
+            netSalesQuery.setEndDate(tomorrow);
             BigDecimal netSales = AmountUtil.nvl(saleLineMapper.netSalesQty(netSalesQuery));
             BigDecimal avgDailySales = netSales.divide(BigDecimal.valueOf(90), 4, RoundingMode.HALF_UP);
-            BigDecimal suggested = avgDailySales.multiply(BigDecimal.valueOf(safetyDays))
+            PosSaleLineMapper.SaleLineQuery recentQuery = new PosSaleLineMapper.SaleLineQuery();
+            recentQuery.setStoreId(store.getId());
+            recentQuery.setProductId(productId);
+            recentQuery.setStartDate(recentStartDate);
+            recentQuery.setEndDate(tomorrow);
+            BigDecimal recentSales = AmountUtil.nvl(saleLineMapper.netSalesQty(recentQuery));
+            BigDecimal recentDaily = recentSales.divide(BigDecimal.valueOf(30), 4, RoundingMode.HALF_UP);
+            BigDecimal trendFactor = avgDailySales.signum() == 0
+                    ? (recentDaily.signum() > 0 ? BigDecimal.valueOf(1.5) : BigDecimal.ONE)
+                    : recentDaily.divide(avgDailySales, 4, RoundingMode.HALF_UP)
+                    .max(new BigDecimal("0.50")).min(BigDecimal.valueOf(2));
+            BigDecimal formulaQty = avgDailySales.multiply(BigDecimal.valueOf(safetyDays))
                     .subtract(currentQty).subtract(inTransitQty)
+                    .max(BigDecimal.ZERO).setScale(4, RoundingMode.HALF_UP);
+            BigDecimal expiryRisk = expiryRiskQty(store, warehouse, product, today);
+            BigDecimal suggested = avgDailySales.multiply(trendFactor)
+                    .multiply(BigDecimal.valueOf(safetyDays))
+                    .subtract(currentQty.subtract(expiryRisk)).subtract(inTransitQty)
                     .max(BigDecimal.ZERO).setScale(4, RoundingMode.HALF_UP);
             AiReplenishmentSuggestVO.Item item = new AiReplenishmentSuggestVO.Item();
             item.setProductId(productId);
@@ -242,21 +394,131 @@ public class AiService {
             item.setInTransitQty(inTransitQty);
             item.setAvgDailySales(avgDailySales);
             item.setSuggestedQty(suggested);
+            item.setFormulaQty(formulaQty);
+            item.setExpiryRiskQty(expiryRisk);
+            item.setTrendFactor(trendFactor);
             item.setReason("近90天净销量" + netSales.stripTrailingZeros().toPlainString()
+                    + "，近30天净销量" + recentSales.stripTrailingZeros().toPlainString()
                     + "，安全库存" + safetyDays + "天，当前库存"
                     + currentQty.stripTrailingZeros().toPlainString() + "，在途"
-                    + inTransitQty.stripTrailingZeros().toPlainString());
+                    + inTransitQty.stripTrailingZeros().toPlainString()
+                    + "，临期库存" + expiryRisk.stripTrailingZeros().toPlainString()
+                    + "，趋势系数" + trendFactor.stripTrailingZeros().toPlainString());
             items.add(item);
         }
         AiReplenishmentSuggestVO result = new AiReplenishmentSuggestVO();
         result.setFallback(true);
         result.setItems(items);
+        if (configService.bool("AI_SCENE_ENABLED", true) && aiGateway.isConfigured() && !items.isEmpty()) {
+            Map<String, Object> request = new HashMap<>();
+            request.put("safetyDays", safetyDays);
+            request.put("items", items);
+            try {
+                Map<String, Object> output = aiGateway.call(
+                        "根据公式建议和门店销售趋势调整补货量，仅返回 JSON 对象："
+                                + "{\"items\":[{\"productId\":0,\"suggestedQty\":0,\"reason\":\"\"}]}。"
+                                + "只能调整已有商品，数量不得小于0，必须给出可核对的依据。",
+                        JsonUtil.toJson(request), List.of("items"));
+                if (applyReplenishmentModelResult(items, output.get("items"))) {
+                    result.setFallback(false);
+                    recordModelCall(ErpStatus.AiScene.REPLENISHMENT,
+                            ErpStatus.AuditBizType.REPLENISHMENT, null, request, output, start,
+                            ErpStatus.AiStatus.SUCCESS, null);
+                } else {
+                    recordCallLog(ErpStatus.AiScene.REPLENISHMENT,
+                            ErpStatus.AuditBizType.REPLENISHMENT, null, request, "模型输出无可匹配商品",
+                            start, ErpStatus.AiStatus.FAILED, "AI_003", modelCode, AI_PROMPT_VERSION);
+                }
+            } catch (Exception e) {
+                recordCallLog(ErpStatus.AiScene.REPLENISHMENT,
+                        ErpStatus.AuditBizType.REPLENISHMENT, null, request, e.getMessage(),
+                        start, ErpStatus.AiStatus.FAILED, "AI_CALL_FAILED", modelCode, AI_PROMPT_VERSION);
+            }
+        }
         AiSuggestion suggestion = recordSuggestion(ErpStatus.AiScene.REPLENISHMENT,
-                ErpStatus.AuditBizType.REPLENISHMENT, null, result, BigDecimal.valueOf(0.80));
+                ErpStatus.AuditBizType.REPLENISHMENT, store.getId(), result, BigDecimal.valueOf(0.80));
         result.setSuggestionId(suggestion.getId());
-        recordCall(ErpStatus.AiScene.REPLENISHMENT, ErpStatus.AuditBizType.REPLENISHMENT, null,
-                body, "items=" + items.size(), start);
+        if (result.getFallback()) {
+            recordCall(ErpStatus.AiScene.REPLENISHMENT, ErpStatus.AuditBizType.REPLENISHMENT, null,
+                    body, "items=" + items.size(), start);
+        }
         return result;
+    }
+
+    private boolean applyReplenishmentModelResult(List<AiReplenishmentSuggestVO.Item> items, Object modelItems) {
+        if (!(modelItems instanceof List<?> rows)) {
+            return false;
+        }
+        Map<Long, AiReplenishmentSuggestVO.Item> byProduct = items.stream()
+                .collect(Collectors.toMap(AiReplenishmentSuggestVO.Item::getProductId, Function.identity()));
+        int applied = 0;
+        for (Object row : rows) {
+            if (!(row instanceof Map<?, ?> map)) {
+                continue;
+            }
+            Long productId = parseLong(map.get("productId"));
+            BigDecimal qty = parseDecimal(map.get("suggestedQty"));
+            AiReplenishmentSuggestVO.Item item = productId == null ? null : byProduct.get(productId);
+            if (item == null || qty == null || qty.signum() < 0) {
+                continue;
+            }
+            item.setSuggestedQty(qty.setScale(4, RoundingMode.HALF_UP));
+            Object reason = map.get("reason");
+            if (reason != null && StrUtil.isNotBlank(String.valueOf(reason))) {
+                item.setReason(String.valueOf(reason));
+            }
+            applied++;
+        }
+        return applied > 0;
+    }
+
+    private BigDecimal expiryRiskQty(Store store, Warehouse warehouse, Product product, LocalDate today) {
+        if (!Integer.valueOf(1).equals(product.getBatchManaged())) {
+            return BigDecimal.ZERO;
+        }
+        List<InventoryBalance> balances = inventoryService.listBalance(
+                store.getCompanyId(), warehouse.getId(), product.getId());
+        List<Long> batchIds = balances.stream()
+                .map(InventoryBalance::getBatchId)
+                .filter(id -> id != null && id > 0)
+                .distinct()
+                .toList();
+        if (batchIds.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+        Map<Long, InventoryBatch> batches = batchMapper.selectBatchIds(batchIds).stream()
+                .collect(Collectors.toMap(InventoryBatch::getId, Function.identity()));
+        int warnDays = product.getExpiryWarnDays() == null ? 0 : product.getExpiryWarnDays();
+        LocalDate limit = today.plusDays(Math.max(warnDays, 0));
+        BigDecimal risk = BigDecimal.ZERO;
+        for (InventoryBalance balance : balances) {
+            InventoryBatch batch = batches.get(balance.getBatchId());
+            if (batch != null && batch.getExpiryDate() != null
+                    && !date(batch.getExpiryDate()).isAfter(limit)) {
+                risk = risk.add(AmountUtil.nvl(balance.getQty()));
+            }
+        }
+        return risk;
+    }
+
+    private Long parseLong(Object value) {
+        try {
+            return value == null ? null : Long.valueOf(String.valueOf(value));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private BigDecimal parseDecimal(Object value) {
+        try {
+            return value == null ? null : new BigDecimal(String.valueOf(value));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private LocalDate date(Date value) {
+        return value.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
     }
 
     public AiSettlementAnomalyVO settlementAnomalies(Long dailyId) {
@@ -289,6 +551,64 @@ public class AiService {
         if (daily.getStatus() == ErpStatus.Settlement.DIFF_PENDING) {
             risks.add(risk("UNAPPROVED_DIFF", "HIGH", "存在未审批差异",
                     "完成差异审批后再确认日结"));
+        }
+        Calendar end = Calendar.getInstance();
+        end.setTime(daily.getBizDate());
+        end.add(Calendar.DAY_OF_MONTH, 1);
+        List<PosSale> sales = posSaleMapper.selectList(Wrappers.<PosSale>lambdaQuery()
+                .eq(PosSale::getStoreId, daily.getStoreId())
+                .ge(PosSale::getBizDate, daily.getBizDate())
+                .lt(PosSale::getBizDate, end.getTime())
+                .in(PosSale::getStatus, ErpStatus.PosSale.COMPLETED,
+                        ErpStatus.PosSale.PARTIALLY_RETURNED, ErpStatus.PosSale.RETURNED)
+                .eq(PosSale::getIsDeleted, 0));
+        List<PosSale> returns = sales.stream()
+                .filter(sale -> Objects.equals(sale.getSaleType(), ErpStatus.PosSaleType.RETURN))
+                .toList();
+        BigDecimal salesGross = sales.stream()
+                .filter(sale -> Objects.equals(sale.getSaleType(), ErpStatus.PosSaleType.SALE))
+                .map(PosSale::getGrossAmount).map(AmountUtil::nvl)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal refundAmount = returns.stream()
+                .map(PosSale::getGrossAmount).map(AmountUtil::nvl).map(BigDecimal::abs)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (returns.size() >= 3 || (salesGross.signum() > 0
+                && refundAmount.compareTo(salesGross.multiply(new BigDecimal("0.20"))) > 0)) {
+            risks.add(risk("ABNORMAL_REFUND", "HIGH",
+                    "退货 " + returns.size() + " 笔，退款金额 " + refundAmount.stripTrailingZeros().toPlainString() + " 元",
+                    "逐笔核对原销售单、退货数量和退款渠道"));
+        }
+        BigDecimal discount = sales.stream().map(PosSale::getDiscountAmount).map(AmountUtil::nvl)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (discount.signum() > 0) {
+            risks.add(risk("ABNORMAL_DISCOUNT", "MEDIUM",
+                    "存在折扣金额 " + discount.stripTrailingZeros().toPlainString() + " 元",
+                    "核对折扣权限和审批记录"));
+        }
+        long abnormalTime = sales.stream().filter(sale -> {
+            if (sale.getCreateTime() == null) {
+                return false;
+            }
+            Calendar hour = Calendar.getInstance();
+            hour.setTime(sale.getCreateTime());
+            int value = hour.get(Calendar.HOUR_OF_DAY);
+            return value < 7 || value >= 23;
+        }).count();
+        if (abnormalTime >= 3) {
+            risks.add(risk("ABNORMAL_TIME", "MEDIUM",
+                    "非营业时段存在 " + abnormalTime + " 笔交易",
+                    "核对交接班记录和异常时段销售明细"));
+        }
+        Map<Long, Long> returnsByShift = returns.stream()
+                .filter(sale -> sale.getShiftId() != null)
+                .collect(Collectors.groupingBy(PosSale::getShiftId, Collectors.counting()));
+        Long abnormalShift = returnsByShift.entrySet().stream()
+                .filter(entry -> entry.getValue() >= 3)
+                .map(Map.Entry::getKey).findFirst().orElse(null);
+        if (abnormalShift != null) {
+            risks.add(risk("CASHIER_ANOMALY", "HIGH",
+                    "班次 " + abnormalShift + " 退货集中，共 " + returnsByShift.get(abnormalShift) + " 笔",
+                    "核对收银员操作日志和相关原销售单"));
         }
         AiSettlementAnomalyVO result = new AiSettlementAnomalyVO();
         result.setDailyId(dailyId);
@@ -358,13 +678,46 @@ public class AiService {
     }
 
     public AiFeedbackStatsVO feedbackStats() {
+        long pending = suggestionMapper.selectCount(Wrappers.<AiSuggestion>lambdaQuery()
+                .eq(AiSuggestion::getStatus, ErpStatus.AiSuggestionStatus.PENDING));
+        long accepted = suggestionMapper.selectCount(Wrappers.<AiSuggestion>lambdaQuery()
+                .eq(AiSuggestion::getStatus, ErpStatus.AiSuggestionStatus.ACCEPTED));
+        long rejected = suggestionMapper.selectCount(Wrappers.<AiSuggestion>lambdaQuery()
+                .eq(AiSuggestion::getStatus, ErpStatus.AiSuggestionStatus.REJECTED));
+        long decided = accepted + rejected;
+        long suggestions = pending + accepted + rejected;
+        long lowConfidence = suggestionMapper.selectCount(Wrappers.<AiSuggestion>lambdaQuery()
+                .lt(AiSuggestion::getConfidence, new BigDecimal("0.75")));
+        long calls = callLogMapper.selectCount(Wrappers.<AiCallLog>lambdaQuery());
+        long failed = callLogMapper.selectCount(Wrappers.<AiCallLog>lambdaQuery()
+                .eq(AiCallLog::getStatus, ErpStatus.AiStatus.FAILED));
+        List<AiCallLog> logs = callLogMapper.selectList(Wrappers.<AiCallLog>lambdaQuery()
+                .select(AiCallLog::getLatencyMs));
+        BigDecimal averageLatency = logs.isEmpty() ? BigDecimal.ZERO
+                : BigDecimal.valueOf(logs.stream().map(AiCallLog::getLatencyMs)
+                .filter(Objects::nonNull).mapToLong(Integer::longValue).average().orElse(0))
+                .setScale(2, RoundingMode.HALF_UP);
+        Map<String, Long> rejectReasons = feedbackMapper.selectList(Wrappers.<AiFeedback>lambdaQuery()
+                        .eq(AiFeedback::getAction, ErpStatus.AiFeedbackAction.REJECT))
+                .stream().collect(Collectors.groupingBy(feedback -> {
+                    if (StrUtil.isBlank(feedback.getReason())) {
+                        return "未填写";
+                    }
+                    return feedback.getReason().length() > 40
+                            ? feedback.getReason().substring(0, 40) + "…" : feedback.getReason();
+                }, TreeMap::new, Collectors.counting()));
         return new AiFeedbackStatsVO(
-                suggestionMapper.selectCount(Wrappers.<AiSuggestion>lambdaQuery()
-                        .eq(AiSuggestion::getStatus, ErpStatus.AiSuggestionStatus.PENDING)),
-                suggestionMapper.selectCount(Wrappers.<AiSuggestion>lambdaQuery()
-                        .eq(AiSuggestion::getStatus, ErpStatus.AiSuggestionStatus.ACCEPTED)),
-                suggestionMapper.selectCount(Wrappers.<AiSuggestion>lambdaQuery()
-                        .eq(AiSuggestion::getStatus, ErpStatus.AiSuggestionStatus.REJECTED)));
+                pending, accepted, rejected,
+                ratio(accepted, decided),
+                ratio(failed, calls),
+                ratio(lowConfidence, suggestions),
+                averageLatency,
+                rejectReasons);
+    }
+
+    private BigDecimal ratio(long value, long total) {
+        return total == 0 ? BigDecimal.ZERO
+                : BigDecimal.valueOf(value).divide(BigDecimal.valueOf(total), 4, RoundingMode.HALF_UP);
     }
 
     public void unavailable() {
@@ -372,8 +725,17 @@ public class AiService {
     }
 
     private void requireAiConfigured() {
-        if (!aiGateway.isConfigured()) {
+        if (!configService.bool("AI_SCENE_ENABLED", true) || !aiGateway.isConfigured()) {
             unavailable();
+        }
+        int limit = configService.integer("AI_DAILY_LIMIT", 1000);
+        if (limit > 0) {
+            Date start = Date.from(LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant());
+            long todayCalls = callLogMapper.selectCount(Wrappers.<AiCallLog>lambdaQuery()
+                    .ge(AiCallLog::getCreateTime, start));
+            if (todayCalls >= limit) {
+                throw new ServiceException(42901, "AI 今日调用次数已达上限，请手工完成当前操作");
+            }
         }
     }
 
@@ -451,6 +813,19 @@ public class AiService {
         return suggestion;
     }
 
+    private Map<String, Object> callModel(int scene, int bizType, Long bizId, Object request,
+                                          long startMillis, Supplier<Map<String, Object>> call) {
+        try {
+            return call.get();
+        } catch (RuntimeException e) {
+            String errorCode = e instanceof ServiceException serviceException
+                    ? String.valueOf(serviceException.getCode()) : "AI_CALL_FAILED";
+            recordCallLog(scene, bizType, bizId, request, e.getMessage(), startMillis,
+                    ErpStatus.AiStatus.FAILED, errorCode, modelCode, AI_PROMPT_VERSION);
+            throw e;
+        }
+    }
+
     private void recordCall(int scene, int bizType, Long bizId, Object request,
                             String responseSummary, long startMillis) {
         recordCallLog(scene, bizType, bizId, request, responseSummary,
@@ -484,7 +859,7 @@ public class AiService {
         callLogMapper.insert(log);
     }
 
-    private void validateVoucherLines(AiVoucherSuggestVO result) {
+    private void validateVoucherLines(AiVoucherSuggestVO result, Long companyId) {
         if (result.getLines() == null || result.getLines().isEmpty()) {
             throw new ServiceException(42201, "AI 凭证建议格式不合法");
         }
@@ -494,6 +869,15 @@ public class AiService {
             if (line.getDirection() == null || line.getAmount() == null || line.getAmount().signum() < 0) {
                 throw new ServiceException(42201, "AI 凭证建议格式不合法");
             }
+            FinAccount account = finAccountMapper.selectOne(Wrappers.<FinAccount>lambdaQuery()
+                    .eq(FinAccount::getCompanyId, companyId)
+                    .eq(FinAccount::getCode, line.getAccountCode())
+                    .eq(FinAccount::getStatus, 1)
+                    .last("LIMIT 1"));
+            if (account == null || !Integer.valueOf(1).equals(account.getIsLeaf())) {
+                throw new ServiceException(42201, "AI 建议引用了不存在的末级科目");
+            }
+            line.setAccountName(account.getName());
             if (line.getDirection() == ErpStatus.AccountDirection.DEBIT) {
                 debit = debit.add(line.getAmount());
             } else if (line.getDirection() == ErpStatus.AccountDirection.CREDIT) {
@@ -534,6 +918,20 @@ public class AiService {
         AiSuggestion suggestion = suggestionMapper.selectById(id);
         if (suggestion == null) {
             throw new ServiceException("AI 建议不存在");
+        }
+        if (Objects.equals(suggestion.getBizType(), ErpStatus.AuditBizType.PURCHASE_RECEIPT)
+                && suggestion.getBizId() != null) {
+            purchaseReceiptService.detail(suggestion.getBizId());
+        } else if (Objects.equals(suggestion.getBizType(), ErpStatus.AuditBizType.SETTLEMENT)
+                && suggestion.getBizId() != null) {
+            DailySettlement daily = settlementMapper.selectById(suggestion.getBizId());
+            if (daily == null) {
+                throw new ServiceException("日结单不存在");
+            }
+            dataScopeService.requireStore(daily.getStoreId());
+        } else if (Objects.equals(suggestion.getBizType(), ErpStatus.AuditBizType.REPLENISHMENT)
+                && suggestion.getBizId() != null) {
+            dataScopeService.requireStore(suggestion.getBizId());
         }
         return suggestion;
     }

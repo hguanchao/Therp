@@ -19,7 +19,11 @@ VALUES (1, '000000', '默认密码', 'SYS_DEFAULT_PASSWORD', '123456', 1, 1, NOW
        (2, '000000', '登录验证码开关', 'SYS_LOGIN_CAPTCHA_ENABLED', 'true', 1, 1, NOW(), 1, NOW(), 0),
        (3, '000000', '报表同步导出上限', 'ERP_REPORT_EXPORT_MAX_ROWS', '10000', 1, 1, NOW(), 1, NOW(), 0),
        (4, '000000', 'AI 场景开关', 'AI_SCENE_ENABLED', 'false', 1, 1, NOW(), 1, NOW(), 0),
-       (5, '000000', '离线销售支付方式', 'ERP_OFFLINE_PAYMENT_METHOD', 'CASH', 1, 1, NOW(), 1, NOW(), 0)
+       (5, '000000', '离线销售支付方式', 'ERP_OFFLINE_PAYMENT_METHOD', 'CASH', 1, 1, NOW(), 1, NOW(), 0),
+       (6, '000000', '采购收货容差数量', 'ERP_PURCHASE_RECEIPT_TOLERANCE', '0', 1, 1, NOW(), 1, NOW(), 0),
+       (7, '000000', '门店收货差异审批阈值', 'ERP_STORE_RECEIPT_DIFF_THRESHOLD', '0', 1, 1, NOW(), 1, NOW(), 0),
+       (8, '000000', 'AI 每日调用上限', 'AI_DAILY_LIMIT', '1000', 1, 1, NOW(), 1, NOW(), 0),
+       (9, '000000', '凭证自动过账开关', 'ERP_VOUCHER_AUTO_POST', 'true', 1, 1, NOW(), 1, NOW(), 0)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO sys_dept (id, tenant_id, parent_id, ancestors, code, name, status, sort,
@@ -45,9 +49,9 @@ VALUES (201, '000000', 0, 'SYS_DISABLE', '禁用状态', NULL, 1, 1, NOW(), 1, N
        (213, '000000', 211, 'ERP_PAYMENT_METHOD', '微信', '2', 2, 1, NOW(), 1, NOW(), 0),
        (214, '000000', 211, 'ERP_PAYMENT_METHOD', '支付宝', '3', 3, 1, NOW(), 1, NOW(), 0),
        (221, '000000', 0, 'ERP_DIFF_REASON', '差异原因', NULL, 3, 1, NOW(), 1, NOW(), 0),
-       (222, '000000', 221, 'ERP_DIFF_REASON', '现金长短款', 'CASH_DIFF', 1, 1, NOW(), 1, NOW(), 0),
-       (223, '000000', 221, 'ERP_DIFF_REASON', '支付渠道差异', 'PAYMENT_DIFF', 2, 1, NOW(), 1, NOW(), 0),
-       (224, '000000', 221, 'ERP_DIFF_REASON', '收货数量差异', 'RECEIPT_DIFF', 3, 1, NOW(), 1, NOW(), 0),
+       (222, '000000', 221, 'ERP_DIFF_REASON', '现金长短款', '1', 1, 1, NOW(), 1, NOW(), 0),
+       (223, '000000', 221, 'ERP_DIFF_REASON', '支付渠道差异', '2', 2, 1, NOW(), 1, NOW(), 0),
+       (224, '000000', 221, 'ERP_DIFF_REASON', '收货数量差异', '3', 3, 1, NOW(), 1, NOW(), 0),
        (231, '000000', 0, 'ERP_DOC_STATUS', '单据状态', NULL, 4, 1, NOW(), 1, NOW(), 0),
        (232, '000000', 231, 'ERP_DOC_STATUS', '草稿', 'DRAFT', 1, 1, NOW(), 1, NOW(), 0),
        (233, '000000', 231, 'ERP_DOC_STATUS', '待审批', 'PENDING', 2, 1, NOW(), 1, NOW(), 0),

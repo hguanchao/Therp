@@ -32,6 +32,7 @@ import com.th.erp.biz.masterdata.service.IProductService;
 import com.th.erp.biz.masterdata.service.IWarehouseService;
 import com.th.erp.biz.platform.service.AuditLogService;
 import com.th.erp.biz.platform.service.DataScopeService;
+import com.th.erp.biz.platform.service.ErpConfigService;
 import com.th.erp.biz.platform.service.SequenceService;
 import com.th.erp.biz.procurement.mapper.PurchaseOrderLineMapper;
 import com.th.erp.biz.procurement.mapper.PurchaseOrderMapper;
@@ -73,6 +74,7 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
     private final SequenceService sequenceService;
     private final AuditLogService auditLogService;
     private final DataScopeService dataScopeService;
+    private final ErpConfigService configService;
 
     @Override
     public IPage<PurchaseReceiptVO> pageList(PurchaseReceiptQuery query) {
@@ -154,6 +156,7 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
         }
         int lineNo = 1;
         Set<Long> orderLineIds = new HashSet<>();
+        BigDecimal tolerance = receiptTolerance();
         for (PurchaseReceiptDTO.Line line : body.getLines()) {
             PurchaseOrderLine orderLine = orderLineMapper.selectById(line.getOrderLineId());
             if (orderLine == null || !order.getId().equals(orderLine.getOrderId())) {
@@ -167,7 +170,7 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
             }
             BigDecimal remaining = AmountUtil.nvl(orderLine.getQty())
                     .subtract(AmountUtil.nvl(orderLine.getReceivedQty()));
-            if (line.getQty().compareTo(remaining) > 0) {
+            if (line.getQty().compareTo(remaining.add(tolerance)) > 0) {
                 throw new ServiceException("收货数量超过订单未收数量");
             }
             Product product = productService.getById(line.getProductId());
@@ -244,6 +247,7 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
         BigDecimal totalNet = BigDecimal.ZERO;
         BigDecimal totalTax = BigDecimal.ZERO;
         BigDecimal totalGross = BigDecimal.ZERO;
+        BigDecimal tolerance = receiptTolerance();
         for (PurchaseReceiptLine line : lines) {
             if (line.getAcceptanceResult() == null || line.getAcceptanceResult() != 1) {
                 throw new ServiceException("存在验收不合格的明细，不能入库过账");
@@ -257,7 +261,7 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
             }
             BigDecimal remaining = AmountUtil.nvl(orderLine.getQty())
                     .subtract(AmountUtil.nvl(orderLine.getReceivedQty()));
-            if (line.getQty().compareTo(remaining) > 0) {
+            if (line.getQty().compareTo(remaining.add(tolerance)) > 0) {
                 throw new ServiceException("收货数量超过订单未收数量");
             }
             InventoryBatch batch = inventoryService.getOrCreateBatch(receipt.getCompanyId(),
@@ -281,16 +285,16 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
         order.setVersion((order.getVersion() == null ? 0 : order.getVersion()) + 1);
         orderMapper.updateById(order);
         List<VoucherLineSpec> voucherLines = new ArrayList<>();
-        voucherLines.add(new VoucherLineSpec(voucherService.account(receipt.getCompanyId(),
-                ErpStatus.AccountCode.INVENTORY).getId(), "采购入库",
+        voucherLines.add(new VoucherLineSpec(voucherService.ruleAccount(receipt.getCompanyId(),
+                ErpStatus.FinRuleBizType.PURCHASE, true, ErpStatus.AccountCode.INVENTORY).getId(), "采购入库",
                 totalNet, BigDecimal.ZERO, null, null));
         if (totalTax.signum() > 0) {
             voucherLines.add(new VoucherLineSpec(voucherService.account(receipt.getCompanyId(),
                     ErpStatus.AccountCode.INPUT_TAX).getId(), "待认证进项税额",
                     totalTax, BigDecimal.ZERO, null, null));
         }
-        voucherLines.add(new VoucherLineSpec(voucherService.account(receipt.getCompanyId(),
-                ErpStatus.AccountCode.PAYABLE).getId(), "暂估应付",
+        voucherLines.add(new VoucherLineSpec(voucherService.ruleAccount(receipt.getCompanyId(),
+                ErpStatus.FinRuleBizType.PURCHASE, false, ErpStatus.AccountCode.PAYABLE).getId(), "暂估应付",
                 BigDecimal.ZERO, totalGross, null, null));
         String voucherNo = voucherService.generate(receipt.getCompanyId(), receipt.getReceiptDate(),
                 ErpStatus.VoucherSource.PURCHASE_RECEIPT, receipt.getId(), voucherLines).getVoucherNo();
@@ -397,6 +401,8 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
                 ErpStatus.VoucherSource.PURCHASE_RECEIPT, receipt.getId());
         if (voucher != null && voucher.getStatus() == ErpStatus.Voucher.POSTED) {
             voucherService.reverse(voucher.getId(), body.getReason());
+        } else if (voucher != null) {
+            voucherService.cancelDraft(voucher.getId());
         }
         receipt.setStatus(ErpStatus.PurchaseReceipt.REVERSED);
         receipt.setVersion((receipt.getVersion() == null ? 0 : receipt.getVersion()) + 1);
@@ -414,5 +420,9 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
     private boolean isExpired(Date expiryDate) {
         return expiryDate != null && expiryDate.toInstant()
                 .atZone(ZoneId.systemDefault()).toLocalDate().isBefore(LocalDate.now());
+    }
+
+    private BigDecimal receiptTolerance() {
+        return configService.decimal("ERP_PURCHASE_RECEIPT_TOLERANCE", BigDecimal.ZERO).max(BigDecimal.ZERO);
     }
 }

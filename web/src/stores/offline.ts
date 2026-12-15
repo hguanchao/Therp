@@ -9,12 +9,35 @@ export interface OfflineSale {
   createdAt: number
 }
 
+export interface OfflineProduct {
+  key: string
+  storeId: number
+  productId: number
+  code?: string
+  name?: string
+  spec?: string
+  unit?: string
+  barcode?: string
+  packageUnit?: string
+  conversionRate?: number
+  retailPrice: string | number
+  stockQty: string | number
+  saleable?: boolean
+  hint?: string
+  batchManaged?: number
+}
+
 class OfflineDatabase extends Dexie {
   sales!: Table<OfflineSale, string>
+  catalog!: Table<OfflineProduct, string>
 
   constructor() {
     super('therp-pos')
     this.version(1).stores({ sales: 'clientSaleId, createdAt' })
+    this.version(2).stores({
+      sales: 'clientSaleId, createdAt',
+      catalog: 'key, storeId',
+    })
   }
 }
 
@@ -23,6 +46,12 @@ export interface CartLine {
   batchId?: number
   retailPrice: number
   qty: number
+}
+
+export interface SyncResult {
+  successCount?: number
+  failedCount?: number
+  items?: { clientSaleId: string; saleId?: number; saleNo?: string; success: boolean; message?: string }[]
 }
 
 export function cartTotal(lines: CartLine[]): number {
@@ -47,18 +76,42 @@ export const useOfflineStore = defineStore('offline', () => {
     await refresh()
   }
 
-  async function sync() {
+  async function cacheCatalog(storeId: number, products: OfflineProduct[]) {
+    const rows = products.map((product) => ({
+      ...product,
+      key: `${storeId}:${product.productId}`,
+      storeId,
+    }))
+    await db.catalog.bulkPut(rows)
+  }
+
+  async function cachedCatalog(storeId: number) {
+    return db.catalog.where('storeId').equals(storeId).toArray()
+  }
+
+  async function removePending(clientSaleId: string) {
+    await db.sales.delete(clientSaleId)
+    await refresh()
+  }
+
+  async function sync(): Promise<SyncResult> {
     if (!online.value || !pending.value.length) {
-      return
+      return { successCount: 0, failedCount: 0, items: [] }
     }
-    const result = await erpApi.post<{ failedCount?: number }>('pos/sales/sync',
+    const result = await erpApi.post<SyncResult>('pos/sales/sync',
       pending.value.map((sale) => sale.payload) as unknown as Record<string, unknown>)
-    if (!result.failedCount) {
-      await db.sales.clear()
-      await refresh()
+    for (const item of result.items ?? []) {
+      if (item.success) {
+        await db.sales.delete(item.clientSaleId)
+      }
     }
+    await refresh()
+    return result
   }
 
   void refresh()
-  return { online, pending, pendingCount, refresh, enqueue, sync }
+  return {
+    online, pending, pendingCount, refresh, enqueue, cacheCatalog,
+    cachedCatalog, removePending, sync,
+  }
 })

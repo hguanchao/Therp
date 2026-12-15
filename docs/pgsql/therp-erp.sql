@@ -155,6 +155,7 @@ CREATE TABLE md_product (
     id                bigint       NOT NULL,
     code              varchar(32)  NOT NULL,
     name              varchar(100) NOT NULL,
+    category          varchar(64),
     generic_name      varchar(100),
     spec              varchar(100),
     dosage_form       varchar(50),

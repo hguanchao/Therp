@@ -105,15 +105,26 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
                 .collect(Collectors.groupingBy(PosStockVO::getProductId));
         for (PosProductVO product : products) {
             List<PosStockVO> rows = stockByProduct.getOrDefault(product.getProductId(), List.of());
+            BigDecimal totalStock = rows.stream()
+                    .map(row -> AmountUtil.nvl(row.getQty()))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
             BigDecimal available = rows.stream()
                     .filter(row -> !isExpired(row.getExpiryDate()))
                     .map(row -> AmountUtil.nvl(row.getQty()))
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
             product.setStockQty(available);
-            if (available.signum() <= 0) {
+            if (!Integer.valueOf(1).equals(product.getProductStatus())) {
                 product.setSaleable(false);
-                product.setHint(AmountUtil.nvl(product.getStockQty()).signum() <= 0
-                        ? "无库存" : "可用批次已过期");
+                product.setHint("商品已停用");
+            } else if (!Integer.valueOf(1).equals(product.getStoreProductStatus())) {
+                product.setSaleable(false);
+                product.setHint("门店商品已停售");
+            } else if (!Boolean.TRUE.equals(product.getEffectiveActive())) {
+                product.setSaleable(false);
+                product.setHint("零售价尚未生效或已过期");
+            } else if (available.signum() <= 0) {
+                product.setSaleable(false);
+                product.setHint(totalStock.signum() > 0 ? "可用批次已过期" : "无库存");
             } else {
                 product.setSaleable(true);
                 product.setHint(null);
@@ -488,6 +499,18 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
         removeById(id);
         auditLogService.record(sale.getCompanyId(), sale.getStoreId(), ErpStatus.AuditBizType.POS_SALE,
                 id, ErpStatus.AuditAction.CANCEL, null, "离线销售冲突已处理");
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void recordPrint(Long id) {
+        PosSale sale = getById(id);
+        if (sale == null) {
+            throw new ServiceException("POS 销售单不存在");
+        }
+        dataScopeService.requireStore(sale.getStoreId());
+        auditLogService.record(sale.getCompanyId(), sale.getStoreId(), ErpStatus.AuditBizType.POS_SALE,
+                id, ErpStatus.AuditAction.PRINT, null, "打印/重打小票：" + sale.getSaleNo());
     }
 
     private List<Allocation> resolveSaleAllocations(Store store, Warehouse warehouse,

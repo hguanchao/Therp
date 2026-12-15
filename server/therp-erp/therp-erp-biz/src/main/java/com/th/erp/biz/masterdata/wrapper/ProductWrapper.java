@@ -27,6 +27,7 @@ public class ProductWrapper extends BaseEntityWrapper<Product, ProductVO> {
     public LambdaQueryWrapper<Product> lambda(ProductQuery query) {
         String code = query.getCode();
         String name = query.getName();
+        String category = query.getCategory();
         String genericName = query.getGenericName();
         String manufacturer = query.getManufacturer();
         Integer prescriptionType = query.getPrescriptionType();
@@ -35,6 +36,7 @@ public class ProductWrapper extends BaseEntityWrapper<Product, ProductVO> {
         return Wrappers.<Product>lambdaQuery()
                 .like(StrUtil.isNotBlank(code), Product::getCode, code)
                 .like(StrUtil.isNotBlank(name), Product::getName, name)
+                .like(StrUtil.isNotBlank(category), Product::getCategory, category)
                 .like(StrUtil.isNotBlank(genericName), Product::getGenericName, genericName)
                 .like(StrUtil.isNotBlank(manufacturer), Product::getManufacturer, manufacturer)
                 .eq(ObjUtil.isNotEmpty(prescriptionType), Product::getPrescriptionType, prescriptionType)

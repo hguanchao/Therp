@@ -55,6 +55,9 @@ public class DictServiceImpl extends ServiceImpl<DictMapper, Dict> implements ID
     @Transactional(rollbackFor = Exception.class)
     public boolean save(DictDTO body) {
         Dict dict = BeanUtil.copy(body, Dict.class);
+        if (dict.getStatus() == null) {
+            dict.setStatus(1);
+        }
         // 根分组把 parentId 归一为 0，0 不是真实字典id不能拿去查库
         if (TreeUtil.isRoot(dict.getParentId())) {
             dict.setParentId(TOP_PARENT_ID);
@@ -94,5 +97,14 @@ public class DictServiceImpl extends ServiceImpl<DictMapper, Dict> implements ID
             remove(Wrappers.<Dict>lambdaQuery().in(Dict::getParentId, ids));
         }
         return isSuccess;
+    }
+
+    @Override
+    public List<DictTree> options(String code) {
+        return BeanUtil.copy(list(Wrappers.<Dict>lambdaQuery()
+                .eq(Dict::getCode, code)
+                .gt(Dict::getParentId, TOP_PARENT_ID)
+                .eq(Dict::getStatus, 1)
+                .orderByAsc(Dict::getSort)), DictTree.class);
     }
 }

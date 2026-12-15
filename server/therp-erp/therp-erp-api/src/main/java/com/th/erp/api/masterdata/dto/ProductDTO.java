@@ -27,6 +27,9 @@ public class ProductDTO {
     @NotBlank(message = "商品名称不能为空")
     private String name;
 
+    @Schema(description = "商品品类")
+    private String category;
+
     @Schema(description = "generic名称")
     private String genericName;
 

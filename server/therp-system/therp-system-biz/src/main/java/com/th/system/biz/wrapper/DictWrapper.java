@@ -28,6 +28,7 @@ public class DictWrapper extends BaseEntityWrapper<Dict, DictVO> {
                 .eq(ObjUtil.isNotEmpty(parentId), Dict::getParentId, parentId)
                 .like(StrUtil.isNotBlank(code), Dict::getCode, code)
                 .like(StrUtil.isNotBlank(label), Dict::getLabel, label)
+                .eq(ObjUtil.isNotEmpty(query.getStatus()), Dict::getStatus, query.getStatus())
                 .orderByAsc(Dict::getSort).orderByDesc(Dict::getCreateTime);
     }
 }

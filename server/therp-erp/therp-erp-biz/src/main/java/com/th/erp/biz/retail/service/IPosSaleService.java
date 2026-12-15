@@ -37,4 +37,6 @@ public interface IPosSaleService extends IService<PosSale> {
     void recordConflict(PosSaleDTO body);
 
     void resolveConflict(Long id);
+
+    void recordPrint(Long id);
 }

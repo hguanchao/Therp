@@ -30,7 +30,6 @@
     <select id="countUnsynced" resultType="long">
         SELECT COUNT(*) FROM pos_sale
         WHERE store_id = #{query.storeId}
-          AND biz_date = #{query.bizDate}
           AND sync_status &lt;&gt; 2
           AND is_deleted = 0
     </select>

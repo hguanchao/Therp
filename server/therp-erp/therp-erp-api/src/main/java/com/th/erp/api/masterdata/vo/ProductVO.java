@@ -24,6 +24,9 @@ public class ProductVO {
     @Schema(description = "名称")
     private String name;
 
+    @Schema(description = "商品品类")
+    private String category;
+
     @Schema(description = "generic名称")
     private String genericName;
 

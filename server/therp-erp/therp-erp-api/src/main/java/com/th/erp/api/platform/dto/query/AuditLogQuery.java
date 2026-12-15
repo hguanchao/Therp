@@ -32,6 +32,9 @@ public class AuditLogQuery extends Query {
     @Schema(description = "业务id")
     private Long bizId;
 
+    @Schema(description = "业务单号（模糊查询）")
+    private String bizNo;
+
     @Schema(description = "action")
     private Integer action;
 

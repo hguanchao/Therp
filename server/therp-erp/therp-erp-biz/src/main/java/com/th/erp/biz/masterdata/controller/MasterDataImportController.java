@@ -1,5 +1,6 @@
 package com.th.erp.biz.masterdata.controller;
 
+import com.alibaba.excel.EasyExcel;
 import com.th.common.core.http.R;
 import com.th.common.security.annotation.PreAuthorize;
 import com.th.erp.api.common.dto.ImportResultDTO;
@@ -12,14 +13,22 @@ import com.th.erp.biz.masterdata.service.IStoreProductService;
 import com.th.erp.biz.masterdata.service.ISupplierService;
 import com.th.erp.api.inventory.dto.InitialStockDTO;
 import com.th.erp.biz.inventory.service.InitialStockImportService;
+import jakarta.servlet.http.HttpServletResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.AllArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 @RestController
 @AllArgsConstructor
@@ -59,5 +68,21 @@ public class MasterDataImportController {
     @Operation(summary = "期初库存模板导入")
     public R<ImportResultDTO> initialStock(@RequestParam("file") MultipartFile file) {
         return R.data(importService.importRows(file, InitialStockDTO.class, initialStockImportService::importStock));
+    }
+
+    @GetMapping("/templates/{type}")
+    @Operation(summary = "下载主数据导入模板")
+    public void template(@PathVariable("type") String type, HttpServletResponse response) throws IOException {
+        Class<?> rowType = switch (type) {
+            case "products" -> ProductDTO.class;
+            case "suppliers" -> SupplierDTO.class;
+            case "store-products" -> StoreProductDTO.class;
+            case "initial-stock" -> InitialStockDTO.class;
+            default -> throw new IllegalArgumentException("不支持的导入模板");
+        };
+        String filename = URLEncoder.encode(type + "-template.xlsx", StandardCharsets.UTF_8);
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setHeader("Content-Disposition", "attachment; filename*=UTF-8''" + filename);
+        EasyExcel.write(response.getOutputStream(), rowType).sheet("导入模板").doWrite(List.of());
     }
 }

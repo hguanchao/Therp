@@ -24,6 +24,7 @@ import com.th.erp.biz.reporting.mapper.ReportMapper;
 import com.th.erp.biz.reporting.mapper.RptExportTaskMapper;
 import com.th.erp.biz.reporting.storage.ReportExportStorage;
 import com.th.erp.biz.platform.service.DataScopeService;
+import com.th.erp.biz.platform.service.ErpConfigService;
 import com.alibaba.excel.EasyExcel;
 import com.alibaba.excel.ExcelWriter;
 import com.alibaba.excel.write.metadata.WriteSheet;
@@ -55,6 +56,7 @@ public class ReportService {
     private final ReportExportStorage storage;
     private final ReportExportWorker exportWorker;
     private final DataScopeService dataScopeService;
+    private final ErpConfigService configService;
     private final ThreadLocal<Integer> exportRowCount = new ThreadLocal<>();
 
     public List<StoreSalesReportVO> storeSales(ReportQuery query) {
@@ -100,31 +102,37 @@ public class ReportService {
             int rowCount = switch (query.getReportType()) {
                 case ErpStatus.ReportType.STORE_SALES -> {
                     List<StoreSalesReportVO> rows = reportMapper.storeSales(query);
+                    checkSyncLimit(rows.size());
                     PoiUtil.exports("门店销售日报", rows, StoreSalesReportVO.class, response);
                     yield rows.size();
                 }
                 case ErpStatus.ReportType.PRODUCT_SALES -> {
                     List<ProductSalesReportVO> rows = reportMapper.productSales(query);
+                    checkSyncLimit(rows.size());
                     PoiUtil.exports("商品销售报表", rows, ProductSalesReportVO.class, response);
                     yield rows.size();
                 }
                 case ErpStatus.ReportType.STORE_INVENTORY -> {
                     List<StoreInventoryReportVO> rows = reportMapper.storeInventory(query);
+                    checkSyncLimit(rows.size());
                     PoiUtil.exports("门店库存报表", rows, StoreInventoryReportVO.class, response);
                     yield rows.size();
                 }
                 case ErpStatus.ReportType.REPLENISHMENT -> {
                     List<ReplenishmentReportVO> rows = reportMapper.replenishment(query);
+                    checkSyncLimit(rows.size());
                     PoiUtil.exports("补货执行报表", rows, ReplenishmentReportVO.class, response);
                     yield rows.size();
                 }
                 case ErpStatus.ReportType.DAILY_SETTLEMENT -> {
                     List<DailySettlementReportVO> rows = reportMapper.dailySettlement(query);
+                    checkSyncLimit(rows.size());
                     PoiUtil.exports("日结汇总报表", rows, DailySettlementReportVO.class, response);
                     yield rows.size();
                 }
                 case ErpStatus.ReportType.STORE_PROFIT -> {
                     List<StoreProfitReportVO> rows = reportMapper.storeProfit(query);
+                    checkSyncLimit(rows.size());
                     PoiUtil.exports("门店毛利报表", rows, StoreProfitReportVO.class, response);
                     yield rows.size();
                 }
@@ -192,6 +200,13 @@ public class ReportService {
         }
     }
 
+    private void checkSyncLimit(int rows) {
+        int limit = configService.integer("ERP_REPORT_EXPORT_MAX_ROWS", 10_000);
+        if (limit > 0 && rows > limit) {
+            throw new ServiceException("导出数据超过 " + limit + " 行，请使用异步导出");
+        }
+    }
+
     public AsyncExportResultDTO submitExport(ReportExportDTO query) {
         normalize(query);
         RptExportTask task = new RptExportTask();
@@ -202,6 +217,7 @@ public class ReportService {
         persisted.setCompanyId(query.getCompanyId());
         persisted.setStoreId(query.getStoreId());
         persisted.setProductId(query.getProductId());
+        persisted.setCategory(query.getCategory());
         persisted.setStartDate(query.getStartDate());
         persisted.setEndDate(query.getEndDate());
         persisted.setExpiryWarnOnly(query.getExpiryWarnOnly());

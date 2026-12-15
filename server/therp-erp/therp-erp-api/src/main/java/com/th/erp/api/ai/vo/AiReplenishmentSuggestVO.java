@@ -38,6 +38,12 @@ public class AiReplenishmentSuggestVO {
         private BigDecimal avgDailySales;
         @Schema(description = "suggested数量")
         private BigDecimal suggestedQty;
+        @Schema(description = "公式基线数量")
+        private BigDecimal formulaQty;
+        @Schema(description = "临期库存数量")
+        private BigDecimal expiryRiskQty;
+        @Schema(description = "近期趋势系数")
+        private BigDecimal trendFactor;
         @Schema(description = "reason")
         private String reason;
     }

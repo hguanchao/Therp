@@ -56,6 +56,9 @@
           AND s.is_deleted = 0
           AND l.is_deleted = 0
           AND s.biz_date &gt;= #{query.startDate}
+        <if test="query.endDate != null">
+          AND s.biz_date &lt; #{query.endDate}
+        </if>
     </select>
 
     <select id="listBySaleId" resultType="com.th.erp.api.retail.entity.PosSaleLine">

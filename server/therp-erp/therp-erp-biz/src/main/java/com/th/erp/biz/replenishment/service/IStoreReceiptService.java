@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.th.common.jdbc.base.IService;
 import jakarta.servlet.http.HttpServletResponse;
 import com.th.erp.api.replenishment.dto.StoreReceiptDTO;
+import com.th.erp.api.replenishment.dto.StoreReceiptDiffApproveDTO;
 import com.th.erp.api.replenishment.dto.query.StoreReceiptQuery;
 import com.th.erp.api.replenishment.entity.StoreReceipt;
 import com.th.erp.api.replenishment.vo.StoreReceiptVO;
@@ -20,4 +21,6 @@ public interface IStoreReceiptService extends IService<StoreReceipt> {
     StoreReceiptVO save(StoreReceiptDTO body);
 
     StoreReceiptVO confirm(Long id);
+
+    StoreReceiptVO approveDiff(Long id, StoreReceiptDiffApproveDTO body);
 }

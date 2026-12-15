@@ -11,10 +11,12 @@ import com.th.common.security.model.AuthUser;
 import com.th.system.api.entity.Role;
 import com.th.system.api.entity.RoleDept;
 import com.th.system.api.entity.User;
+import com.th.system.api.entity.Config;
 import com.th.system.api.enums.DataScopeEnum;
 import com.th.system.api.feign.ISystemFeign;
 import com.th.system.api.vo.tree.MenuTree;
 import com.th.system.biz.service.IDeptService;
+import com.th.system.biz.service.IConfigService;
 import com.th.system.biz.service.IRoleDeptService;
 import com.th.system.biz.service.IUserRoleService;
 import com.th.system.biz.service.IUserService;
@@ -43,6 +45,7 @@ public class SystemFeign implements ISystemFeign {
     private final IDeptService deptService;
     private final IUserRoleService userRoleService;
     private final IRoleDeptService roleDeptService;
+    private final IConfigService configService;
 
     @Override
     public AuthUser userAuth(String tenantId, String account) {
@@ -58,6 +61,15 @@ public class SystemFeign implements ISystemFeign {
         authUser.setPermissions(TreeUtil.build(BeanUtil.copy(permissions, AuthPerm.class)));
         fillDataScope(authUser, NumUtil.toLong(user.getDeptId()), userRoles);
         return authUser;
+    }
+
+    @Override
+    public String configValue(String tenantId, String code) {
+        Config config = configService.getOne(Wrappers.<Config>lambdaQuery()
+                .eq(Config::getTenantId, tenantId)
+                .eq(Config::getCode, code)
+                .last("LIMIT 1"));
+        return config == null ? null : config.getValue();
     }
 
     /**

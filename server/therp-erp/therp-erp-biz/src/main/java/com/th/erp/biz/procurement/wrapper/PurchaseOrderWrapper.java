@@ -32,6 +32,9 @@ public class PurchaseOrderWrapper extends BaseEntityWrapper<PurchaseOrder, Purch
                 .eq(ObjUtil.isNotEmpty(query.getCompanyId()), PurchaseOrder::getCompanyId, query.getCompanyId())
                 .eq(ObjUtil.isNotEmpty(query.getSupplierId()), PurchaseOrder::getSupplierId, query.getSupplierId())
                 .eq(ObjUtil.isNotEmpty(query.getWarehouseId()), PurchaseOrder::getWarehouseId, query.getWarehouseId())
+                .exists(ObjUtil.isNotEmpty(query.getProductId()),
+                        "SELECT 1 FROM pur_order_line l WHERE l.order_id = pur_order.id AND l.product_id = {0} AND l.is_deleted = 0",
+                        query.getProductId())
                 .like(StrUtil.isNotBlank(query.getOrderNo()), PurchaseOrder::getOrderNo, query.getOrderNo())
                 .eq(ObjUtil.isNotEmpty(query.getStatus()), PurchaseOrder::getStatus, query.getStatus())
                 .ge(ObjUtil.isNotEmpty(query.getStartDate()), PurchaseOrder::getOrderDate, query.getStartDate())

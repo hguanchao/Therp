@@ -27,4 +27,7 @@ public class DictDTO {
 
     @Schema(description = "排序")
     private Integer sort;
+
+    @Schema(description = "状态 0=停用 1=启用")
+    private Integer status;
 }

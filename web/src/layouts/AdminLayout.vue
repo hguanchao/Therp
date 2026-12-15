@@ -8,7 +8,7 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
-const menus = computed(() => [
+const allMenus = [
   { group: '概览', items: [{ title: '首页', name: 'dashboard' }] },
   {
     group: '主数据',
@@ -20,6 +20,7 @@ const menus = computed(() => [
       { title: '仓库', name: 'warehouses' },
       { title: '门店商品', name: 'store-products' },
       { title: '商品条码', name: 'product-barcodes' },
+      { title: '期初库存导入', name: 'initial-stock' },
       { title: '调价审批', name: 'price-changes' },
     ],
   },
@@ -67,7 +68,15 @@ const menus = computed(() => [
       { title: '租户管理', name: 'system-tenants' },
     ],
   },
-])
+]
+const menus = computed(() => allMenus.map((group) => ({
+  ...group,
+  items: group.items.filter((item) => {
+    const target = router.resolve({ name: item.name })
+    const permission = String(target.meta.permission ?? '')
+    return !permission || auth.can(permission)
+  }),
+})).filter((group) => group.items.length > 0))
 
 async function logout() {
   await ElMessageBox.confirm('确认退出登录？', '提示', { type: 'warning' })

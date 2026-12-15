@@ -21,6 +21,7 @@ public interface PosSaleLineMapper extends BaseMapper<PosSaleLine> {
         private Long batchId;
         private Long storeId;
         private Date startDate;
+        private Date endDate;
     }
 
     BigDecimal returnedQty(@Param("query") SaleLineQuery query);

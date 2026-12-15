@@ -36,6 +36,9 @@ public class ReportQuery {
     @Schema(description = "商品id")
     private Long productId;
 
+    @Schema(description = "商品品类")
+    private String category;
+
     @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)
     @DateTimeFormat(pattern = DateUtil.NORM_DATE_PATTERN)
     @Schema(description = "开始日期")

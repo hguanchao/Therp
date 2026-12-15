@@ -5,11 +5,13 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.th.common.core.utils.BeanUtil;
 import com.th.common.core.utils.ObjUtil;
+import com.th.common.core.utils.StrUtil;
 import com.th.common.core.utils.JsonUtil;
 import com.th.common.jdbc.provider.Page;
 import com.th.common.web.utils.WebUtil;
 import com.th.common.security.utils.AuthUtil;
 import com.th.erp.api.platform.entity.AuditLog;
+import com.th.erp.api.platform.dto.AuditEventDTO;
 import com.th.erp.api.platform.dto.query.AuditLogQuery;
 import com.th.erp.api.platform.vo.AuditLogVO;
 import com.th.erp.biz.platform.mapper.AuditLogMapper;
@@ -43,6 +45,18 @@ public class AuditLogService {
                 .eq(ObjUtil.isNotEmpty(query.getUserId()), AuditLog::getUserId, query.getUserId())
                 .eq(ObjUtil.isNotEmpty(query.getBizType()), AuditLog::getBizType, query.getBizType())
                 .eq(ObjUtil.isNotEmpty(query.getBizId()), AuditLog::getBizId, query.getBizId())
+                .apply(StrUtil.isNotBlank(query.getBizNo()), """
+                        (CASE ep_audit_log.biz_type
+                          WHEN 7 THEN (SELECT order_no FROM pur_order WHERE id = ep_audit_log.biz_id)
+                          WHEN 8 THEN (SELECT receipt_no FROM pur_receipt WHERE id = ep_audit_log.biz_id)
+                          WHEN 9 THEN (SELECT request_no FROM rpl_request WHERE id = ep_audit_log.biz_id)
+                          WHEN 10 THEN (SELECT transfer_no FROM inv_transfer WHERE id = ep_audit_log.biz_id)
+                          WHEN 11 THEN (SELECT receipt_no FROM rpl_receipt WHERE id = ep_audit_log.biz_id)
+                          WHEN 12 THEN (SELECT shift_no FROM pos_shift WHERE id = ep_audit_log.biz_id)
+                          WHEN 13 THEN (SELECT sale_no FROM pos_sale WHERE id = ep_audit_log.biz_id)
+                          WHEN 15 THEN (SELECT voucher_no FROM fin_voucher WHERE id = ep_audit_log.biz_id)
+                        END) ILIKE CONCAT('%%', {0}, '%%')
+                        """, query.getBizNo())
                 .eq(ObjUtil.isNotEmpty(query.getAction()), AuditLog::getAction, query.getAction())
                 .ge(query.getStartTime() != null, AuditLog::getCreateTime, query.getStartTime())
                 .le(query.getEndTime() != null, AuditLog::getCreateTime, query.getEndTime())
@@ -74,6 +88,17 @@ public class AuditLogService {
         } catch (Exception e) {
             log.error("Failed to write ERP audit log, bizType={}, bizId={}", bizType, bizId, e);
         }
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void recordInternal(AuditEventDTO event) {
+        AuditLog auditLog = new AuditLog();
+        auditLog.setUserId(event.getUserId());
+        auditLog.setBizType(event.getBizType());
+        auditLog.setBizId(event.getBizId());
+        auditLog.setAction(event.getAction());
+        auditLog.setAfterJson(event.getDetail() == null ? null : JsonUtil.toJson(event.getDetail()));
+        auditLogMapper.insert(auditLog);
     }
 
     private String toJson(Object value) {

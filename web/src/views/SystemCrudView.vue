@@ -3,13 +3,14 @@ import { computed, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { systemApi } from '@/api/erp'
+import { createDefaultForm, systemFields, type FormField } from '@/config/resourceFields'
 import type { PageResult } from '@/types/api'
 
-type Row = Record<string, unknown> & { id?: number }
+type Row = Record<string, any> & { id?: number }
 const route = useRoute()
 const resource = computed(() => String(route.meta.resource ?? ''))
-const title = computed(() => String(route.meta.title ?? ''))
-const permission = computed(() => String(route.meta.permission ?? ''))
+const fields = computed<FormField[]>(() => systemFields[resource.value] ?? [])
+const permission = computed(() => String(route.meta.permission ?? '').replace(/:pageList$/, ''))
 const rows = ref<Row[]>([])
 const total = ref(0)
 const query = reactive({ current: 1, size: 20, keyword: '' })
@@ -18,16 +19,18 @@ const editing = ref<Row>({})
 
 async function load() {
   const page = await systemApi.page<Row>(resource.value, {
-    current: query.current,
-    size: query.size,
-    ...(query.keyword ? { keyword: query.keyword } : {}),
+    current: query.current, size: query.size,
+    ...(query.keyword && resource.value !== 'config' ? { name: query.keyword } : {}),
+    ...(query.keyword && resource.value === 'config' ? { name: query.keyword } : {}),
   }) as PageResult<Row>
   rows.value = page.records ?? []
   total.value = page.total ?? 0
 }
 
 function openCreate() {
-  editing.value = {}
+  const value = createDefaultForm(fields.value) as Row
+  if (resource.value === 'post') value.tenantId = '000000'
+  editing.value = value
   dialogVisible.value = true
 }
 
@@ -37,23 +40,26 @@ function openEdit(row: Row) {
 }
 
 async function save() {
-  await systemApi.save(resource.value, editing.value)
-  dialogVisible.value = false
-  ElMessage.success('保存成功')
-  await load()
+  try {
+    await systemApi.save(resource.value, editing.value)
+    dialogVisible.value = false
+    ElMessage.success('保存成功')
+    await load()
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '保存失败')
+  }
 }
 
 async function remove(row: Row) {
   if (!row.id) return
   await ElMessageBox.confirm('确认删除？', '提示', { type: 'warning' })
-  await systemApi.remove(resource.value, [row.id])
-  ElMessage.success('删除成功')
-  await load()
-}
-
-function onPageChange(page: number) {
-  query.current = page
-  void load()
+  try {
+    await systemApi.remove(resource.value, [row.id])
+    ElMessage.success('删除成功')
+    await load()
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '删除失败')
+  }
 }
 
 void load()
@@ -62,7 +68,7 @@ void load()
 <template>
   <div class="page">
     <div class="page-header">
-      <h3>{{ title }}</h3>
+      <h3>{{ route.meta.title }}</h3>
       <el-button v-permission="`${permission}:save`" type="primary" @click="openCreate">新增</el-button>
     </div>
     <div class="toolbar">
@@ -71,22 +77,32 @@ void load()
     </div>
     <el-table :data="rows" border stripe>
       <el-table-column prop="id" label="ID" width="90" />
-      <el-table-column v-for="key in Object.keys(rows[0] ?? { id: '' }).filter((item) => item !== 'id')"
-                       :key="key" :prop="key" :label="key" min-width="140" show-overflow-tooltip />
+      <el-table-column v-for="field in fields" :key="field.key" :label="field.label" min-width="140">
+        <template #default="{ row }">
+          <template v-if="field.options">{{ field.options.find((item) => String(item.value) === String(row[field.key]))?.label ?? row[field.key] }}</template>
+          <template v-else>{{ row[field.key] }}</template>
+        </template>
+      </el-table-column>
       <el-table-column label="操作" width="160" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-          <el-button link type="danger" @click="remove(row)">删除</el-button>
+          <el-button v-permission="`${permission}:save`" link type="primary" @click="openEdit(row)">编辑</el-button>
+          <el-button v-permission="`${permission}:deleted`" link type="danger" @click="remove(row)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
-    <el-pagination class="pagination" layout="total, prev, pager, next" :total="total"
-                   :page-size="query.size" :current-page="query.current" @current-change="onPageChange" />
+    <el-pagination class="pagination" layout="total, prev, pager, next" :total="total" :page-size="query.size"
+                   :current-page="query.current" @current-change="query.current = $event; load()" />
     <el-dialog v-model="dialogVisible" :title="editing.id ? '编辑' : '新增'" width="720px">
       <el-form :model="editing" label-width="110px">
         <div class="form-grid">
-          <el-form-item v-for="key in Object.keys(editing)" :key="key" :label="key">
-            <el-input v-model="editing[key]" :disabled="key === 'id'" />
+          <el-form-item v-for="field in fields" :key="field.key" :label="field.label" :required="field.required">
+            <el-select v-if="field.type === 'select'" v-model="editing[field.key]" style="width: 100%">
+              <el-option v-for="option in field.options ?? []" :key="String(option.value)" :label="option.label" :value="option.value" />
+            </el-select>
+            <el-input-number v-else-if="field.type === 'number'" v-model="editing[field.key]" :min="field.min" :precision="field.precision"
+                             controls-position="right" style="width: 100%" />
+            <el-input v-else-if="field.type === 'password'" v-model="editing[field.key]" type="password" :placeholder="field.placeholder" />
+            <el-input v-else v-model="editing[field.key]" :placeholder="field.placeholder" />
           </el-form-item>
         </div>
       </el-form>

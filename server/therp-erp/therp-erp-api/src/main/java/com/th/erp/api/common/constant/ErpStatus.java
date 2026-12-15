@@ -45,6 +45,7 @@ public interface ErpStatus {
         int DRAFT = 1;
         int CONFIRMED = 2;
         int CANCELLED = 3;
+        int DIFF_PENDING = 4;
     }
 
     interface PriceChange {
@@ -146,6 +147,8 @@ public interface ErpStatus {
         int LOGIN = 10;
         int LOGOUT = 11;
         int LOGIN_FAIL = 12;
+        int REJECT = 13;
+        int PRINT = 14;
     }
 
     interface AuditBizType {

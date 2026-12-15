@@ -66,6 +66,7 @@
         SELECT l.product_id,
                p.code AS product_code,
                p.name AS product_name,
+               p.category,
                p.unit,
                COALESCE(SUM(CASE WHEN s.sale_type = 1 THEN l.qty ELSE -l.qty END), 0) AS qty,
                COALESCE(SUM(CASE WHEN s.sale_type = 1 THEN l.retail_price * l.qty
@@ -84,7 +85,10 @@
         <if test="query.productId != null">
             AND l.product_id = #{query.productId}
         </if>
-         GROUP BY l.product_id, p.code, p.name, p.unit
+        <if test="query.category != null and query.category != ''">
+            AND p.category = #{query.category}
+        </if>
+         GROUP BY l.product_id, p.code, p.name, p.category, p.unit
          ORDER BY gross_sales DESC
     </select>
 
@@ -101,6 +105,7 @@
                w.id AS warehouse_id,
                p.code AS product_code,
                p.name AS product_name,
+               p.category,
                p.unit,
                bal.batch_id,
                b.batch_no,
@@ -132,6 +137,9 @@
         </if>
         <if test="query.productId != null">
             AND bal.product_id = #{query.productId}
+        </if>
+        <if test="query.category != null and query.category != ''">
+            AND p.category = #{query.category}
         </if>
         <if test="query.expiryWarnOnly != null and query.expiryWarnOnly">
             AND b.expiry_date IS NOT NULL

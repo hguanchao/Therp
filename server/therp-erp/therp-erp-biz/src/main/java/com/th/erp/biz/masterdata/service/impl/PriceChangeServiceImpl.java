@@ -21,6 +21,7 @@ import com.th.erp.biz.platform.service.AuditLogService;
 import com.th.erp.biz.platform.service.DataScopeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -69,7 +70,9 @@ public class PriceChangeServiceImpl extends ServiceImpl<PriceChangeMapper, Price
         dataScopeService.requireStore(storeProduct.getStoreId());
         long active = count(Wrappers.<PriceChange>lambdaQuery()
                 .eq(PriceChange::getStoreProductId, storeProduct.getId())
-                .in(PriceChange::getStatus, ACTIVE_STATUS)
+                .and(wrapper -> wrapper.in(PriceChange::getStatus, ACTIVE_STATUS)
+                        .or(pending -> pending.eq(PriceChange::getStatus, ErpStatus.PriceChange.APPROVED)
+                                .gt(PriceChange::getEffectiveTime, new Date())))
                 .ne(body.getId() != null, PriceChange::getId, body.getId()));
         if (active > 0) {
             throw new ServiceException("该门店商品已有未完成的调价申请");
@@ -138,8 +141,10 @@ public class PriceChangeServiceImpl extends ServiceImpl<PriceChangeMapper, Price
             throw new ServiceException("仅已提交调价申请可以审批");
         }
         StoreProduct storeProduct = validateCurrentPrice(change);
-        storeProduct.setRetailPrice(change.getNewPrice());
-        storeProductService.updateById(storeProduct);
+        if (change.getEffectiveTime() == null || !change.getEffectiveTime().after(new Date())) {
+            storeProduct.setRetailPrice(change.getNewPrice());
+            storeProductService.updateById(storeProduct);
+        }
         change.setStatus(ErpStatus.PriceChange.APPROVED);
         change.setApprovedBy(AuthUtil.getUserId());
         change.setApprovedAt(new Date());
@@ -147,6 +152,29 @@ public class PriceChangeServiceImpl extends ServiceImpl<PriceChangeMapper, Price
         auditLogService.record(change.getCompanyId(), change.getStoreId(),
                 ErpStatus.AuditBizType.PRICE_CHANGE, id, ErpStatus.AuditAction.APPROVE, null, change);
         return detail(id);
+    }
+
+    @Scheduled(fixedDelay = 10_000L)
+    @Transactional(rollbackFor = Exception.class)
+    public void applyDuePriceChanges() {
+        List<PriceChange> due = list(Wrappers.<PriceChange>lambdaQuery()
+                .eq(PriceChange::getStatus, ErpStatus.PriceChange.APPROVED)
+                .le(PriceChange::getEffectiveTime, new Date()));
+        for (PriceChange change : due) {
+            StoreProduct storeProduct = storeProductService.getById(change.getStoreProductId());
+            if (storeProduct == null || storeProduct.getRetailPrice().compareTo(change.getNewPrice()) == 0) {
+                continue;
+            }
+            if (change.getOldPrice() != null
+                    && storeProduct.getRetailPrice().compareTo(change.getOldPrice()) != 0) {
+                continue;
+            }
+            storeProduct.setRetailPrice(change.getNewPrice());
+            storeProductService.updateById(storeProduct);
+            auditLogService.record(change.getCompanyId(), change.getStoreId(),
+                    ErpStatus.AuditBizType.PRICE_CHANGE, change.getId(),
+                    ErpStatus.AuditAction.UPDATE, change.getOldPrice(), change.getNewPrice());
+        }
     }
 
     @Override

@@ -28,6 +28,11 @@
             <artifactId>therp-system-api</artifactId>
             <version>${revision}</version>
         </dependency>
+        <dependency>
+            <groupId>com.th</groupId>
+            <artifactId>therp-erp-api</artifactId>
+            <version>${revision}</version>
+        </dependency>
     </dependencies>
 
     <build>

@@ -128,4 +128,12 @@ public class PosController {
         saleService.resolveConflict(id);
         return R.success("冲突已处理，可使用原客户端销售标识重新同步");
     }
+
+    @PostMapping("/sales/{id}/print")
+    @PreAuthorize("pos:sale:create")
+    @Operation(summary = "POS-记录小票打印或重打")
+    public R<String> recordPrint(@PathVariable Long id) {
+        saleService.recordPrint(id);
+        return R.success("已记录打印");
+    }
 }

@@ -323,7 +323,12 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
             throw new ServiceException("仅已确认日结可以反结账");
         }
         if (daily.getVoucherId() != null) {
-            voucherService.reverse(daily.getVoucherId(), body.getReason());
+            FinVoucher voucher = voucherMapper.selectById(daily.getVoucherId());
+            if (voucher != null && voucher.getStatus() == ErpStatus.Voucher.POSTED) {
+                voucherService.reverse(daily.getVoucherId(), body.getReason());
+            } else {
+                voucherService.cancelDraft(daily.getVoucherId());
+            }
         }
         saleMapper.unbindDaily(daily.getId());
         PosShiftMapper.ShiftQuery closedQuery = new PosShiftMapper.ShiftQuery();
@@ -521,16 +526,25 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
         BigDecimal revenue = AmountUtil.nvl(daily.getNetSales())
                 .subtract(AmountUtil.nvl(daily.getTaxAmount()));
         List<VoucherLineSpec> lines = new ArrayList<>();
-        addLine(lines, daily.getCompanyId(), ErpStatus.AccountCode.CASH, "日结现金收款", actualCash);
-        addLine(lines, daily.getCompanyId(), ErpStatus.AccountCode.OTHER_MONEY, "日结微信/支付宝收款", nonCashActual);
-        addLine(lines, daily.getCompanyId(), ErpStatus.AccountCode.CASH_DIFF, "日结收银差异",
-                AmountUtil.nvl(daily.getTotalDiff()).negate());
-        addLine(lines, daily.getCompanyId(), ErpStatus.AccountCode.REVENUE, "日结销售收入", revenue.negate());
+        addRuleLine(lines, daily.getCompanyId(), ErpStatus.FinRuleBizType.SALES,
+                ErpStatus.AccountCode.CASH, "日结现金收款", actualCash);
+        addRuleLine(lines, daily.getCompanyId(), ErpStatus.FinRuleBizType.SALES,
+                ErpStatus.AccountCode.OTHER_MONEY, "日结微信/支付宝收款", nonCashActual);
+        BigDecimal cashDiff = AmountUtil.nvl(daily.getCashDiff());
+        BigDecimal paymentDiff = AmountUtil.nvl(daily.getTotalDiff()).subtract(cashDiff);
+        addRuleLine(lines, daily.getCompanyId(), ErpStatus.FinRuleBizType.CASH_DIFF,
+                ErpStatus.AccountCode.CASH_DIFF, "日结收银差异", cashDiff.negate());
+        addRuleLine(lines, daily.getCompanyId(), ErpStatus.FinRuleBizType.PAYMENT_DIFF,
+                ErpStatus.AccountCode.CASH_DIFF, "日结支付渠道差异", paymentDiff.negate());
+        addRuleLine(lines, daily.getCompanyId(), ErpStatus.FinRuleBizType.SALES,
+                ErpStatus.AccountCode.REVENUE, "日结销售收入", revenue.negate());
         addLine(lines, daily.getCompanyId(), ErpStatus.AccountCode.OUTPUT_TAX, "日结销项税额",
                 AmountUtil.nvl(daily.getTaxAmount()).negate());
-        addLine(lines, daily.getCompanyId(), ErpStatus.AccountCode.COST, "日结销售成本",
+        addRuleLine(lines, daily.getCompanyId(), ErpStatus.FinRuleBizType.SALES_COST,
+                ErpStatus.AccountCode.COST, "日结销售成本",
                 AmountUtil.nvl(daily.getCostAmount()));
-        addLine(lines, daily.getCompanyId(), ErpStatus.AccountCode.INVENTORY, "日结库存结转",
+        addRuleLine(lines, daily.getCompanyId(), ErpStatus.FinRuleBizType.SALES_COST,
+                ErpStatus.AccountCode.INVENTORY, "日结库存结转",
                 AmountUtil.nvl(daily.getCostAmount()).negate());
         List<VoucherLineSpec> normalized = new ArrayList<>();
         for (VoucherLineSpec line : lines) {
@@ -554,6 +568,21 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
         }
         var account = voucherService.account(companyId, code);
         if (value.signum() > 0) {
+            lines.add(new VoucherLineSpec(account.getId(), summary, value, BigDecimal.ZERO, null, null));
+        } else {
+            lines.add(new VoucherLineSpec(account.getId(), summary, BigDecimal.ZERO, value.negate(), null, null));
+        }
+    }
+
+    private void addRuleLine(List<VoucherLineSpec> lines, Long companyId, Integer bizType,
+                             String fallbackCode, String summary, BigDecimal amount) {
+        BigDecimal value = AmountUtil.nvl(amount);
+        if (value.signum() == 0) {
+            return;
+        }
+        boolean debit = value.signum() > 0;
+        var account = voucherService.ruleAccount(companyId, bizType, debit, fallbackCode);
+        if (debit) {
             lines.add(new VoucherLineSpec(account.getId(), summary, value, BigDecimal.ZERO, null, null));
         } else {
             lines.add(new VoucherLineSpec(account.getId(), summary, BigDecimal.ZERO, value.negate(), null, null));
