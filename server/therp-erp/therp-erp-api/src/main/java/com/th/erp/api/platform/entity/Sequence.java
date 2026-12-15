@@ -28,7 +28,7 @@ public class Sequence extends BaseEntity implements Serializable {
     private Long companyId;
 
     /**
-     * 序列类型 1=采购订单 2=采购收货 3=补货申请 4=调拨单 5=门店收货 6=POS班次 7=POS销售 8=库存流水 9=凭证
+     * 序列类型 1=采购订单 2=采购收货 3=补货申请 4=调拨单 5=门店收货 6=POS班次 7=POS销售 8=库存流水 9=凭证 10=库存调整
      */
     private Integer seqType;
 
