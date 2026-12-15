@@ -31,7 +31,12 @@ function openEdit(node: TreeNode) {
 
 async function save() {
   try {
-    await systemApi.save(resource.value, editing.value)
+    const payload: TreeNode = {}
+    if (editing.value.id) payload.id = editing.value.id
+    for (const field of fields.value) {
+      payload[field.key] = editing.value[field.key]
+    }
+    await systemApi.save(resource.value, payload)
     dialogVisible.value = false
     ElMessage.success('保存成功')
     await load()

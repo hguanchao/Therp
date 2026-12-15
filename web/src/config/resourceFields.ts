@@ -222,8 +222,9 @@ export const systemFields: Record<string, FormField[]> = {
     },
     { key: 'address', label: '地址' },
     { key: 'status', label: '状态', type: 'select', options: statusOptions },
-    { key: 'deptId', label: '部门' },
-    { key: 'postId', label: '岗位' },
+    { key: 'deptId', label: '所属部门id集合' },
+    { key: 'postId', label: '任职岗位id集合' },
+    { key: 'oauthId', label: '第三方认证id' },
     { key: 'roleId', label: '角色' },
   ],
 }

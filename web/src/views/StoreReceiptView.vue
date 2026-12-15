@@ -127,7 +127,11 @@ async function save() {
   try {
     await erpApi.save('store-receipts', {
       ...form,
-      lines: form.lines.map((line) => ({ ...line, qty: Number(line.qty) })),
+      lines: form.lines.map((line) => ({
+        transferLineId: line.transferLineId,
+        qty: Number(line.qty),
+        diffReason: line.diffReason ?? null,
+      })),
     })
     dialogVisible.value = false
     ElMessage.success('门店收货草稿已保存')

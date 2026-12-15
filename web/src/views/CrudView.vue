@@ -89,9 +89,11 @@ function openEdit(row: Row) {
 
 async function save() {
   try {
-    const payload = { ...editing.value }
+    const payload: Row = {}
+    if (editing.value.id) payload.id = editing.value.id
     for (const field of fields.value) {
-      if (!field.required && payload[field.key] === '') payload[field.key] = null
+      const value = editing.value[field.key]
+      payload[field.key] = !field.required && value === '' ? null : value
     }
     await erpApi.save(resource.value, payload)
     dialogVisible.value = false

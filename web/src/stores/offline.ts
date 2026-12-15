@@ -25,6 +25,9 @@ export interface OfflineProduct {
   saleable?: boolean
   hint?: string
   batchManaged?: number
+  productStatus?: number
+  storeProductStatus?: number
+  effectiveActive?: boolean
 }
 
 class OfflineDatabase extends Dexie {

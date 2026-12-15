@@ -90,7 +90,14 @@ function openEdit(row: Row) {
 
 async function saveRole() {
   try {
-    await systemApi.save('role', { ...editing })
+    await systemApi.save('role', {
+      id: editing.id,
+      code: editing.code,
+      name: editing.name,
+      status: editing.status,
+      sort: editing.sort,
+      remark: editing.remark,
+    })
     editVisible.value = false
     ElMessage.success('保存成功')
     await load()

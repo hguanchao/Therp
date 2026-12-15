@@ -91,7 +91,27 @@ function openEdit(row: Row) {
 async function save() {
   cleanForm()
   try {
-    await erpApi.save(resource.value, { ...form })
+    const payload = resource.value === 'finance/accounts'
+      ? {
+          id: form.id,
+          companyId: form.companyId,
+          code: form.code,
+          name: form.name,
+          category: form.category,
+          direction: form.direction,
+          isLeaf: form.isLeaf,
+          status: form.status,
+        }
+      : {
+          id: form.id,
+          companyId: form.companyId,
+          bizType: form.bizType,
+          debitAccountId: form.debitAccountId,
+          creditAccountId: form.creditAccountId,
+          status: form.status,
+          remark: form.remark,
+        }
+    await erpApi.save(resource.value, payload)
     dialogVisible.value = false
     ElMessage.success('保存成功')
     await Promise.all([load(), loadOptions()])

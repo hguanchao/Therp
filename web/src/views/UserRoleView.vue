@@ -46,7 +46,7 @@ function openCreate() {
   for (const key of Object.keys(editing)) delete editing[key]
   Object.assign(editing, {
     account: '', password: '', nickname: '', email: '', phone: '', birthday: '',
-    gender: 0, address: '', status: 1, deptId: '', postId: '', roleId: '',
+    gender: 0, address: '', status: 1, deptId: '', postId: '', oauthId: '', roleId: '',
   })
   editVisible.value = true
 }
@@ -56,6 +56,7 @@ function openEdit(row: Row) {
   Object.assign(editing, {
     ...row, password: '', birthday: row.birthday ? String(row.birthday).slice(0, 10) : '',
     deptId: row.deptId == null ? '' : String(row.deptId), postId: row.postId == null ? '' : String(row.postId),
+    oauthId: row.oauthId ?? '',
     roleId: row.roleId == null ? '' : String(row.roleId),
   })
   editVisible.value = true
@@ -63,7 +64,23 @@ function openEdit(row: Row) {
 
 async function save() {
   try {
-    await systemApi.save('user', { ...editing })
+    const payload = {
+      id: editing.id,
+      account: editing.account,
+      password: editing.password,
+      nickname: editing.nickname,
+      email: editing.email,
+      phone: editing.phone,
+      birthday: editing.birthday || null,
+      gender: editing.gender,
+      address: editing.address,
+      status: editing.status,
+      deptId: editing.deptId,
+      postId: editing.postId,
+      oauthId: editing.oauthId,
+      roleId: editing.roleId,
+    }
+    await systemApi.save('user', payload)
     editVisible.value = false
     ElMessage.success('保存成功')
     await load()
@@ -179,6 +196,7 @@ void Promise.all([load(), loadOptions()])
             </el-select>
           </el-form-item>
           <el-form-item label="地址"><el-input v-model="editing.address" /></el-form-item>
+          <el-form-item label="第三方认证id"><el-input v-model="editing.oauthId" /></el-form-item>
         </div>
       </el-form>
       <template #footer>
