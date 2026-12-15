@@ -1,10 +1,7 @@
 package com.th.common.security.utils;
 
 import com.th.common.core.exception.AuthException;
-import com.th.common.core.utils.JsonUtil;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import tools.jackson.databind.ObjectMapper;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -16,11 +13,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class JwtUtilTest {
 
     private static final String SECRET = "0123456789abcdef";
-
-    @BeforeEach
-    void setUp() {
-        new JsonUtil(new ObjectMapper());
-    }
 
     @Test
     void verifyReturnsClaimsForValidToken() {

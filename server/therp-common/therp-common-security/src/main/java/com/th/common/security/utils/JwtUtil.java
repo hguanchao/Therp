@@ -1,100 +1,115 @@
 package com.th.common.security.utils;
 
 import com.th.common.core.exception.AuthException;
-import com.th.common.core.utils.CryptoUtil;
-import com.th.common.core.utils.JsonUtil;
-import com.th.common.core.utils.StrUtil;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+
+import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.util.Base64;
+import java.time.Instant;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * 轻量 JWT 工具：使用 HMAC-SHA256 签名，满足试点环境的 accessToken 签发与校验。
+ * JWT 工具：基于 jjwt 实现 HS256 令牌签发与校验。
  */
 public final class JwtUtil {
-
-    private static final String TYPE = "JWT";
-    private static final String DOT = ".";
 
     private JwtUtil() {
     }
 
+    /**
+     * 签发 HS256 JWT。
+     *
+     * @param claims            业务声明，调用方传入的 Map 不会被修改
+     * @param expiresInSeconds  有效期（秒），必须大于 0
+     * @param secret            签名密钥，不能为空
+     * @return 签名后的 compact JWT 字符串
+     */
     public static String issue(Map<String, Object> claims, long expiresInSeconds, String secret) {
-        long now = System.currentTimeMillis() / 1000;
+        Instant now = Instant.now();
         Map<String, Object> payload = new LinkedHashMap<>(claims);
-        payload.put("iat", now);
-        payload.put("exp", now + expiresInSeconds);
+        payload.put("iat", Date.from(now));
+        payload.put("exp", Date.from(now.plusSeconds(expiresInSeconds)));
         payload.put("jti", UUID.randomUUID().toString());
-        String header = encode(Map.of("alg", "HS256", "typ", TYPE));
-        String body = encode(payload);
-        String content = header + DOT + body;
-        return content + DOT + sign(content, secret);
+        return Jwts.builder()
+                .claims(payload)
+                .signWith(key(secret), Jwts.SIG.HS256)
+                .compact();
     }
 
+    /**
+     * 校验签名与有效期，并解析声明。
+     *
+     * @param token  待校验的 compact JWT
+     * @param secret 签名密钥，不能为空
+     * @return 校验通过后的声明副本
+     */
     public static Map<String, Object> verify(String token, String secret) {
-        if (StrUtil.isBlank(token)) {
+        if (token == null || token.isBlank()) {
             throw new AuthException("令牌无效");
         }
-        String[] parts = token.split("\\.", -1);
-        if (parts.length != 3) {
-            throw new AuthException("令牌格式错误");
-        }
-        String content = parts[0] + DOT + parts[1];
-        byte[] expected = hexToBytes(CryptoUtil.hmacSha256Hex(content, secret));
-        byte[] actual;
         try {
-            actual = Base64.getUrlDecoder().decode(parts[2]);
-        } catch (IllegalArgumentException e) {
-            throw new AuthException("令牌签名错误");
+            Claims claims = Jwts.parser()
+                    .verifyWith(key(secret))
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+            return new LinkedHashMap<>(claims);
+        } catch (JwtException | IllegalArgumentException e) {
+            throw new AuthException("令牌无效或已过期");
         }
-        if (!MessageDigest.isEqual(expected, actual)) {
-            throw new AuthException("令牌签名错误");
-        }
-        Map<String, Object> claims;
-        try {
-            String json = new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8);
-            claims = JsonUtil.toBean(json, new JsonUtil.TypeReference<>() {
-            });
-        } catch (Exception e) {
-            throw new AuthException("令牌内容解析失败");
-        }
-        Object expiration = claims == null ? null : claims.get("exp");
-        if (expiration == null || ((Number) expiration).longValue() <= System.currentTimeMillis() / 1000) {
-            throw new AuthException("令牌已过期");
-        }
-        return claims;
     }
 
+    /**
+     * 读取 JWT 唯一 ID。
+     *
+     * @param claims 已解析的声明
+     * @return jti 声明值，不存在时返回 null
+     */
     public static String jti(Map<String, Object> claims) {
         Object value = claims.get("jti");
         return value == null ? null : String.valueOf(value);
     }
 
+    /**
+     * 计算 JWT 剩余有效秒数。
+     *
+     * @param claims 已解析的声明
+     * @return 距 exp 的剩余秒数；exp 缺失或格式不合法时返回 0
+     */
     public static long expiresInSeconds(Map<String, Object> claims) {
         Object expiration = claims.get("exp");
-        return expiration == null ? 0 : ((Number) expiration).longValue() - System.currentTimeMillis() / 1000;
-    }
-
-    private static String encode(Object value) {
-        return Base64.getUrlEncoder().withoutPadding()
-                .encodeToString(JsonUtil.toJsonBytes(value));
-    }
-
-    private static String sign(String content, String secret) {
-        return Base64.getUrlEncoder().withoutPadding()
-                .encodeToString(hexToBytes(CryptoUtil.hmacSha256Hex(content, secret)));
-    }
-
-    private static byte[] hexToBytes(String hex) {
-        int length = hex.length();
-        byte[] bytes = new byte[length / 2];
-        for (int index = 0; index < length; index += 2) {
-            bytes[index / 2] = (byte) Integer.parseInt(hex.substring(index, index + 2), 16);
+        if (expiration instanceof Date date) {
+            return (date.getTime() - System.currentTimeMillis()) / 1000;
         }
-        return bytes;
+        if (expiration instanceof Number number) {
+            return number.longValue() - System.currentTimeMillis() / 1000;
+        }
+        return 0;
+    }
+
+    /**
+     * 将配置密钥派生为 HS256 所需的 256 位密钥。
+     *
+     * @param secret 配置密钥
+     * @return HMAC-SHA256 密钥
+     */
+    private static SecretKey key(String secret) {
+        if (secret == null || secret.isBlank()) {
+            throw new AuthException("JWT 密钥未配置");
+        }
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(secret.getBytes(StandardCharsets.UTF_8));
+            return Keys.hmacShaKeyFor(digest);
+        } catch (Exception e) {
+            throw new AuthException("JWT 密钥初始化失败");
+        }
     }
 }
