@@ -27,6 +27,9 @@ public class StoreInventoryReportVO {
     @Schema(description = "仓库id")
     private Long warehouseId;
 
+    @Schema(description = "商品id")
+    private Long productId;
+
     @ExcelProperty("商品编码")
     @Schema(description = "商品编码")
     private String productCode;

@@ -344,8 +344,12 @@ public class ReportService {
                 dataScopeService.requireStore(query.getStoreId());
             }
             query.setAllowedCompanyIds(Set.of(query.getCompanyId()));
-            query.setAllowedStoreIds(dataScopeService.isUnrestricted(user)
-                    ? Set.of() : dataScopeService.accessibleStoreIds(user));
+            if (dataScopeService.isUnrestricted(user)) {
+                query.setAllowedStoreIds(Set.of());
+            } else {
+                Set<Long> storeIds = dataScopeService.accessibleStoreIds(user);
+                query.setAllowedStoreIds(storeIds.isEmpty() ? Set.of(-1L) : storeIds);
+            }
         }
         LocalDate end = query.getEndDate() == null ? LocalDate.now() : toLocalDate(query.getEndDate());
         LocalDate start = query.getStartDate() == null ? end.minusDays(29) : toLocalDate(query.getStartDate());

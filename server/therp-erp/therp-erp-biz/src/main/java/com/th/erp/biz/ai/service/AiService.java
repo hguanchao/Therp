@@ -232,8 +232,12 @@ public class AiService {
         Map<String, Object> output = callModel(ErpStatus.AiScene.REPORT_QUERY,
                 ErpStatus.AuditBizType.REPORT_QUERY, null, body, start,
                 () -> aiGateway.call(
-                "把用户问题转成报表查询意图，仅返回 JSON 对象：reportType、companyId、startDate、endDate。reportType只允许1门店销售、2商品销售、6门店毛利。",
-                JsonUtil.toJson(body), List.of("reportType", "companyId", "startDate", "endDate")));
+                "把用户问题转成报表查询意图，仅返回 JSON 对象：reportType、companyId、startDate、endDate、"
+                        + "storeId、productId、category、compareStartDate、compareEndDate、changeThreshold。"
+                        + "reportType只允许1门店销售、2商品销售、3门店库存、4补货执行、5日结汇总、6门店毛利。"
+                        + "涉及下降/增长百分比时填写对比期compareStartDate、compareEndDate和changeThreshold（百分比数值，如 -10）。",
+                JsonUtil.toJson(body), List.of("reportType", "companyId", "startDate", "endDate",
+                        "storeId", "productId", "category", "compareStartDate", "compareEndDate", "changeThreshold")));
         AiReportQueryVO result = new AiReportQueryVO();
         result.setScene(ErpStatus.AiScene.REPORT_QUERY);
         result.setQueryPlan(output);
@@ -241,6 +245,14 @@ public class AiService {
         result.setTruncated(false);
         ReportQuery query = buildReportQuery(output);
         List<Map<String, Object>> rows = queryRows(query);
+        Date compareStart = parseDate(output.get("compareStartDate"));
+        Date compareEnd = parseDate(output.get("compareEndDate"));
+        BigDecimal threshold = parseDecimal(output.get("changeThreshold"));
+        if (query.getReportType() == ErpStatus.ReportType.STORE_SALES
+                && compareStart != null && compareEnd != null) {
+            rows = compareStoreSales(query, compareStart, compareEnd,
+                    threshold == null ? BigDecimal.ZERO : threshold);
+        }
         if (rows.size() > 100) {
             rows = rows.subList(0, 100);
             result.setTruncated(true);
@@ -751,14 +763,21 @@ public class AiService {
         } catch (Exception e) {
             throw new ServiceException(42201, "AI 问数结果格式不合法");
         }
-        if (reportType != ErpStatus.ReportType.STORE_SALES
-                && reportType != ErpStatus.ReportType.PRODUCT_SALES
-                && reportType != ErpStatus.ReportType.STORE_PROFIT) {
+        if (reportType < ErpStatus.ReportType.STORE_SALES
+                || reportType > ErpStatus.ReportType.STORE_PROFIT) {
             throw new ServiceException(42202, "当前问数维度不在只读查询白名单内");
         }
         dataScopeService.requireCompanyContext(companyId);
         query.setReportType(reportType);
         query.setCompanyId(companyId);
+        query.setStoreId(parseLong(output.get("storeId")));
+        query.setProductId(parseLong(output.get("productId")));
+        if (output.get("category") != null && !String.valueOf(output.get("category")).isBlank()) {
+            query.setCategory(String.valueOf(output.get("category")));
+        }
+        if (query.getStoreId() != null) {
+            dataScopeService.requireStore(query.getStoreId());
+        }
         try {
             if (output.get("startDate") != null) {
                 query.setStartDate(DateUtil.date(LocalDate.parse(String.valueOf(output.get("startDate")))));
@@ -784,11 +803,69 @@ public class AiService {
             case ErpStatus.ReportType.PRODUCT_SALES -> reportService.productSales(query).stream()
                     .map(row -> row(row.getProductId(), row.getProductName(), row.getNetSales()))
                     .toList();
+            case ErpStatus.ReportType.STORE_INVENTORY -> reportService.storeInventory(query).stream()
+                    .map(row -> row(row.getProductId(), row.getProductName(), row.getQty()))
+                    .toList();
+            case ErpStatus.ReportType.REPLENISHMENT -> reportService.replenishment(query).stream()
+                    .map(row -> row(row.getRequestId(), row.getRequestNo(), row.getExecutionRate()))
+                    .toList();
+            case ErpStatus.ReportType.DAILY_SETTLEMENT -> reportService.dailySettlement(query).stream()
+                    .map(row -> row(row.getStoreId(),
+                            row.getStoreName() + " " + DateUtil.format(row.getBizDate(), DateUtil.NORM_DATE_PATTERN),
+                            row.getTotalDiff()))
+                    .toList();
             case ErpStatus.ReportType.STORE_PROFIT -> reportService.storeProfit(query).stream()
                     .map(row -> row(row.getStoreId(), row.getStoreName(), row.getGrossProfit()))
                     .toList();
             default -> throw new ServiceException(42202, "当前问数维度不在只读查询白名单内");
         };
+    }
+
+    private List<Map<String, Object>> compareStoreSales(ReportQuery query, Date compareStart, Date compareEnd,
+                                                       BigDecimal threshold) {
+        ReportQuery currentQuery = copyReportQuery(query);
+        ReportQuery compareQuery = copyReportQuery(query);
+        compareQuery.setStartDate(compareStart);
+        compareQuery.setEndDate(compareEnd);
+        Map<Long, BigDecimal> compareSales = reportService.storeSales(compareQuery).stream()
+                .collect(Collectors.toMap(row -> row.getStoreId(),
+                        row -> AmountUtil.nvl(row.getNetSales()), (left, right) -> left));
+        return reportService.storeSales(currentQuery).stream().map(row -> {
+            BigDecimal previous = compareSales.get(row.getStoreId());
+            if (previous == null || previous.signum() == 0) {
+                return null;
+            }
+            BigDecimal current = AmountUtil.nvl(row.getNetSales());
+            BigDecimal rate = current.subtract(previous)
+                    .multiply(BigDecimal.valueOf(100))
+                    .divide(previous, 2, RoundingMode.HALF_UP);
+            return rate.compareTo(threshold) <= 0 ? row(row.getStoreId(), row.getStoreName(), rate) : null;
+        }).filter(Objects::nonNull).toList();
+    }
+
+    private ReportQuery copyReportQuery(ReportQuery source) {
+        ReportQuery copy = new ReportQuery();
+        copy.setReportType(source.getReportType());
+        copy.setCompanyId(source.getCompanyId());
+        copy.setStoreId(source.getStoreId());
+        copy.setProductId(source.getProductId());
+        copy.setCategory(source.getCategory());
+        copy.setStartDate(source.getStartDate());
+        copy.setEndDate(source.getEndDate());
+        copy.setAllowedCompanyIds(source.getAllowedCompanyIds());
+        copy.setAllowedStoreIds(source.getAllowedStoreIds());
+        return copy;
+    }
+
+    private Date parseDate(Object value) {
+        if (value == null || String.valueOf(value).isBlank()) {
+            return null;
+        }
+        try {
+            return DateUtil.date(LocalDate.parse(String.valueOf(value)));
+        } catch (Exception e) {
+            throw new ServiceException(42201, "问数时间范围格式不合法");
+        }
     }
 
     private Map<String, Object> row(Object key, Object name, Object value) {

@@ -94,44 +94,28 @@
 
     <select id="storeInventory" resultType="com.th.erp.api.reporting.vo.StoreInventoryReportVO">
         WITH in_transit AS (
-            SELECT t.to_store_id AS store_id, tl.product_id, SUM(tl.qty - tl.received_qty) AS qty
+            SELECT t.to_store_id AS store_id, tl.product_id,
+                   SUM(tl.qty - tl.received_qty - tl.diff_qty) AS qty
               FROM inv_transfer_line tl
               JOIN inv_transfer t ON t.id = tl.transfer_id
              WHERE t.status IN (2, 3) AND t.is_deleted = 0 AND tl.is_deleted = 0
              GROUP BY t.to_store_id, tl.product_id
-        )
-        SELECT w.store_id,
-               st.name AS store_name,
-               w.id AS warehouse_id,
-               p.code AS product_code,
-               p.name AS product_name,
-               p.category,
-               p.unit,
-               bal.batch_id,
-               b.batch_no,
-               b.production_date,
-               b.expiry_date,
-               bal.qty,
-               bal.qty - bal.locked_qty AS available_qty,
-                COALESCE(in_transit.qty, 0) AS in_transit_qty,
-               bal.unit_cost
-          FROM inv_balance bal
-          JOIN md_warehouse w ON w.id = bal.warehouse_id AND w.warehouse_type = 2 AND w.is_deleted = 0
-          JOIN ep_store st ON st.id = w.store_id
-          JOIN md_product p ON p.id = bal.product_id
-          LEFT JOIN inv_batch b ON b.id = bal.batch_id
-           LEFT JOIN in_transit ON in_transit.store_id = w.store_id AND in_transit.product_id = bal.product_id
-         WHERE bal.company_id = #{query.companyId}
+        ), balances AS (
+            SELECT w.store_id, w.id AS warehouse_id, bal.product_id, bal.batch_id,
+                   bal.qty, bal.locked_qty, bal.unit_cost
+              FROM inv_balance bal
+              JOIN md_warehouse w ON w.id = bal.warehouse_id AND w.warehouse_type = 2 AND w.is_deleted = 0
+              JOIN md_product p ON p.id = bal.product_id AND p.is_deleted = 0
+             WHERE bal.company_id = #{query.companyId}
+               AND bal.stock_status = 1
+               AND bal.qty &gt; 0
+               AND bal.is_deleted = 0
         <if test="query.allowedStoreIds != null and !query.allowedStoreIds.isEmpty()">
             AND w.store_id IN
             <foreach collection="query.allowedStoreIds" item="allowedStoreId" open="(" separator="," close=")">
                 #{allowedStoreId}
             </foreach>
         </if>
-           AND bal.stock_status = 1
-           AND bal.qty &gt; 0
-           AND bal.is_deleted = 0
-           AND p.is_deleted = 0
         <if test="query.storeId != null">
             AND w.store_id = #{query.storeId}
         </if>
@@ -141,11 +125,66 @@
         <if test="query.category != null and query.category != ''">
             AND p.category = #{query.category}
         </if>
+        ), combined AS (
+            SELECT bal.store_id, bal.warehouse_id, bal.product_id, bal.batch_id,
+                   bal.qty, bal.locked_qty, bal.unit_cost,
+                   COALESCE(in_transit.qty, 0) AS in_transit_qty
+              FROM balances bal
+              LEFT JOIN in_transit ON in_transit.store_id = bal.store_id AND in_transit.product_id = bal.product_id
+            UNION ALL
+            SELECT it.store_id, w.id AS warehouse_id, it.product_id, NULL::bigint AS batch_id,
+                   0::numeric(18,4) AS qty, 0::numeric(18,4) AS locked_qty, NULL::numeric(18,4) AS unit_cost,
+                   it.qty AS in_transit_qty
+              FROM in_transit it
+              JOIN md_warehouse w ON w.store_id = it.store_id AND w.warehouse_type = 2 AND w.is_deleted = 0
+             WHERE it.qty &gt; 0
+        <if test="query.allowedStoreIds != null and !query.allowedStoreIds.isEmpty()">
+            AND it.store_id IN
+            <foreach collection="query.allowedStoreIds" item="allowedStoreId" open="(" separator="," close=")">
+                #{allowedStoreId}
+            </foreach>
+        </if>
+        <if test="query.storeId != null">
+            AND it.store_id = #{query.storeId}
+        </if>
+        <if test="query.productId != null">
+            AND it.product_id = #{query.productId}
+        </if>
+               AND NOT EXISTS (
+                   SELECT 1 FROM balances b
+                    WHERE b.store_id = it.store_id AND b.product_id = it.product_id
+               )
+        )
+        SELECT c.store_id,
+               st.name AS store_name,
+               c.warehouse_id,
+               c.product_id,
+               p.code AS product_code,
+               p.name AS product_name,
+               p.category,
+               p.unit,
+               c.batch_id,
+               b.batch_no,
+               b.production_date,
+               b.expiry_date,
+               c.qty,
+               c.qty - c.locked_qty AS available_qty,
+               c.in_transit_qty,
+               c.unit_cost
+          FROM combined c
+          JOIN ep_store st ON st.id = c.store_id
+          JOIN md_product p ON p.id = c.product_id AND p.is_deleted = 0
+          LEFT JOIN inv_batch b ON b.id = c.batch_id
+         WHERE 1 = 1
+        <if test="query.category != null and query.category != ''">
+            AND p.category = #{query.category}
+        </if>
         <if test="query.expiryWarnOnly != null and query.expiryWarnOnly">
+            AND c.batch_id IS NOT NULL
             AND b.expiry_date IS NOT NULL
             AND b.expiry_date &lt;= CURRENT_DATE + p.expiry_warn_days
         </if>
-         ORDER BY w.store_id, p.code, b.expiry_date NULLS LAST
+         ORDER BY c.store_id, p.code, b.expiry_date NULLS LAST
     </select>
 
     <select id="replenishment" resultType="com.th.erp.api.reporting.vo.ReplenishmentReportVO">
