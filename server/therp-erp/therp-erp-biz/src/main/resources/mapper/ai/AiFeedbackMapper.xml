@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.th.erp.biz.ai.mapper.AiFeedbackMapper">
+
+    <select id="rejectReasonStats" resultType="java.util.LinkedHashMap">
+        SELECT CASE
+                   WHEN reason IS NULL OR btrim(reason) = '' THEN '未填写'
+                   WHEN char_length(reason) > 40 THEN left(reason, 40) || '…'
+                   ELSE reason
+               END AS reason,
+               COUNT(*) AS cnt
+          FROM ai_feedback
+         WHERE action = 2
+           AND is_deleted = 0
+         GROUP BY 1
+         ORDER BY cnt DESC, reason
+    </select>
+
+</mapper>

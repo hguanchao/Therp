@@ -1,13 +1,16 @@
 spring:
   ai:
     openai:
-      api-key: ""
-      base-url: ""
+      base-url: https://api.deepseek.com
+      api-key:
       chat:
-        model: gpt-4o-mini
+        model: deepseek-v4.1-flash-1017
         temperature: 0.2
-        max-tokens: 2000
-      timeout: 30s
+        max-tokens: 8192
+        reasoning-effort: max
+        response-format:
+          type: JSON_OBJECT
+      timeout: 60s
       max-retries: 1
   datasource:
     driver-class-name: org.postgresql.Driver
@@ -35,6 +38,10 @@ spring:
       max-request-size: 20MB
 
 therp:
+  ai:
+    enable: true
+    # 全局系统提示词，仅定义助手角色和工作职责；留空使用内置默认提示词
+    system-prompt: "你是一名服务连锁零售企业的 ERP 智能助手，负责采购、库存、销售、财务和报表相关的数据处理、查询分析和业务单据处理工作。"
   mybatis-plus:
     db-type: postgresql
   report:

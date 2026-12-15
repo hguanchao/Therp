@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.th.erp.biz.ai.mapper.AiCallLogMapper">
+
+    <select id="averageLatency" resultType="java.math.BigDecimal">
+        SELECT ROUND(AVG(latency_ms)::numeric, 2)
+          FROM ai_call_log
+         WHERE is_deleted = 0
+    </select>
+
+</mapper>

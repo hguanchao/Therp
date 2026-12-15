@@ -1,10 +1,12 @@
 package com.th.common.ai.config;
 
+import com.th.common.ai.config.props.AiProperties;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.model.chat.client.autoconfigure.ChatClientBuilderConfigurer;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 
 /**
@@ -12,6 +14,7 @@ import org.springframework.context.annotation.Bean;
  */
 @AutoConfiguration
 @ConditionalOnClass(ChatClient.class)
+@EnableConfigurationProperties(AiProperties.class)
 public class AiAutoConfiguration {
 
     @Bean("OpenAiChatClient")
