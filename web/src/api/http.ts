@@ -53,6 +53,7 @@ http.interceptors.response.use(
     const original = error.config as (AxiosRequestConfig & { _retry?: boolean }) | undefined
     if (error.response?.status === 401
       && original
+      // 每个请求最多重放一次，避免刷新成功后仍返回 401 时形成重试循环
       && !original._retry
       && !isRefreshRequest(original)) {
       original._retry = true
@@ -72,6 +73,9 @@ http.interceptors.response.use(
   },
 )
 
+/**
+ * 并发 401 单飞刷新令牌：所有失败请求共享同一个 Promise，避免重复刷新导致旧令牌互相覆盖。
+ */
 let refreshing: Promise<boolean> | null = null
 
 function isRefreshRequest(config: AxiosRequestConfig): boolean {
@@ -85,6 +89,9 @@ function clearSessionAndRedirect() {
   }
 }
 
+/**
+ * 执行令牌刷新；无论成功或失败都在 finally 释放单飞状态，使下一次登录失效仍可重新刷新。
+ */
 async function tryRefresh(): Promise<boolean> {
   if (!refreshing) {
     refreshing = (async () => {
