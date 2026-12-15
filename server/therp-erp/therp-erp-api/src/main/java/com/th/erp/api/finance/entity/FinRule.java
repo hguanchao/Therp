@@ -16,18 +16,39 @@ import java.io.Serializable;
 @EqualsAndHashCode(callSuper = true)
 public class FinRule extends BaseEntity implements Serializable {
 
+    /**
+     * 数据id
+     */
     @TableId
     private Long id;
 
+    /**
+     * 公司id
+     */
     private Long companyId;
 
+    /**
+     * 业务类型
+     */
     private Integer bizType;
 
+    /**
+     * 借方科目id
+     */
     private Long debitAccountId;
 
+    /**
+     * 贷方科目id
+     */
     private Long creditAccountId;
 
+    /**
+     * 状态
+     */
     private Integer status;
 
+    /**
+     * 备注
+     */
     private String remark;
 }

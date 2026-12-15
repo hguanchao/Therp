@@ -17,18 +17,39 @@ import java.math.BigDecimal;
 @EqualsAndHashCode(callSuper = true)
 public class DailySettlementPayment extends BaseEntity implements Serializable {
 
+    /**
+     * 数据id
+     */
     @TableId
     private Long id;
 
+    /**
+     * 日结id
+     */
     private Long dailyId;
 
+    /**
+     * 支付方式
+     */
     private Integer paymentMethod;
 
+    /**
+     * 应收金额
+     */
     private BigDecimal expectedAmount;
 
+    /**
+     * 实收金额
+     */
     private BigDecimal actualAmount;
 
+    /**
+     * 差异
+     */
     private BigDecimal difference;
 
+    /**
+     * 备注
+     */
     private String remark;
 }

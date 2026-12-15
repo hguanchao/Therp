@@ -16,14 +16,29 @@ import java.io.Serializable;
 @EqualsAndHashCode(callSuper = true)
 public class Sequence extends BaseEntity implements Serializable {
 
+    /**
+     * 数据id
+     */
     @TableId
     private Long id;
 
+    /**
+     * 公司id
+     */
     private Long companyId;
 
+    /**
+     * 序列类型
+     */
     private Integer seqType;
 
+    /**
+     * 会计期间
+     */
     private String period;
 
+    /**
+     * 当前值
+     */
     private Long currentValue;
 }

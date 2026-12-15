@@ -16,12 +16,30 @@ import java.io.Serializable;
 @EqualsAndHashCode(callSuper = true)
 public class AiFeedback extends BaseEntity implements Serializable {
 
+    /**
+     * 数据id
+     */
     @TableId
     private Long id;
 
+    /**
+     * 建议id
+     */
     private Long suggestionId;
+    /**
+     * 用户id
+     */
     private Long userId;
+    /**
+     * 动作
+     */
     private Integer action;
+    /**
+     * 原因
+     */
     private String reason;
+    /**
+     * 评分
+     */
     private Integer score;
 }

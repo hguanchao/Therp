@@ -18,28 +18,64 @@ import java.util.Date;
 @EqualsAndHashCode(callSuper = true)
 public class PosShift extends BaseEntity implements Serializable {
 
+    /**
+     * 数据id
+     */
     @TableId
     private Long id;
 
+    /**
+     * 公司id
+     */
     private Long companyId;
 
+    /**
+     * 门店id
+     */
     private Long storeId;
 
+    /**
+     * 班次号
+     */
     private String shiftNo;
 
+    /**
+     * 用户id
+     */
     private Long userId;
 
+    /**
+     * 状态
+     */
     private Integer status;
 
+    /**
+     * 开班现金
+     */
     private BigDecimal openingCash;
 
+    /**
+     * 应收现金
+     */
     private BigDecimal expectedCash;
 
+    /**
+     * 实收现金
+     */
     private BigDecimal actualCash;
 
+    /**
+     * 现金差异
+     */
     private BigDecimal cashDiff;
 
+    /**
+     * 开班时间
+     */
     private Date openedAt;
 
+    /**
+     * 关班时间
+     */
     private Date closedAt;
 }

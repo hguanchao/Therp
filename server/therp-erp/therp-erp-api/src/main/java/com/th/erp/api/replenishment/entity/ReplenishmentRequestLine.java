@@ -17,22 +17,49 @@ import java.math.BigDecimal;
 @EqualsAndHashCode(callSuper = true)
 public class ReplenishmentRequestLine extends BaseEntity implements Serializable {
 
+    /**
+     * 数据id
+     */
     @TableId
     private Long id;
 
+    /**
+     * 请求id
+     */
     private Long requestId;
 
+    /**
+     * 行号
+     */
     private Integer lineNo;
 
+    /**
+     * 商品id
+     */
     private Long productId;
 
+    /**
+     * 当前库存
+     */
     private BigDecimal currentQty;
 
+    /**
+     * 在途数量
+     */
     private BigDecimal inTransitQty;
 
+    /**
+     * 建议数量
+     */
     private BigDecimal suggestedQty;
 
+    /**
+     * 申请数量
+     */
     private BigDecimal requestQty;
 
+    /**
+     * 审批数量
+     */
     private BigDecimal approvedQty;
 }

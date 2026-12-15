@@ -20,19 +20,49 @@ import java.util.Date;
 @EqualsAndHashCode(callSuper = true)
 public class AiSuggestion extends BaseEntity implements Serializable {
 
+    /**
+     * 数据id
+     */
     @TableId
     private Long id;
 
+    /**
+     * 场景
+     */
     private Integer scene;
+    /**
+     * 业务类型
+     */
     private Integer bizType;
+    /**
+     * 业务id
+     */
     private Long bizId;
 
+    /**
+     * 建议JSON
+     */
     @TableField(typeHandler = JsonbTypeHandler.class)
     private String suggestionJson;
 
+    /**
+     * 置信度
+     */
     private BigDecimal confidence;
+    /**
+     * 状态
+     */
     private Integer status;
+    /**
+     * 采纳人
+     */
     private Long acceptedBy;
+    /**
+     * 采纳时间
+     */
     private Date acceptedAt;
+    /**
+     * 过期时间
+     */
     private Date expiresAt;
 }

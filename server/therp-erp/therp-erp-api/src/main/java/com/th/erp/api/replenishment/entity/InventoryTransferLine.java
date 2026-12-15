@@ -17,22 +17,49 @@ import java.math.BigDecimal;
 @EqualsAndHashCode(callSuper = true)
 public class InventoryTransferLine extends BaseEntity implements Serializable {
 
+    /**
+     * 数据id
+     */
     @TableId
     private Long id;
 
+    /**
+     * 调拨单id
+     */
     private Long transferId;
 
+    /**
+     * 行号
+     */
     private Integer lineNo;
 
+    /**
+     * 商品id
+     */
     private Long productId;
 
+    /**
+     * 批次id
+     */
     private Long batchId;
 
+    /**
+     * 数量
+     */
     private BigDecimal qty;
 
+    /**
+     * 已收数量
+     */
     private BigDecimal receivedQty;
 
+    /**
+     * 单位成本
+     */
     private BigDecimal unitCost;
 
+    /**
+     * 金额
+     */
     private BigDecimal amount;
 }

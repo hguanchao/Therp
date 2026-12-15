@@ -17,26 +17,59 @@ import java.util.Date;
 @EqualsAndHashCode(callSuper = true)
 public class StoreReceipt extends BaseEntity implements Serializable {
 
+    /**
+     * 数据id
+     */
     @TableId
     private Long id;
 
+    /**
+     * 公司id
+     */
     private Long companyId;
 
+    /**
+     * 收货单号
+     */
     private String receiptNo;
 
+    /**
+     * 调拨单id
+     */
     private Long transferId;
 
+    /**
+     * 门店id
+     */
     private Long storeId;
 
+    /**
+     * 状态
+     */
     private Integer status;
 
+    /**
+     * 收货日期
+     */
     private Date receiptDate;
 
+    /**
+     * 备注
+     */
     private String remark;
 
+    /**
+     * 确认人
+     */
     private Long confirmedBy;
 
+    /**
+     * 确认时间
+     */
     private Date confirmedAt;
 
+    /**
+     * 版本号
+     */
     private Integer version;
 }

@@ -18,22 +18,49 @@ import java.util.Date;
 @EqualsAndHashCode(callSuper = true)
 public class DailySettlementDiff extends BaseEntity implements Serializable {
 
+    /**
+     * 数据id
+     */
     @TableId
     private Long id;
 
+    /**
+     * 日结id
+     */
     private Long dailyId;
 
+    /**
+     * 支付方式
+     */
     private Integer paymentMethod;
 
+    /**
+     * 差异
+     */
     private BigDecimal difference;
 
+    /**
+     * 原因
+     */
     private String reason;
 
+    /**
+     * 状态
+     */
     private Integer status;
 
+    /**
+     * 执行人
+     */
     private Long appliedBy;
 
+    /**
+     * 审批人
+     */
     private Long approvedBy;
 
+    /**
+     * 审批时间
+     */
     private Date approvedAt;
 }

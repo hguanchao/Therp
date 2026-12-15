@@ -19,29 +19,65 @@ import java.util.Date;
 @EqualsAndHashCode(callSuper = true)
 public class RptExportTask extends BaseEntity implements Serializable {
 
+    /**
+     * 数据id
+     */
     @TableId
     private Long id;
 
+    /**
+     * 公司id
+     */
     private Long companyId;
 
+    /**
+     * 用户id
+     */
     private Long userId;
 
+    /**
+     * 报表类型
+     */
     private Integer reportType;
 
+    /**
+     * 查询参数
+     */
     @TableField(typeHandler = JsonbTypeHandler.class)
     private String queryParams;
 
+    /**
+     * 状态
+     */
     private Integer status;
 
+    /**
+     * 文件名
+     */
     private String fileName;
 
+    /**
+     * 文件路径
+     */
     private String filePath;
 
+    /**
+     * 数据行数
+     */
     private Integer rowCount;
 
+    /**
+     * 错误信息
+     */
     private String errorMsg;
 
+    /**
+     * 开始时间
+     */
     private Date startedAt;
 
+    /**
+     * 结束时间
+     */
     private Date finishedAt;
 }

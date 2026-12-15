@@ -18,32 +18,71 @@ import java.io.Serializable;
 @EqualsAndHashCode(callSuper = true)
 public class AuditLog extends BaseEntity implements Serializable {
 
+    /**
+     * 数据id
+     */
     @TableId
     private Long id;
 
+    /**
+     * 公司id
+     */
     private Long companyId;
 
+    /**
+     * 门店id
+     */
     private Long storeId;
 
+    /**
+     * 用户id
+     */
     private Long userId;
 
+    /**
+     * 业务类型
+     */
     private Integer bizType;
 
+    /**
+     * 业务id
+     */
     private Long bizId;
 
+    /**
+     * 动作
+     */
     private Integer action;
 
+    /**
+     * 变更前JSON
+     */
     @TableField(typeHandler = JsonbTypeHandler.class)
     private String beforeJson;
 
+    /**
+     * 变更后JSON
+     */
     @TableField(typeHandler = JsonbTypeHandler.class)
     private String afterJson;
 
+    /**
+     * IP地址
+     */
     private String ip;
 
+    /**
+     * 用户代理
+     */
     private String userAgent;
 
+    /**
+     * 请求id
+     */
     private String requestId;
 
+    /**
+     * 链路id
+     */
     private String traceId;
 }

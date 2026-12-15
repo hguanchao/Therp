@@ -17,16 +17,34 @@ import java.util.Date;
 @EqualsAndHashCode(callSuper = true)
 public class FinPeriod extends BaseEntity implements Serializable {
 
+    /**
+     * 数据id
+     */
     @TableId
     private Long id;
 
+    /**
+     * 公司id
+     */
     private Long companyId;
 
+    /**
+     * 会计期间
+     */
     private String period;
 
+    /**
+     * 状态
+     */
     private Integer status;
 
+    /**
+     * 关账人
+     */
     private Long closedBy;
 
+    /**
+     * 关班时间
+     */
     private Date closedAt;
 }

@@ -19,21 +19,45 @@ import java.util.Date;
 @EqualsAndHashCode(callSuper = true)
 public class Idempotency extends BaseEntity implements Serializable {
 
+    /**
+     * 数据id
+     */
     @TableId
     private Long id;
 
+    /**
+     * 公司id
+     */
     private Long companyId;
 
+    /**
+     * 幂等键
+     */
     private String idemKey;
 
+    /**
+     * 业务类型
+     */
     private Integer bizType;
 
+    /**
+     * 请求摘要hash
+     */
     private String requestHash;
 
+    /**
+     * 响应JSON
+     */
     @TableField(typeHandler = JsonbTypeHandler.class)
     private String responseJson;
 
+    /**
+     * 状态
+     */
     private Integer status;
 
+    /**
+     * 过期时间
+     */
     private Date expiresAt;
 }

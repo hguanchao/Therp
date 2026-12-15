@@ -17,20 +17,44 @@ import java.util.Date;
 @EqualsAndHashCode(callSuper = true)
 public class InventoryBatch extends BaseEntity implements Serializable {
 
+    /**
+     * 数据id
+     */
     @TableId
     private Long id;
 
+    /**
+     * 公司id
+     */
     private Long companyId;
 
+    /**
+     * 仓库id
+     */
     private Long warehouseId;
 
+    /**
+     * 商品id
+     */
     private Long productId;
 
+    /**
+     * 批号
+     */
     private String batchNo;
 
+    /**
+     * 生产日期
+     */
     private Date productionDate;
 
+    /**
+     * 有效期至
+     */
     private Date expiryDate;
 
+    /**
+     * 状态
+     */
     private Integer status;
 }

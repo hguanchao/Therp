@@ -18,32 +18,74 @@ import java.util.Date;
 @EqualsAndHashCode(callSuper = true)
 public class FinVoucher extends BaseEntity implements Serializable {
 
+    /**
+     * 数据id
+     */
     @TableId
     private Long id;
 
+    /**
+     * 公司id
+     */
     private Long companyId;
 
+    /**
+     * 凭证号
+     */
     private String voucherNo;
 
+    /**
+     * 凭证日期
+     */
     private Date voucherDate;
 
+    /**
+     * 会计期间
+     */
     private String period;
 
+    /**
+     * 来源类型
+     */
     private Integer sourceType;
 
+    /**
+     * 来源业务id
+     */
     private Long sourceId;
 
+    /**
+     * 状态
+     */
     private Integer status;
 
+    /**
+     * 借方合计
+     */
     private BigDecimal totalDebit;
 
+    /**
+     * 贷方合计
+     */
     private BigDecimal totalCredit;
 
+    /**
+     * 过账时间
+     */
     private Date postedAt;
 
+    /**
+     * 过账人
+     */
     private Long postedBy;
 
+    /**
+     * 冲销凭证id
+     */
     private Long reversedVoucherId;
 
+    /**
+     * 版本号
+     */
     private Integer version;
 }

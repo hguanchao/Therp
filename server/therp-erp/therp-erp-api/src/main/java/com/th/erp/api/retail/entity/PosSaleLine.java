@@ -17,28 +17,64 @@ import java.math.BigDecimal;
 @EqualsAndHashCode(callSuper = true)
 public class PosSaleLine extends BaseEntity implements Serializable {
 
+    /**
+     * 数据id
+     */
     @TableId
     private Long id;
 
+    /**
+     * 销售单id
+     */
     private Long saleId;
 
+    /**
+     * 行号
+     */
     private Integer lineNo;
 
+    /**
+     * 商品id
+     */
     private Long productId;
 
+    /**
+     * 批次id
+     */
     private Long batchId;
 
+    /**
+     * 数量
+     */
     private BigDecimal qty;
 
+    /**
+     * 零售价
+     */
     private BigDecimal retailPrice;
 
+    /**
+     * 不含税金额
+     */
     private BigDecimal netAmount;
 
+    /**
+     * 税率
+     */
     private BigDecimal taxRate;
 
+    /**
+     * 税额
+     */
     private BigDecimal taxAmount;
 
+    /**
+     * 单位成本
+     */
     private BigDecimal costUnit;
 
+    /**
+     * 成本金额
+     */
     private BigDecimal costAmount;
 }

@@ -17,22 +17,49 @@ import java.math.BigDecimal;
 @EqualsAndHashCode(callSuper = true)
 public class StoreReceiptLine extends BaseEntity implements Serializable {
 
+    /**
+     * 数据id
+     */
     @TableId
     private Long id;
 
+    /**
+     * 收货单id
+     */
     private Long receiptId;
 
+    /**
+     * 行号
+     */
     private Integer lineNo;
 
+    /**
+     * 调拨明细id
+     */
     private Long transferLineId;
 
+    /**
+     * 商品id
+     */
     private Long productId;
 
+    /**
+     * 批次id
+     */
     private Long batchId;
 
+    /**
+     * 数量
+     */
     private BigDecimal qty;
 
+    /**
+     * 差异数量
+     */
     private BigDecimal diffQty;
 
+    /**
+     * 差异原因
+     */
     private Integer diffReason;
 }

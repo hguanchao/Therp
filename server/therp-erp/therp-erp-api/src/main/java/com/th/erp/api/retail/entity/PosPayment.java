@@ -17,16 +17,34 @@ import java.math.BigDecimal;
 @EqualsAndHashCode(callSuper = true)
 public class PosPayment extends BaseEntity implements Serializable {
 
+    /**
+     * 数据id
+     */
     @TableId
     private Long id;
 
+    /**
+     * 销售单id
+     */
     private Long saleId;
 
+    /**
+     * 支付方式
+     */
     private Integer paymentMethod;
 
+    /**
+     * 金额
+     */
     private BigDecimal amount;
 
+    /**
+     * 交易流水号
+     */
     private String transactionNo;
 
+    /**
+     * 状态
+     */
     private Integer status;
 }

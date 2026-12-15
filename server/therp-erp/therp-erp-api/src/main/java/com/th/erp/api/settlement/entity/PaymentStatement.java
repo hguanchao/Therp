@@ -18,22 +18,49 @@ import java.util.Date;
 @EqualsAndHashCode(callSuper = true)
 public class PaymentStatement extends BaseEntity implements Serializable {
 
+    /**
+     * 数据id
+     */
     @TableId
     private Long id;
 
+    /**
+     * 公司id
+     */
     private Long companyId;
 
+    /**
+     * 门店id
+     */
     private Long storeId;
 
+    /**
+     * 业务日期
+     */
     private Date bizDate;
 
+    /**
+     * 支付方式
+     */
     private Integer paymentMethod;
 
+    /**
+     * 交易流水号
+     */
     private String transactionNo;
 
+    /**
+     * 金额
+     */
     private BigDecimal amount;
 
+    /**
+     * 来源文件
+     */
     private String sourceFile;
 
+    /**
+     * 导入时间
+     */
     private Date importedAt;
 }
