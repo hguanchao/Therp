@@ -14,9 +14,10 @@ import java.util.Date;
  * 供应商编辑参数
  */
 @Data
+@Schema(description = "Supplier")
 public class SupplierDTO {
 
-    @Schema(description = "供应商id")
+    @Schema(description = "id")
     private Long id;
 
     @Schema(description = "供应商编码")
@@ -45,7 +46,7 @@ public class SupplierDTO {
     @DateTimeFormat(pattern = DateUtil.NORM_DATE_PATTERN)
     private Date qualificationExpiryDate;
 
-    @Schema(description = "状态 0=停用 1=启用")
+    @Schema(description = "状态")
     private Integer status;
 
     @Schema(description = "地址")

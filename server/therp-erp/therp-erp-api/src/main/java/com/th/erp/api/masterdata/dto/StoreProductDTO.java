@@ -15,9 +15,10 @@ import java.util.Date;
  * 门店商品编辑参数
  */
 @Data
+@Schema(description = "门店商品")
 public class StoreProductDTO {
 
-    @Schema(description = "门店商品id")
+    @Schema(description = "id")
     private Long id;
 
     @Schema(description = "所属公司id")
@@ -48,6 +49,6 @@ public class StoreProductDTO {
     @DateTimeFormat(pattern = DateUtil.NORM_DATETIME_PATTERN)
     private Date effectiveEnd;
 
-    @Schema(description = "状态 0=停用 1=启用")
+    @Schema(description = "状态")
     private Integer status;
 }

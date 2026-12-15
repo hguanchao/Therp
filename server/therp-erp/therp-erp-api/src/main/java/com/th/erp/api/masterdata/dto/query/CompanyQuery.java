@@ -10,14 +10,15 @@ import lombok.EqualsAndHashCode;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
+@Schema(description = "公司")
 public class CompanyQuery extends Query {
 
-    @Schema(description = "公司编码")
+    @Schema(description = "编码")
     private String code;
 
-    @Schema(description = "公司名称")
+    @Schema(description = "名称")
     private String name;
 
-    @Schema(description = "状态 0=停用 1=启用")
+    @Schema(description = "状态")
     private Integer status;
 }

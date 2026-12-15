@@ -9,8 +9,10 @@ import lombok.Data;
  * 会计科目编辑参数
  */
 @Data
+@Schema(description = "Fin账号")
 public class FinAccountDTO {
 
+    @Schema(description = "id")
     private Long id;
 
     @Schema(description = "所属公司id")
@@ -33,9 +35,9 @@ public class FinAccountDTO {
     @NotNull(message = "余额方向不能为空")
     private Integer direction;
 
-    @Schema(description = "是否末级 0=否 1=是")
+    @Schema(description = "isLeaf")
     private Integer isLeaf;
 
-    @Schema(description = "状态 0=停用 1=启用")
+    @Schema(description = "状态")
     private Integer status;
 }

@@ -11,15 +11,16 @@ import java.util.Date;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
+@Schema(description = "Tenant")
 public class TenantQuery extends Query {
 
-    @Schema(description = "租户编码")
+    @Schema(description = "编码")
     private String code;
 
-    @Schema(description = "租户名称")
+    @Schema(description = "名称")
     private String name;
 
-    @Schema(description = "租户状态 0=禁用 1=正常")
+    @Schema(description = "状态")
     private Integer status;
 
     @Schema(description = "创建时间")

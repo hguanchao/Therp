@@ -8,6 +8,7 @@ import lombok.Data;
  * 登录请求
  */
 @Data
+@Schema(description = "Login")
 public class LoginDTO {
 
     @Schema(description = "授权类型", example = "password")

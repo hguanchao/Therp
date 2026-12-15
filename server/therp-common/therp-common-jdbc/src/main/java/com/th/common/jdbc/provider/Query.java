@@ -13,6 +13,7 @@ import java.util.Set;
 
 @Data
 @Tag(name = "查询条件")
+@Schema(description = "查询条件")
 public class Query implements Serializable {
 
     /**
@@ -34,9 +35,11 @@ public class Query implements Serializable {
     List<OrderItem> orders;
 
     @JsonIgnore
+    @Schema(description = "可见公司id")
     private Set<Long> allowedCompanyIds;
 
     @JsonIgnore
+    @Schema(description = "可见门店id")
     private Set<Long> allowedStoreIds;
 
     public void addAllowedCompanyId(Long companyId) {

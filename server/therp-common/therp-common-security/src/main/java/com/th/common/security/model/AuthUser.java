@@ -11,18 +11,19 @@ import java.util.Set;
  * 认证用户信息类
  */
 @Data
+@Schema(description = "Auth用户")
 public class AuthUser implements Serializable {
 
-    @Schema(description = "用户id")
+    @Schema(description = "id")
     private Long id;
 
-    @Schema(description = "租户编码")
+    @Schema(description = "租户id")
     private String tenantId;
 
-    @Schema(description = "用户账号")
+    @Schema(description = "账号")
     private String account;
 
-    @Schema(description = "用户密码")
+    @Schema(description = "密码")
     private String password;
 
     @Schema(description = "昵称")
@@ -31,24 +32,24 @@ public class AuthUser implements Serializable {
     @Schema(description = "头像")
     private String avatar;
 
-    @Schema(description = "账号状态 0：禁用 1：正常")
+    @Schema(description = "状态")
     private Integer status;
 
-    @Schema(description = "用户角色id")
+    @Schema(description = "角色id")
     private String roleId;
 
-    @Schema(description = "超级管理员 0：否 1：是")
+    @Schema(description = "超级管理员")
     private Integer isSuper;
 
-    @Schema(description = "用户角色权限列表")
+    @Schema(description = "权限")
     private List<AuthPerm> permissions;
 
-    @Schema(description = "数据范围：是否可查看全部")
+    @Schema(description = "全部数据")
     private Boolean dataAll;
 
-    @Schema(description = "数据范围：是否可查看本人创建的数据")
+    @Schema(description = "仅本人数据")
     private Boolean dataSelf;
 
-    @Schema(description = "数据范围：可见部门id，已包含下级部门")
+    @Schema(description = "可见部门id")
     private Set<Long> dataDeptIds;
 }

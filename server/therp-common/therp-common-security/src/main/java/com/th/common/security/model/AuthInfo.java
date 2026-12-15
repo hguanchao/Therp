@@ -11,15 +11,16 @@ import java.util.Set;
  * 认证信息类
  */
 @Data
+@Schema(description = "AuthInfo")
 public class AuthInfo implements Serializable {
 
     @Schema(description = "用户id")
     private Long userId;
 
-    @Schema(description = "租户编码")
+    @Schema(description = "租户id")
     private String tenantId;
 
-    @Schema(description = "用户账号")
+    @Schema(description = "账号")
     private String account;
 
     @Schema(description = "昵称")
@@ -28,30 +29,30 @@ public class AuthInfo implements Serializable {
     @Schema(description = "头像")
     private String avatar;
 
-    @Schema(description = "超级管理员 0：否 1：是")
+    @Schema(description = "超级管理员")
     private Integer isSuper;
 
-    @Schema(description = "用户角色id，逗号分隔")
+    @Schema(description = "角色id")
     private String roleId;
 
-    @Schema(description = "令牌类型：UUID 或 JWT")
+    @Schema(description = "令牌类型")
     private String tokenType;
 
-    @Schema(description = "认证请求头名称")
+    @Schema(description = "令牌请求头")
     private String tokenHeader;
 
-    @Schema(description = "访问令牌前缀")
+    @Schema(description = "令牌前缀")
     private String tokenPrefix;
 
     @Schema(description = "访问令牌")
     private String accessToken;
 
-    @Schema(description = "刷新令牌，仅 JWT 模式非空")
+    @Schema(description = "刷新令牌")
     private String refreshToken;
 
-    @Schema(description = "可见门店组织节点id")
+    @Schema(description = "可见部门id")
     private Set<Long> dataDeptIds;
 
-    @Schema(description = "用户角色权限列表")
+    @Schema(description = "权限")
     private List<AuthPerm> permissions;
 }

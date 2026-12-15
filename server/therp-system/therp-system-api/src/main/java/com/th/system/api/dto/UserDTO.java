@@ -13,9 +13,10 @@ import java.util.Date;
  * 用户保存入参
  */
 @Data
+@Schema(description = "用户")
 public class UserDTO {
 
-    @Schema(description = "用户id")
+    @Schema(description = "id")
     private Long id;
 
     @Schema(description = "用户账号")
@@ -30,34 +31,34 @@ public class UserDTO {
     @NotBlank(message = "昵称不能为空")
     private String nickname;
 
-    @Schema(description = "邮箱")
+    @Schema(description = "email")
     private String email;
 
-    @Schema(description = "手机号码")
+    @Schema(description = "电话")
     private String phone;
 
     @Schema(description = "生日")
     @DateTimeFormat(pattern = DateUtil.NORM_DATE_PATTERN)
     private Date birthday;
 
-    @Schema(description = "性别 1=男 2=女")
+    @Schema(description = "gender")
     private Integer gender;
 
     @Schema(description = "地址")
     private String address;
 
-    @Schema(description = "账号状态 0=禁用 1=正常")
+    @Schema(description = "状态")
     private Integer status;
 
-    @Schema(description = "所属部门id")
+    @Schema(description = "部门id")
     private String deptId;
 
-    @Schema(description = "在职岗位id")
+    @Schema(description = "postid")
     private String postId;
 
-    @Schema(description = "第三方认证id，兼作企微/钉钉 userid")
+    @Schema(description = "oauthid")
     private String oauthId;
 
-    @Schema(description = "授权角色id")
+    @Schema(description = "角色id")
     private String roleId;
 }

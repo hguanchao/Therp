@@ -13,9 +13,10 @@ import java.math.BigDecimal;
  * 商品编辑参数
  */
 @Data
+@Schema(description = "商品")
 public class ProductDTO {
 
-    @Schema(description = "商品id")
+    @Schema(description = "id")
     private Long id;
 
     @Schema(description = "商品编码")
@@ -26,25 +27,25 @@ public class ProductDTO {
     @NotBlank(message = "商品名称不能为空")
     private String name;
 
-    @Schema(description = "通用名")
+    @Schema(description = "generic名称")
     private String genericName;
 
-    @Schema(description = "规格")
+    @Schema(description = "spec")
     private String spec;
 
-    @Schema(description = "剂型")
+    @Schema(description = "dosageForm")
     private String dosageForm;
 
-    @Schema(description = "生产厂家")
+    @Schema(description = "manufacturer")
     private String manufacturer;
 
-    @Schema(description = "批准文号")
+    @Schema(description = "approval编号")
     private String approvalNo;
 
-    @Schema(description = "处方类型 0=其他 1=处方药 2=非处方药")
+    @Schema(description = "prescription类型")
     private Integer prescriptionType;
 
-    @Schema(description = "储存条件")
+    @Schema(description = "storageCondition")
     private String storageCondition;
 
     @Schema(description = "单位")
@@ -56,14 +57,14 @@ public class ProductDTO {
     @DecimalMax(value = "100", message = "税率不能大于100")
     private BigDecimal taxRate;
 
-    @Schema(description = "是否批次管理 0=否 1=是")
+    @Schema(description = "batchManaged")
     private Integer batchManaged;
 
     @Schema(description = "效期预警天数")
     @Min(value = 0, message = "效期预警天数不能小于0")
     private Integer expiryWarnDays;
 
-    @Schema(description = "状态 0=停用 1=启用")
+    @Schema(description = "状态")
     private Integer status;
 
     @Schema(description = "备注")

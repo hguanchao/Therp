@@ -8,9 +8,10 @@ import lombok.Data;
  * 公司编辑参数
  */
 @Data
+@Schema(description = "公司")
 public class CompanyDTO {
 
-    @Schema(description = "公司id")
+    @Schema(description = "id")
     private Long id;
 
     @Schema(description = "公司编码")
@@ -24,7 +25,7 @@ public class CompanyDTO {
     @Schema(description = "税号")
     private String taxNo;
 
-    @Schema(description = "状态 0=停用 1=启用")
+    @Schema(description = "状态")
     private Integer status;
 
     @Schema(description = "地址")

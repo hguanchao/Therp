@@ -11,17 +11,18 @@ import java.util.Map;
  * 支付对账流水导入结果
  */
 @Data
+@Schema(description = "支付Statement导入")
 public class PaymentStatementImportVO implements Serializable {
 
-    @Schema(description = "文件数据行数")
+    @Schema(description = "总数")
     private Integer total;
 
-    @Schema(description = "新增流水数")
+    @Schema(description = "imported")
     private Integer imported;
 
-    @Schema(description = "重复跳过数")
+    @Schema(description = "duplicated")
     private Integer duplicated;
 
-    @Schema(description = "按支付方式汇总的实际到账金额")
+    @Schema(description = "methodAmounts")
     private Map<Integer, BigDecimal> methodAmounts;
 }

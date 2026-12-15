@@ -6,23 +6,24 @@ import lombok.Data;
 import java.io.Serializable;
 
 @Data
+@Schema(description = "Region")
 public class RegionDTO implements Serializable {
 
-    @Schema(description = "区域id")
+    @Schema(description = "id")
     private Long id;
 
     @Schema(description = "父级id")
     private Long parentId;
 
-    @Schema(description = "区域编码")
+    @Schema(description = "编码")
     private String code;
 
-    @Schema(description = "区域名称")
+    @Schema(description = "名称")
     private String name;
 
     @Schema(description = "排序")
     private Integer sort;
 
-    @Schema(description = "状态 0=禁用 1=正常")
+    @Schema(description = "状态")
     private Integer status;
 }

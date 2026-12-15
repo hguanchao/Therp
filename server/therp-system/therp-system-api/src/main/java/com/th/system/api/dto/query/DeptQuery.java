@@ -7,14 +7,15 @@ import lombok.EqualsAndHashCode;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
+@Schema(description = "部门")
 public class DeptQuery extends Query {
 
-    @Schema(description = "租户编码")
+    @Schema(description = "租户id")
     private String tenantId;
 
-    @Schema(description = "部门名称")
+    @Schema(description = "名称")
     private String name;
 
-    @Schema(description = "部门状态 0=禁用 1=正常")
+    @Schema(description = "状态")
     private Integer status;
 }

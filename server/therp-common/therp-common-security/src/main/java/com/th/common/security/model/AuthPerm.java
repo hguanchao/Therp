@@ -13,35 +13,36 @@ import lombok.EqualsAndHashCode;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
+@Schema(description = "AuthPerm")
 public class AuthPerm extends TreeNode<AuthPerm> {
 
-    @Schema(description = "菜单名称")
+    @Schema(description = "名称")
     private String name;
 
-    @Schema(description = "菜单类型 0：目录 1：菜单 2：按钮")
+    @Schema(description = "类型")
     private Integer type;
 
-    @Schema(description = "菜单图标")
+    @Schema(description = "icon")
     private String icon;
 
-    @Schema(description = "路由地址")
+    @Schema(description = "path")
     private String path;
 
-    @Schema(description = "组件路径")
+    @Schema(description = "component")
     private String component;
 
-    @Schema(description = "权限标识")
+    @Schema(description = "perms")
     private String perms;
 
-    @Schema(description = "是否显示 0：隐藏 1：显示")
+    @Schema(description = "isShow")
     private Integer isShow;
 
-    @Schema(description = "是否为外链 0：否 1：是")
+    @Schema(description = "isFrame")
     private Integer isFrame;
 
-    @Schema(description = "是否缓存 0：不缓存 1：缓存")
+    @Schema(description = "isCache")
     private Integer isCache;
 
-    @Schema(description = "显示顺序")
+    @Schema(description = "排序")
     private Integer sort;
 }

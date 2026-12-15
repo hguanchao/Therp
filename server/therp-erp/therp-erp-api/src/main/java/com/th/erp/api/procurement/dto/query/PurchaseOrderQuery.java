@@ -15,9 +15,10 @@ import java.util.Date;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
+@Schema(description = "采购订单")
 public class PurchaseOrderQuery extends Query {
 
-    @Schema(description = "所属公司id")
+    @Schema(description = "公司id")
     private Long companyId;
 
     @Schema(description = "供应商id")
@@ -26,7 +27,7 @@ public class PurchaseOrderQuery extends Query {
     @Schema(description = "仓库id")
     private Long warehouseId;
 
-    @Schema(description = "订单号")
+    @Schema(description = "order编号")
     private String orderNo;
 
     @Schema(description = "状态")

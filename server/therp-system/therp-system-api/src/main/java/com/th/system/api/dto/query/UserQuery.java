@@ -9,24 +9,25 @@ import java.util.List;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
+@Schema(description = "用户")
 public class UserQuery extends Query {
 
-    @Schema(description = "租户编码")
+    @Schema(description = "租户id")
     private String tenantId;
 
-    @Schema(description = "用户id集合，按id批量查询时使用")
+    @Schema(description = "id集合")
     private List<Long> ids;
 
-    @Schema(description = "关键字，同时匹配昵称与账号")
+    @Schema(description = "keyword")
     private String keyword;
 
-    @Schema(description = "用户账号")
+    @Schema(description = "账号")
     private String account;
 
     @Schema(description = "昵称")
     private String nickname;
 
-    @Schema(description = "账号状态 0=禁用 1=正常")
+    @Schema(description = "状态")
     private Integer status;
 
     @Schema(description = "部门id")

@@ -7,17 +7,18 @@ import lombok.EqualsAndHashCode;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
+@Schema(description = "角色")
 public class RoleQuery extends Query {
 
-    @Schema(description = "租户编码")
+    @Schema(description = "租户id")
     private String tenantId;
 
-    @Schema(description = "角色编码")
+    @Schema(description = "编码")
     private String code;
 
-    @Schema(description = "角色名称")
+    @Schema(description = "名称")
     private String name;
 
-    @Schema(description = "角色状态 0=停用 1=正常")
+    @Schema(description = "状态")
     private Integer status;
 }

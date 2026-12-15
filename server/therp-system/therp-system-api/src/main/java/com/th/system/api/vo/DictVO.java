@@ -8,24 +8,25 @@ import lombok.Data;
 import java.util.Date;
 
 @Data
+@Schema(description = "Dict")
 public class DictVO {
 
-    @Schema(description = "字典id")
+    @Schema(description = "id")
     private Long id;
 
-    @Schema(description = "父字典id")
+    @Schema(description = "父级id")
     private Long parentId;
 
-    @Schema(description = "字典码")
+    @Schema(description = "编码")
     private String code;
 
-    @Schema(description = "字典标签")
+    @Schema(description = "label")
     private String label;
 
-    @Schema(description = "字典值")
+    @Schema(description = "value")
     private String value;
 
-    @Schema(description = "显示排序")
+    @Schema(description = "排序")
     private Integer sort;
 
     @Schema(description = "创建时间")

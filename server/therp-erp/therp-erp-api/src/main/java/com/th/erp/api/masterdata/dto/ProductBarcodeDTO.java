@@ -12,9 +12,10 @@ import java.math.BigDecimal;
  * 商品条码编辑参数
  */
 @Data
+@Schema(description = "商品条码")
 public class ProductBarcodeDTO {
 
-    @Schema(description = "商品条码id")
+    @Schema(description = "id")
     private Long id;
 
     @Schema(description = "商品id")
@@ -33,6 +34,6 @@ public class ProductBarcodeDTO {
     @DecimalMin(value = "0", inclusive = false, message = "换算率必须大于0")
     private BigDecimal conversionRate;
 
-    @Schema(description = "状态 0=停用 1=启用")
+    @Schema(description = "状态")
     private Integer status;
 }

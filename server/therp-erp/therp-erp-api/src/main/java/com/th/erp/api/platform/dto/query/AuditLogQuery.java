@@ -14,6 +14,7 @@ import java.util.Date;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
+@Schema(description = "AuditLog")
 public class AuditLogQuery extends Query {
 
     @Schema(description = "公司id")
@@ -22,16 +23,16 @@ public class AuditLogQuery extends Query {
     @Schema(description = "门店id")
     private Long storeId;
 
-    @Schema(description = "操作人id")
+    @Schema(description = "用户id")
     private Long userId;
 
-    @Schema(description = "业务类型")
+    @Schema(description = "biz类型")
     private Integer bizType;
 
-    @Schema(description = "业务单据id")
+    @Schema(description = "业务id")
     private Long bizId;
 
-    @Schema(description = "操作动作")
+    @Schema(description = "action")
     private Integer action;
 
     @Schema(description = "开始时间")

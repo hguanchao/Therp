@@ -19,6 +19,7 @@ import java.util.List;
  * POS 销售提交参数
  */
 @Data
+@Schema(description = "POS 销售单展示对象")
 public class PosSaleDTO {
 
     @Schema(description = "客户端销售唯一标识")
@@ -26,9 +27,11 @@ public class PosSaleDTO {
     private String clientSaleId;
 
     @NotNull(message = "门店不能为空")
+    @Schema(description = "门店id")
     private Long storeId;
 
     @NotNull(message = "班次不能为空")
+    @Schema(description = "班次id")
     private Long shiftId;
 
     @Schema(description = "业务日期，默认当天")
@@ -36,44 +39,53 @@ public class PosSaleDTO {
     @DateTimeFormat(pattern = DateUtil.NORM_DATE_PATTERN)
     private Date bizDate;
 
-    @Schema(description = "是否离线销售")
+    @Schema(description = "offline")
     private Boolean offline;
 
     @Valid
     @NotEmpty(message = "销售明细不能为空")
+    @Schema(description = "items")
     private List<Item> items;
 
     @Valid
     @NotEmpty(message = "支付明细不能为空")
+    @Schema(description = "支付列表")
     private List<Payment> payments;
 
     @Data
+    @Schema(description = "条目")
     public static class Item {
 
         @NotNull(message = "商品不能为空")
+        @Schema(description = "商品id")
         private Long productId;
 
-        @Schema(description = "批次id，非批次商品不传")
+        @Schema(description = "批次id")
         private Long batchId;
 
         @NotNull(message = "数量不能为空")
         @DecimalMin(value = "0", inclusive = false, message = "数量必须大于0")
+        @Schema(description = "数量")
         private BigDecimal qty;
 
-        @Schema(description = "客户端展示价格，服务端以门店零售价为准")
+        @Schema(description = "零售价")
         private BigDecimal retailPrice;
     }
 
     @Data
+    @Schema(description = "支付")
     public static class Payment {
 
         @NotNull(message = "支付方式不能为空")
+        @Schema(description = "method")
         private Integer method;
 
         @NotNull(message = "支付金额不能为空")
         @DecimalMin(value = "0", message = "支付金额不能小于0")
+        @Schema(description = "金额")
         private BigDecimal amount;
 
+        @Schema(description = "交易流水号")
         private String transactionNo;
     }
 }

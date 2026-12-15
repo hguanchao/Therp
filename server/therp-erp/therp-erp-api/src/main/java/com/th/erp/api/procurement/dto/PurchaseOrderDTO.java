@@ -19,9 +19,10 @@ import java.util.List;
  * 采购订单编辑参数
  */
 @Data
+@Schema(description = "采购订单")
 public class PurchaseOrderDTO {
 
-    @Schema(description = "采购订单id")
+    @Schema(description = "id")
     private Long id;
 
     @Schema(description = "所属公司id")
@@ -56,6 +57,7 @@ public class PurchaseOrderDTO {
     private List<Line> lines;
 
     @Data
+    @Schema(description = "明细")
     public static class Line {
 
         @Schema(description = "商品id")

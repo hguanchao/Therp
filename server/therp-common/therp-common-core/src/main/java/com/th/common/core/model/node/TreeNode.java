@@ -20,6 +20,7 @@ import java.util.List;
  * 序列化子节点，子类的业务字段（名称、路径等）会丢失。
  */
 @Data
+@Schema(description = "TreeNode")
 public class TreeNode<T extends TreeNode<T>> {
 
     @Schema(description = "节点id")

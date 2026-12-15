@@ -7,9 +7,10 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 @Data
+@Schema(description = "角色")
 public class RoleDTO {
 
-    @Schema(description = "角色id")
+    @Schema(description = "id")
     private Long id;
 
     @Schema(description = "角色编码")
@@ -20,10 +21,10 @@ public class RoleDTO {
     @NotBlank(message = "角色名称不能为空")
     private String name;
 
-    @Schema(description = "角色状态 0=停用 1=正常")
+    @Schema(description = "状态")
     private Integer status;
 
-    @Schema(description = "显示顺序")
+    @Schema(description = "排序")
     private Integer sort;
 
     @Schema(description = "职责描述")

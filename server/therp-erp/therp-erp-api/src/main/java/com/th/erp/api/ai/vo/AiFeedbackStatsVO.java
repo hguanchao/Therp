@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 /**
  * AI 反馈统计
  */
+@Schema(description = "AiFeedbackStats")
 public record AiFeedbackStatsVO(
         @Schema(description = "待确认建议数") Long pending,
         @Schema(description = "已采纳建议数") Long accepted,

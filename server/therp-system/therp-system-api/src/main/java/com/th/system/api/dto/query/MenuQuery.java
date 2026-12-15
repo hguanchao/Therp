@@ -7,17 +7,18 @@ import lombok.EqualsAndHashCode;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
+@Schema(description = "菜单")
 public class MenuQuery extends Query {
 
-    @Schema(description = "租户编码")
+    @Schema(description = "租户id")
     private String tenantId;
 
-    @Schema(description = "菜单名称")
+    @Schema(description = "名称")
     private String name;
 
-    @Schema(description = "菜单类型 0=目录 1=菜单 2=按钮")
+    @Schema(description = "类型")
     private Integer type;
 
-    @Schema(description = "菜单状态 0=停用 1=正常")
+    @Schema(description = "状态")
     private Integer status;
 }

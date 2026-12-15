@@ -7,20 +7,21 @@ import lombok.EqualsAndHashCode;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
+@Schema(description = "Region")
 public class RegionQuery extends Query {
 
-    @Schema(description = "父级区域id，懒加载时传当前展开行的id；为 0 表示取根节点")
+    @Schema(description = "父级id")
     private Long parentId;
 
-    @Schema(description = "区域名称")
+    @Schema(description = "名称")
     private String name;
 
     /**
      * 搜索关键字，匹配区域名称或编码；与 parentId 互斥，不传时跨层级检索，编码前缀可收敛到子树
      */
-    @Schema(description = "搜索关键字（匹配名称或编码）")
+    @Schema(description = "keyword")
     private String keyword;
 
-    @Schema(description = "状态 0=禁用 1=正常")
+    @Schema(description = "状态")
     private Integer status;
 }

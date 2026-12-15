@@ -6,21 +6,22 @@ import lombok.Data;
 import static com.th.common.core.constant.SysConst.TOP_PARENT_ID;
 
 @Data
+@Schema(description = "部门")
 public class DeptDTO {
 
-    @Schema(description = "部门id")
+    @Schema(description = "id")
     private Long id;
 
-    @Schema(description = "父部门id")
+    @Schema(description = "TOPPARENTid")
     private Long parentId = TOP_PARENT_ID;
 
-    @Schema(description = "部门编码")
+    @Schema(description = "编码")
     private String code;
 
-    @Schema(description = "部门名称")
+    @Schema(description = "名称")
     private String name;
 
-    @Schema(description = "部门状态 0=禁用 1=正常")
+    @Schema(description = "状态")
     private Integer status;
 
     @Schema(description = "排序")

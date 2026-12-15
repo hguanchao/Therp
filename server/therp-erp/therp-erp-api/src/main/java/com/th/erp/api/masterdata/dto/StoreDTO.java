@@ -9,9 +9,10 @@ import lombok.Data;
  * 门店编辑参数
  */
 @Data
+@Schema(description = "门店")
 public class StoreDTO {
 
-    @Schema(description = "门店id")
+    @Schema(description = "id")
     private Long id;
 
     @Schema(description = "所属公司id")
@@ -29,10 +30,10 @@ public class StoreDTO {
     @NotBlank(message = "门店名称不能为空")
     private String name;
 
-    @Schema(description = "价格组")
+    @Schema(description = "价格Group")
     private String priceGroup;
 
-    @Schema(description = "状态 0=停用 1=启用")
+    @Schema(description = "状态")
     private Integer status;
 
     @Schema(description = "地址")

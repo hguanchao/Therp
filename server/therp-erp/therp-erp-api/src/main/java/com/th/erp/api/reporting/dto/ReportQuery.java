@@ -14,30 +14,40 @@ import java.util.Set;
  * 报表查询条件
  */
 @Data
+@Schema(description = "报表查询条件")
 public class ReportQuery {
 
+    @Schema(description = "报表类型")
     private Integer reportType;
 
     @JsonIgnore
+    @Schema(description = "可见公司id")
     private Set<Long> allowedCompanyIds;
 
     @JsonIgnore
+    @Schema(description = "可见门店id")
     private Set<Long> allowedStoreIds;
 
-    @Schema(description = "所属公司id")
+    @Schema(description = "公司id")
     private Long companyId;
 
+    @Schema(description = "门店id")
     private Long storeId;
+    @Schema(description = "商品id")
     private Long productId;
 
     @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)
     @DateTimeFormat(pattern = DateUtil.NORM_DATE_PATTERN)
+    @Schema(description = "开始日期")
     private Date startDate;
 
     @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)
     @DateTimeFormat(pattern = DateUtil.NORM_DATE_PATTERN)
+    @Schema(description = "结束日期")
     private Date endDate;
 
+    @Schema(description = "仅效期预警")
     private Boolean expiryWarnOnly;
+    @Schema(description = "仅差异")
     private Boolean diffOnly;
 }

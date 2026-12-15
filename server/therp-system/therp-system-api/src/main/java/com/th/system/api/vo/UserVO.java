@@ -11,16 +11,17 @@ import java.io.Serializable;
 import java.util.Date;
 
 @Data
+@Schema(description = "用户")
 public class UserVO implements Serializable {
 
     @Schema(description = "用户id")
     @JsonSerialize(using = ToStringSerializer.class)
     private Long id;
 
-    @Schema(description = "租户编码")
+    @Schema(description = "租户id")
     private String tenantId;
 
-    @Schema(description = "用户账号")
+    @Schema(description = "账号")
     private String account;
 
     @Schema(description = "昵称")
@@ -29,41 +30,41 @@ public class UserVO implements Serializable {
     @Schema(description = "头像")
     private String avatar;
 
-    @Schema(description = "邮箱")
+    @Schema(description = "email")
     private String email;
 
-    @Schema(description = "手机号码")
+    @Schema(description = "电话")
     private String phone;
 
     @Schema(description = "生日")
     @JsonFormat(pattern = DateUtil.NORM_DATE_PATTERN)
     private Date birthday;
 
-    @Schema(description = "性别 1=男 2=女")
+    @Schema(description = "gender")
     private Integer gender;
 
     @Schema(description = "地址")
     private String address;
 
-    @Schema(description = "超级管理员 0=否 1=是")
+    @Schema(description = "超级管理员")
     private Integer isSuper;
 
-    @Schema(description = "账号状态 0=禁用 1=正常")
+    @Schema(description = "状态")
     private Integer status;
 
     @Schema(description = "创建时间")
     @JsonFormat(pattern = DateUtil.NORM_DATETIME_PATTERN)
     private Date createTime;
 
-    @Schema(description = "所属部门id")
+    @Schema(description = "部门id")
     private String deptId;
 
-    @Schema(description = "在职岗位id")
+    @Schema(description = "postid")
     private String postId;
 
-    @Schema(description = "第三方认证id，兼作企微/钉钉 userid")
+    @Schema(description = "oauthid")
     private String oauthId;
 
-    @Schema(description = "用户角色id")
+    @Schema(description = "角色id")
     private String roleId;
 }

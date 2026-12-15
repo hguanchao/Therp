@@ -5,12 +5,13 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 
 @Data
+@Schema(description = "Dict")
 public class DictDTO {
 
-    @Schema(description = "字典id")
+    @Schema(description = "id")
     private Long id;
 
-    @Schema(description = "父字典id")
+    @Schema(description = "父级id")
     private Long parentId;
 
     @Schema(description = "字典码")
@@ -21,7 +22,7 @@ public class DictDTO {
     @NotBlank(message = "字典标签不能为空")
     private String label;
 
-    @Schema(description = "字典值")
+    @Schema(description = "value")
     private String value;
 
     @Schema(description = "排序")

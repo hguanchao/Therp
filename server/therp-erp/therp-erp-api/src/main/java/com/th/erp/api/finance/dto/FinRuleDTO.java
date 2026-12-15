@@ -8,8 +8,10 @@ import lombok.Data;
  * 记账规则编辑参数
  */
 @Data
+@Schema(description = "FinRule")
 public class FinRuleDTO {
 
+    @Schema(description = "id")
     private Long id;
 
     @Schema(description = "所属公司id")
@@ -28,8 +30,9 @@ public class FinRuleDTO {
     @NotNull(message = "贷方科目不能为空")
     private Long creditAccountId;
 
-    @Schema(description = "状态 0=停用 1=启用")
+    @Schema(description = "状态")
     private Integer status;
 
+    @Schema(description = "备注")
     private String remark;
 }

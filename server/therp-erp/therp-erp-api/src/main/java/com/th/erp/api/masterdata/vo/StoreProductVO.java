@@ -12,12 +12,13 @@ import java.util.Date;
  * 门店商品展示对象
  */
 @Data
+@Schema(description = "门店商品")
 public class StoreProductVO {
 
-    @Schema(description = "门店商品id")
+    @Schema(description = "id")
     private Long id;
 
-    @Schema(description = "所属公司id")
+    @Schema(description = "公司id")
     private Long companyId;
 
     @Schema(description = "门店id")
@@ -37,7 +38,7 @@ public class StoreProductVO {
     @JsonFormat(pattern = DateUtil.NORM_DATETIME_PATTERN)
     private Date effectiveEnd;
 
-    @Schema(description = "状态 0=停用 1=启用")
+    @Schema(description = "状态")
     private Integer status;
 
     @Schema(description = "创建时间")
