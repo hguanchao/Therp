@@ -8,6 +8,7 @@ import com.th.common.core.utils.CollUtil;
 import com.th.common.core.utils.ObjUtil;
 import com.th.common.jdbc.base.ServiceImpl;
 import com.th.common.jdbc.provider.Page;
+import com.th.erp.api.common.constant.ErpStatus;
 import com.th.erp.api.finance.dto.FinRuleDTO;
 import com.th.erp.api.finance.dto.query.FinRuleQuery;
 import com.th.erp.api.finance.entity.FinAccount;
@@ -18,6 +19,7 @@ import com.th.erp.biz.finance.mapper.FinRuleMapper;
 import com.th.erp.biz.finance.service.IFinRuleService;
 import com.th.erp.biz.finance.wrapper.FinRuleWrapper;
 import com.th.erp.biz.platform.service.DataScopeService;
+import com.th.erp.biz.platform.service.AuditLogService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +35,7 @@ public class FinRuleServiceImpl extends ServiceImpl<FinRuleMapper, FinRule> impl
 
     private final FinAccountMapper accountMapper;
     private final DataScopeService dataScopeService;
+    private final AuditLogService auditLogService;
 
     @Override
     public IPage<FinRuleVO> pageList(FinRuleQuery query) {
@@ -69,7 +72,11 @@ public class FinRuleServiceImpl extends ServiceImpl<FinRuleMapper, FinRule> impl
         if (rule.getStatus() == null) {
             rule.setStatus(1);
         }
+        boolean isCreate = ObjUtil.isEmpty(body.getId());
         saveOrUpdate(rule);
+        auditLogService.record(rule.getCompanyId(), null, ErpStatus.AuditBizType.FINANCE_RULE,
+                rule.getId(), isCreate ? ErpStatus.AuditAction.CREATE : ErpStatus.AuditAction.UPDATE,
+                null, body);
         return BeanUtil.copy(getById(rule.getId()), FinRuleVO.class);
     }
 
@@ -80,6 +87,13 @@ public class FinRuleServiceImpl extends ServiceImpl<FinRuleMapper, FinRule> impl
             throw new ServiceException("请选择要删除的记账规则");
         }
         listByIds(ids).forEach(rule -> dataScopeService.requireCompany(rule.getCompanyId()));
-        return removeByIds(ids);
+        List<FinRule> rules = listByIds(ids);
+        boolean success = removeByIds(ids);
+        if (success) {
+            rules.forEach(rule -> auditLogService.record(rule.getCompanyId(), null,
+                    ErpStatus.AuditBizType.FINANCE_RULE, rule.getId(),
+                    ErpStatus.AuditAction.DELETE, null, null));
+        }
+        return success;
     }
 }

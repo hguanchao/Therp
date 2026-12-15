@@ -19,6 +19,7 @@ import com.th.erp.biz.finance.mapper.FinVoucherMapper;
 import com.th.erp.biz.finance.service.IFinPeriodService;
 import com.th.erp.biz.finance.wrapper.FinPeriodWrapper;
 import com.th.erp.biz.platform.service.DataScopeService;
+import com.th.erp.biz.platform.service.AuditLogService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +35,7 @@ public class FinPeriodServiceImpl extends ServiceImpl<FinPeriodMapper, FinPeriod
 
     private final FinVoucherMapper voucherMapper;
     private final DataScopeService dataScopeService;
+    private final AuditLogService auditLogService;
 
     @Override
     public IPage<FinPeriodVO> pageList(FinPeriodQuery query) {
@@ -64,6 +66,8 @@ public class FinPeriodServiceImpl extends ServiceImpl<FinPeriodMapper, FinPeriod
         } else if (entity.getStatus() == ErpStatus.FinancePeriod.CLOSED) {
             throw new ServiceException("会计期间已关闭，不能重复打开");
         }
+        auditLogService.record(companyId, null, ErpStatus.AuditBizType.FINANCE_PERIOD, entity.getId(),
+                ErpStatus.AuditAction.OPEN, null, entity);
         return BeanUtil.copy(entity, FinPeriodVO.class);
     }
 
@@ -90,6 +94,8 @@ public class FinPeriodServiceImpl extends ServiceImpl<FinPeriodMapper, FinPeriod
         entity.setClosedBy(AuthUtil.getUserId());
         entity.setClosedAt(new Date());
         updateById(entity);
+        auditLogService.record(companyId, null, ErpStatus.AuditBizType.FINANCE_PERIOD, entity.getId(),
+                ErpStatus.AuditAction.CLOSE, null, entity);
         return BeanUtil.copy(entity, FinPeriodVO.class);
     }
 

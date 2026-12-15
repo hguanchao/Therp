@@ -10,6 +10,7 @@ import com.th.erp.biz.finance.mapper.FinVoucherMapper;
 import com.th.erp.biz.finance.model.VoucherLineSpec;
 import com.th.erp.biz.platform.service.SequenceService;
 import com.th.erp.biz.platform.service.ErpConfigService;
+import com.th.erp.biz.platform.service.AuditLogService;
 import com.th.erp.api.common.constant.ErpStatus;
 import com.th.erp.api.finance.entity.FinAccount;
 import com.th.erp.api.finance.entity.FinPeriod;
@@ -50,6 +51,8 @@ class VoucherServiceBalanceTest {
     private SequenceService sequenceService;
     @Mock
     private ErpConfigService configService;
+    @Mock
+    private AuditLogService auditLogService;
     @InjectMocks
     private VoucherService voucherService;
 

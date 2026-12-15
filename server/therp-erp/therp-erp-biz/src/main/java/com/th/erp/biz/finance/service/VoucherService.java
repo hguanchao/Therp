@@ -20,6 +20,7 @@ import com.th.erp.biz.finance.mapper.FinVoucherMapper;
 import com.th.erp.biz.finance.model.VoucherLineSpec;
 import com.th.erp.biz.platform.service.SequenceService;
 import com.th.erp.biz.platform.service.ErpConfigService;
+import com.th.erp.biz.platform.service.AuditLogService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,6 +44,7 @@ public class VoucherService {
     private final FinRuleMapper ruleMapper;
     private final SequenceService sequenceService;
     private final ErpConfigService configService;
+    private final AuditLogService auditLogService;
 
     @Transactional(rollbackFor = Exception.class)
     public FinVoucher generate(Long companyId, Date voucherDate, Integer sourceType, Long sourceId,
@@ -107,6 +109,8 @@ public class VoucherService {
             line.setProductId(spec.productId());
             voucherLineMapper.insert(line);
         }
+        auditLogService.record(companyId, null, ErpStatus.AuditBizType.VOUCHER, voucher.getId(),
+                autoPost ? ErpStatus.AuditAction.POST : ErpStatus.AuditAction.CREATE, null, voucher);
         return voucher;
     }
 
@@ -132,6 +136,8 @@ public class VoucherService {
         voucher.setVersion(AmountUtil.nvl(BigDecimal.valueOf(voucher.getVersion() == null ? 0 : voucher.getVersion()))
                 .intValue() + 1);
         voucherMapper.updateById(voucher);
+        auditLogService.record(voucher.getCompanyId(), null, ErpStatus.AuditBizType.VOUCHER, id,
+                ErpStatus.AuditAction.POST, null, voucher);
         return voucher;
     }
 
@@ -164,6 +170,9 @@ public class VoucherService {
         original.setStatus(ErpStatus.Voucher.REVERSED);
         original.setVersion((original.getVersion() == null ? 0 : original.getVersion()) + 1);
         voucherMapper.updateById(original);
+        auditLogService.record(original.getCompanyId(), null, ErpStatus.AuditBizType.VOUCHER, id,
+                ErpStatus.AuditAction.REVERSE, null,
+                "红冲原因：" + reason + "，红字凭证id：" + reverse.getId());
         return reverse;
     }
 
@@ -174,6 +183,8 @@ public class VoucherService {
             voucher.setStatus(ErpStatus.Voucher.REVERSED);
             voucher.setVersion((voucher.getVersion() == null ? 0 : voucher.getVersion()) + 1);
             voucherMapper.updateById(voucher);
+            auditLogService.record(voucher.getCompanyId(), null, ErpStatus.AuditBizType.VOUCHER, id,
+                    ErpStatus.AuditAction.CANCEL, null, voucher);
         }
     }
 

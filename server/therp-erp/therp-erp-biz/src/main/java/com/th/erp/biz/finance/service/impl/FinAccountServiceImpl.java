@@ -21,6 +21,7 @@ import com.th.erp.biz.finance.mapper.FinVoucherLineMapper;
 import com.th.erp.biz.finance.service.IFinAccountService;
 import com.th.erp.biz.finance.wrapper.FinAccountWrapper;
 import com.th.erp.biz.platform.service.DataScopeService;
+import com.th.erp.biz.platform.service.AuditLogService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +39,7 @@ public class FinAccountServiceImpl extends ServiceImpl<FinAccountMapper, FinAcco
     private final FinRuleMapper ruleMapper;
     private final FinVoucherLineMapper voucherLineMapper;
     private final DataScopeService dataScopeService;
+    private final AuditLogService auditLogService;
 
     @Override
     public IPage<FinAccountVO> pageList(FinAccountQuery query) {
@@ -72,7 +74,11 @@ public class FinAccountServiceImpl extends ServiceImpl<FinAccountMapper, FinAcco
         if (account.getStatus() == null) {
             account.setStatus(1);
         }
+        boolean isCreate = ObjUtil.isEmpty(body.getId());
         saveOrUpdate(account);
+        auditLogService.record(account.getCompanyId(), null, ErpStatus.AuditBizType.FINANCE_ACCOUNT,
+                account.getId(), isCreate ? ErpStatus.AuditAction.CREATE : ErpStatus.AuditAction.UPDATE,
+                null, body);
         return BeanUtil.copy(getById(account.getId()), FinAccountVO.class);
     }
 
@@ -92,7 +98,14 @@ public class FinAccountServiceImpl extends ServiceImpl<FinAccountMapper, FinAcco
         if (lineCount > 0) {
             throw new ServiceException("会计科目已被凭证使用，不能删除");
         }
-        return removeByIds(ids);
+        List<FinAccount> accounts = listByIds(ids);
+        boolean success = removeByIds(ids);
+        if (success) {
+            accounts.forEach(account -> auditLogService.record(account.getCompanyId(), null,
+                    ErpStatus.AuditBizType.FINANCE_ACCOUNT, account.getId(),
+                    ErpStatus.AuditAction.DELETE, null, null));
+        }
+        return success;
     }
 
     @Override

@@ -48,6 +48,18 @@ public interface ErpStatus {
         int DIFF_PENDING = 4;
     }
 
+    interface InventoryAdjust {
+        int DRAFT = 1;
+        int POSTED = 2;
+        int CANCELLED = 3;
+    }
+
+    interface InventoryAdjustType {
+        int GAIN = 1;
+        int LOSS = 2;
+        int DAMAGE = 3;
+    }
+
     interface PriceChange {
         int DRAFT = 1;
         int SUBMITTED = 2;
@@ -132,6 +144,7 @@ public interface ErpStatus {
         int SALE_RETURN = 6;
         int ADJUST_IN = 7;
         int INITIAL_STOCK = 8;
+        int ADJUST_OUT = 9;
     }
 
     interface AuditAction {
@@ -149,6 +162,8 @@ public interface ErpStatus {
         int LOGIN_FAIL = 12;
         int REJECT = 13;
         int PRINT = 14;
+        int OPEN = 15;
+        int CLOSE = 16;
     }
 
     interface AuditBizType {
@@ -170,6 +185,10 @@ public interface ErpStatus {
         int AUTH = 16;
         int PRICE_CHANGE = 17;
         int REPORT_QUERY = 18;
+        int INVENTORY_ADJUST = 19;
+        int FINANCE_PERIOD = 20;
+        int FINANCE_ACCOUNT = 21;
+        int FINANCE_RULE = 22;
     }
 
     interface SequenceType {
@@ -182,6 +201,7 @@ public interface ErpStatus {
         int POS_SALE = 7;
         int INVENTORY_TXN = 8;
         int VOUCHER = 9;
+        int INVENTORY_ADJUST = 10;
     }
 
     interface VoucherSource {
