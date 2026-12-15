@@ -55,6 +55,11 @@ public class PaymentStatement extends BaseEntity implements Serializable {
     private BigDecimal amount;
 
     /**
+     * 支付交易时间
+     */
+    private Date tradeTime;
+
+    /**
      * 来源文件名
      */
     private String sourceFile;

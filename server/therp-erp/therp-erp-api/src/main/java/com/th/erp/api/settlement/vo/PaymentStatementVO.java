@@ -38,6 +38,10 @@ public class PaymentStatementVO implements Serializable {
     @Schema(description = "金额")
     private BigDecimal amount;
 
+    @JsonFormat(pattern = DateUtil.NORM_DATETIME_PATTERN)
+    @Schema(description = "支付交易时间")
+    private Date tradeTime;
+
     @Schema(description = "来源文件名")
     private String sourceFile;
 

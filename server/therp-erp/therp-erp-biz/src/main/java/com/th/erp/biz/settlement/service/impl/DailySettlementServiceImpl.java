@@ -54,6 +54,8 @@ import java.io.InputStreamReader;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.ZoneId;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
@@ -409,15 +411,24 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
                 if (isStatementHeader(columns[0])) {
                     continue;
                 }
-                if (columns.length < 3) {
-                    throw new ServiceException("第" + lineNo + "行格式错误，应为：支付方式,交易号,金额");
+                if (columns.length < 4) {
+                    throw new ServiceException("第" + lineNo + "行格式错误，应为：支付方式,交易号,金额,交易时间");
                 }
-                Integer method = parseStatementMethod(columns[0], lineNo);
+                boolean timeFirst = columns[0].trim().matches("^\\d{4}-\\d{2}-\\d{2}.*");
+                Integer method;
                 String transactionNo = columns[1].trim();
                 if (transactionNo.isEmpty() || transactionNo.length() > 64) {
                     throw new ServiceException("第" + lineNo + "行交易号不能为空且不能超过64个字符");
                 }
                 BigDecimal amount = parseStatementAmount(columns[2], lineNo);
+                Date tradeTime;
+                if (timeFirst) {
+                    tradeTime = parseTradeTime(columns[0], lineNo);
+                    method = parseStatementMethod(columns[3], lineNo);
+                } else {
+                    method = parseStatementMethod(columns[0], lineNo);
+                    tradeTime = parseTradeTime(columns[3], lineNo);
+                }
                 total++;
                 PaymentStatementMapper.StatementQuery duplicateQuery = new PaymentStatementMapper.StatementQuery();
                 duplicateQuery.setMethod(method);
@@ -435,6 +446,7 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
                 statement.setPaymentMethod(method);
                 statement.setTransactionNo(transactionNo);
                 statement.setAmount(amount);
+                statement.setTradeTime(tradeTime);
                 statement.setSourceFile(filename);
                 statement.setImportedAt(new Date());
                 statement.setCreateUser(AuthUtil.getUserId());
@@ -486,6 +498,9 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
         return header.equalsIgnoreCase("paymentMethod")
                 || header.equalsIgnoreCase("payment_method")
                 || header.equalsIgnoreCase("method")
+                || header.equalsIgnoreCase("trade_time")
+                || header.equalsIgnoreCase("tradeTime")
+                || header.equals("交易时间")
                 || header.equals("支付方式");
     }
 
@@ -514,6 +529,18 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
             return amount;
         } catch (NumberFormatException e) {
             throw new ServiceException("第" + lineNo + "行金额格式不正确");
+        }
+    }
+
+    private Date parseTradeTime(String value, int lineNo) {
+        String text = value.replace("\uFEFF", "").trim();
+        try {
+            LocalDateTime time = text.length() == 10
+                    ? LocalDate.parse(text).atStartOfDay()
+                    : LocalDateTime.parse(text.replace(' ', 'T'));
+            return Date.from(time.atZone(ZoneId.systemDefault()).toInstant());
+        } catch (Exception e) {
+            throw new ServiceException("第" + lineNo + "行交易时间格式不正确，应为 yyyy-MM-dd HH:mm:ss");
         }
     }
 
