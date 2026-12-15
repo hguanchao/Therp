@@ -1,0 +1,31 @@
+# 非敏感运行时配置。Deployment 通过 envFrom 把这些键注入为环境变量。
+# 对应说明：../../05.Kubernetes部署.md；应用顺序 02。
+# Spring Boot 环境变量优先级高于 Nacos 同名配置，用于覆盖示例中的本机地址和开关。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: therp-runtime
+  namespace: therp
+data:
+  # 生产 profile 和 Nacos 集群地址；地址必须可从集群 Pod 内访问。
+  SPRING_PROFILES_ACTIVE: prod
+  SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos.example.internal:8848
+  SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos.example.internal:8848
+  # Nacos namespace/group 必须与导入配置的位置一致。
+  SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: prod
+  SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: prod
+  SPRING_CLOUD_NACOS_CONFIG_GROUP: DEFAULT_GROUP
+  SPRING_CLOUD_NACOS_DISCOVERY_GROUP: DEFAULT_GROUP
+  # PostgreSQL 写地址：CNPG 使用 -rw Service；托管数据库使用 writer endpoint。
+  # 不要把只读副本地址配置到该 JDBC URL，应用写入和事务必须路由到可写主库。
+  SPRING_DATASOURCE_URL: jdbc:postgresql://therp-postgres-rw.therp.svc.cluster.local:5432/therp?currentSchema=public
+  # Redis 地址；生产应指向高可用主入口或 Sentinel 主节点服务。
+  SPRING_DATA_REDIS_HOST: redis.example.internal
+  SPRING_DATA_REDIS_PORT: "6379"
+  # ERP 异步导出目录，与 06.backend-后端应用.yaml 中 PVC 挂载路径一致。
+  THERP_REPORT_EXPORT_DIR: /var/lib/therp/reports
+  # AI 默认关闭；启用前先在 Secret 配置 API Key 并将此处改为 "true"。
+  THERP_AI_ENABLE: "false"
+  # DeepSeek OpenAI 兼容配置；密钥只放 Secret。
+  SPRING_AI_OPENAI_BASE_URL: https://api.deepseek.com
+  SPRING_AI_OPENAI_CHAT_MODEL: deepseek-v4.1-flash-1017

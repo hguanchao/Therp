@@ -1,0 +1,9 @@
+# 不把版本库和 IDE 元数据发送给 Docker daemon。
+.git
+.idea
+.vscode
+# 前端/后端依赖和日志由构建过程重新生成，避免镜像上下文过大或带入宿主机文件。
+**/node_modules
+**/logs
+web/dist
+*.log

@@ -1,0 +1,7 @@
+# 将 Therp 的应用、Service、ConfigMap、Secret 和 PVC 放在独立 namespace。
+# 对应说明：../../05.Kubernetes部署.md；应用顺序 01。
+# 同 namespace 内 Web Pod 才能直接用 therp-gateway 这个 Service DNS 名称。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: therp

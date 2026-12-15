@@ -8,6 +8,7 @@
 
 - [需求规格说明书](需求文档.md)
 - [开发设计说明书](开发设计文档.md)
+- [部署与运维](deploy/00.部署与运维总览.md)
 - [完整表结构、索引与注释（PostgreSQL）](pgsql/therp-schema.sql)
 - [系统初始化与 ERP 演示数据（PostgreSQL）](pgsql/therp-data.sql)
 - [ERP Nacos 配置示例](nacos/therp-erp.yaml)
@@ -30,8 +31,11 @@
 1. 先读需求文档，确认角色、流程、范围和验收标准。
 2. 再读设计文档，确认架构、数据模型、接口和关键流程。
 3. 评审通过后，以需求编号和接口清单拆分开发任务。
+4. 部署和上线前按部署与运维文档准备环境、配置、备份和监控。
 
 ## 本地启动
+
+完整部署、配置和运行维护步骤见 [部署与运维](deploy/00.部署与运维总览.md)，本地快速启动步骤如下：
 
 1. 准备 PostgreSQL 16、Redis 和 Nacos。
 2. 依次执行 `docs/pgsql/therp-schema.sql` 和 `docs/pgsql/therp-data.sql`。

@@ -1,0 +1,188 @@
+# 单机开发/试点参考拓扑。生产高可用请使用外部 PostgreSQL、Redis、Nacos，
+# 并按 05.Kubernetes部署.md 或托管平台方案部署。首次启动前先执行 mvn clean package。
+# 对应说明：../../04.Docker与Compose部署.md
+
+# Compose 项目名，用于生成网络、容器和卷名称前缀，避免与同机其他项目冲突。
+name: therp
+
+# YAML 锚点：所有业务服务共用的 Spring Boot 环境变量。
+# Spring Boot 环境变量优先级高于 Nacos 中的同名配置，因此可以覆盖 docs/nacos 示例里的 127.0.0.1。
+x-app-environment: &app-environment
+  # 覆盖 application.yml 中默认的 dev profile。
+  SPRING_PROFILES_ACTIVE: docker
+  # 容器网络内使用 Nacos 服务名访问配置中心和注册中心长期 gRPC 端口。
+  SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+  SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+  # Nacos namespace 必须与导入的配置所在 namespace 一致。
+  SPRING_CLOUD_NACOS_CONFIG_NAMESPACE: "${NACOS_NAMESPACE:-dev}"
+  SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: "${NACOS_NAMESPACE:-dev}"
+  # Nacos 账号密码；:? 表示环境变量缺失时 Compose 直接报错，避免用空密码启动。
+  SPRING_CLOUD_NACOS_CONFIG_USERNAME: "${NACOS_USERNAME:-nacos}"
+  SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: "${NACOS_USERNAME:-nacos}"
+  SPRING_CLOUD_NACOS_CONFIG_PASSWORD: "${NACOS_PASSWORD:?Set NACOS_PASSWORD in env file}"
+  SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: "${NACOS_PASSWORD:?Set NACOS_PASSWORD in env file}"
+  # 使用 Compose 内 postgres 服务，而不是 Nacos 示例中的 127.0.0.1。
+  SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/${POSTGRES_DB:-therp}?currentSchema=public"
+  SPRING_DATASOURCE_USERNAME: "${POSTGRES_USER:-therp}"
+  SPRING_DATASOURCE_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in env file}"
+  # 所有服务共享同一 Redis，保证会话、缓存、锁和网关限流状态一致。
+  SPRING_DATA_REDIS_HOST: redis
+  SPRING_DATA_REDIS_PORT: 6379
+  SPRING_DATA_REDIS_PASSWORD: "${REDIS_PASSWORD:?Set REDIS_PASSWORD in env file}"
+  # 令牌加密密钥，必须满足应用的长度校验；不要把真实值写入仓库。
+  THERP_SECURITY_SECRET_KEY: "${THERP_SECURITY_SECRET_KEY:?Set THERP_SECURITY_SECRET_KEY in env file}"
+
+# 所有业务服务共同依赖的中间件：数据库和 Redis 必须健康，Nacos 启动后才启动应用。
+# 应用要等到 Nacos 配置可读取；若 Nacos 尚未就绪，restart 策略会继续重试。
+x-app-depends: &app-depends
+  postgres:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+  nacos:
+    condition: service_started
+
+# YAML 锚点：后端镜像统一从仓库根目录构建，Dockerfile 位于 docs/deploy/examples/docker。
+x-backend-build: &backend-build
+  context: ../../../..
+  dockerfile: docs/deploy/examples/docker/01.backend.Dockerfile
+
+services:
+  # 单机 PostgreSQL；仅用于 Compose 开发/试点，不具备自动主备切换。
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB:-therp}"
+      POSTGRES_USER: "${POSTGRES_USER:-therp}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in env file}"
+    volumes:
+      # 数据库数据持久化，容器重建不丢数据。
+      - therp-postgres:/var/lib/postgresql/data
+      # 仅在数据卷首次为空时，PostgreSQL entrypoint 才会执行初始化脚本。
+      - ../../../pgsql/therp-schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ../../../pgsql/therp-data.sql:/docker-entrypoint-initdb.d/02-data.sql:ro
+    healthcheck:
+      # 健康检查通过后，依赖它的应用才会启动。
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # 单机 Redis：保存会话、缓存、锁和网关限流状态。
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?Set REDIS_PASSWORD in env file}"
+    # 开启 AOF 降低重启丢数据风险；$$ 由 Compose 转义，最终在容器内读取 REDIS_PASSWORD。
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    volumes:
+      - therp-redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Nacos standalone 仅用于开发/试点的配置注册中心；生产应改为外部 3 节点集群。
+  nacos:
+    # 镜像由 env 文件提供固定版本，避免不同 Nacos/客户端协议不兼容。
+    image: "${NACOS_IMAGE:?Set NACOS_IMAGE in env file}"
+    restart: unless-stopped
+    environment:
+      # 单机模式使用容器内存储；生产集群需接入独立高可用数据库。
+      MODE: standalone
+      # 开发示例关闭鉴权；生产必须启用鉴权、强密码和网络隔离。
+      NACOS_AUTH_ENABLE: "false"
+    ports:
+      # 暴露给宿主机导入配置；只允许内网或本机访问。
+      - "${NACOS_CONSOLE_PORT:-8848}:8848"
+    volumes:
+      # 持久化 Nacos 配置和注册数据，避免容器重建丢失 standalone 数据。
+      - therp-nacos:/home/nacos/data
+
+  # 系统服务：端口 9102，提供用户、权限、配置、字典等接口。
+  therp-system:
+    image: therp-system:local
+    restart: unless-stopped
+    build:
+      <<: *backend-build
+      args:
+        # JAR_FILE 相对仓库根目录（构建上下文），必须先在 server 下完成 Maven 构建。
+        JAR_FILE: server/therp-system/therp-system-biz/target/therp-system-biz-1.0.0.jar
+        # 仅写入镜像 EXPOSE 元数据，应用实际端口来自 application.yml。
+        APP_PORT: 9102
+    # 复用统一环境变量，覆盖 Nacos 中的本机地址。
+    environment: *app-environment
+    depends_on: *app-depends
+
+  # 认证服务：端口 9101，登录和令牌刷新依赖系统服务与共享 Redis。
+  therp-auth:
+    image: therp-auth:local
+    restart: unless-stopped
+    build:
+      <<: *backend-build
+      args:
+        JAR_FILE: server/therp-auth/target/therp-auth-1.0.0.jar
+        APP_PORT: 9101
+    environment: *app-environment
+    depends_on: *app-depends
+
+  # ERP 核心服务：端口 9103；额外挂载报表目录并支持 AI 配置。
+  therp-erp:
+    image: therp-erp:local
+    restart: unless-stopped
+    build:
+      <<: *backend-build
+      args:
+        JAR_FILE: server/therp-erp/therp-erp-biz/target/therp-erp-biz-1.0.0.jar
+        APP_PORT: 9103
+    environment:
+      <<: *app-environment
+      # 异步报表文件保存路径，必须与卷挂载路径一致。
+      THERP_REPORT_EXPORT_DIR: /var/lib/therp/reports
+      # 默认关闭 AI，避免未配置密钥时影响核心业务；开启时需同时配置密钥。
+      THERP_AI_ENABLE: "${AI_ENABLE:-false}"
+      SPRING_AI_OPENAI_API_KEY: "${DEEPSEEK_API_KEY:-}"
+      SPRING_AI_OPENAI_BASE_URL: "${DEEPSEEK_BASE_URL:-https://api.deepseek.com}"
+      SPRING_AI_OPENAI_CHAT_MODEL: "${DEEPSEEK_MODEL:-deepseek-v4.1-flash-1017}"
+    volumes:
+      # 报表文件持久化；多 ERP 副本时必须改为共享存储，不能各容器使用独立卷。
+      - therp-reports:/var/lib/therp/reports
+    depends_on: *app-depends
+
+  # 网关：统一入口，按 /therp-auth|system|erp 前缀路由；多实例时需外层 Nginx/LB。
+  therp-gateway:
+    image: therp-gateway:local
+    restart: unless-stopped
+    build:
+      <<: *backend-build
+      args:
+        JAR_FILE: server/therp-gateway/target/therp-gateway-1.0.0.jar
+        APP_PORT: 9100
+    environment: *app-environment
+    depends_on: *app-depends
+
+  # 前端容器：Nginx 提供静态资源，并把 /therp-* 代理到 therp-gateway 服务。
+  therp-web:
+    image: therp-web:local
+    restart: unless-stopped
+    build:
+      context: ../../../..
+      dockerfile: docs/deploy/examples/docker/02.web.Dockerfile
+    ports:
+      # 宿主机 8080 映射容器内非 root Nginx 的 8080；外部访问入口。
+      - "${WEB_PORT:-8080}:8080"
+    depends_on:
+      - therp-gateway
+
+volumes:
+  # Docker 命名卷，数据由 Docker 管理；升级/删除前先备份。
+  therp-postgres:
+  # Redis AOF 文件和运行数据。
+  therp-redis:
+  # Nacos standalone 配置数据。
+  therp-nacos:
+  # ERP 异步导出文件；生产多副本需要共享存储而不是本机卷。
+  therp-reports:

@@ -1,0 +1,44 @@
+# 可选的自建高可用 PostgreSQL 示例，需先安装 CloudNativePG Operator。
+# 对应说明：../../05.Kubernetes部署.md；仅在集群内自建 PostgreSQL 时按顺序 05 应用。
+# 托管 PostgreSQL 优先，不需要应用此文件。
+# 应用此清单前：替换 storageClass，并按环境补充备份/WAL 归档配置。
+
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: therp-postgres
+  namespace: therp
+spec:
+  # 3 个实例组成 1 主 + 2 备，Operator 负责选主、流复制和故障切换。
+  instances: 3
+  # 主库更新采用非人工确认策略，由 Operator 按滚动方式完成主库升级。
+  primaryUpdateStrategy: unsupervised
+  postgresql:
+    synchronous:
+      # 至少 1 个备库同步确认写入；会增加提交延迟，但降低故障切换丢数据风险。
+      method: any
+      number: 1
+  storage:
+    # 每实例独立 PVC 大小和存储类；fast-ssd 只是占位，必须替换为集群真实 StorageClass。
+    size: 200Gi
+    storageClass: fast-ssd
+  resources:
+    # 数据库容器 requests/limits，需结合节点容量和数据库内存调优设置。
+    requests:
+      cpu: "2"
+      memory: 8Gi
+    limits:
+      cpu: "4"
+      memory: 16Gi
+  bootstrap:
+    # 首次初始化只创建数据库和属主，不会自动执行项目 schema/data 脚本。
+    # 集群 Ready 后再用 psql 执行 docs/pgsql 下脚本。
+    initdb:
+      database: therp
+      owner: therp
+  monitoring:
+    # 若集群安装 Prometheus Operator，可改为 true 自动创建 PodMonitor。
+    enablePodMonitor: false
+
+# 注意：本示例未定义备份。生产必须配置：
+# 1. CloudNativePG Barman/ObjectStore 备份或外部 pgBackRest；2. WAL 归档；3. 恢复演练。

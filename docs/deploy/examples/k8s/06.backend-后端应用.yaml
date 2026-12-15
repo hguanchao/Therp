@@ -1,0 +1,419 @@
+# 后端应用清单，包含 System、Auth、ERP、Gateway 四个 Deployment 及对应 Service/PDB。
+# 对应说明：../../05.Kubernetes部署.md；应用顺序 06。
+# 应用前必须：
+# 1. 替换所有 registry.example.com 镜像地址并配置私有仓库 imagePullSecrets；
+# 2. 创建 therp-runtime ConfigMap、therp-secret Secret 和 therp-report-exports PVC；
+# 3. 保证 Nacos/PostgreSQL/Redis 地址可从该 namespace 访问。
+
+# 系统服务：2 副本；通过 envFrom 同时注入非敏感配置和 Secret，不把密码写进 Deployment。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: therp-system
+  namespace: therp
+spec:
+  # 系统服务无状态，2 副本可在单 Pod 故障或滚动更新时继续提供权限和配置查询。
+  replicas: 2
+  # 保留最近 3 个历史 ReplicaSet，便于 kubectl rollout undo 回滚。
+  revisionHistoryLimit: 3
+  # 新 Pod 至少 Ready 10 秒后才视为发布成功，降低刚启动就接流量的风险。
+  minReadySeconds: 10
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # 先扩容新副本再销毁旧副本，发布期间不减少可用副本。
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: therp-system
+  template:
+    metadata:
+      labels:
+        app: therp-system
+    spec:
+      # Spring Boot 优雅停机窗口；SIGTERM 后给正在执行的请求时间收尾。
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        # 固定非 root 身份，与后端 Dockerfile 创建的 UID/GID 10001 保持一致。
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      containers:
+        - name: therp-system
+          image: registry.example.com/therp/therp-system:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              # 系统服务默认端口，对应 application.yml 的 server.port。
+              containerPort: 9102
+          # 从 ConfigMap/Secret 批量注入同名环境变量，避免在 Deployment 中重复维护配置。
+          envFrom:
+            - configMapRef:
+                name: therp-runtime
+            - secretRef:
+                name: therp-secret
+          startupProbe:
+            # 启动阶段允许 JVM/Nacos/数据库初始化较慢；通过后才启用 liveness。
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            # 未就绪时 Service 不转发流量；仅影响接流，不重启容器。
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            # 连续失败后由 kubelet 重启容器，用于恢复进程假死。
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            # requests 用于调度，limits 防止单 Pod 吃满节点；根据压测调整。
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 4Gi
+          securityContext:
+            # 禁止提权和额外 Linux capabilities，符合最小权限原则。
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+# 稳定访问入口：其他服务或网关通过 Nacos 发现实例，该 Service 也便于监控和排障访问。
+apiVersion: v1
+kind: Service
+metadata:
+  name: therp-system
+  namespace: therp
+spec:
+  selector:
+    app: therp-system
+  ports:
+    - name: http
+      port: 9102
+      targetPort: http
+---
+# 认证服务：2 副本；登录会话和令牌共享 Redis，因此不要求用户粘在某个 Pod。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: therp-auth
+  namespace: therp
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  minReadySeconds: 10
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: therp-auth
+  template:
+    metadata:
+      labels:
+        app: therp-auth
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      containers:
+        - name: therp-auth
+          image: registry.example.com/therp/therp-auth:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              # 认证服务默认端口。
+              containerPort: 9101
+          envFrom:
+            - configMapRef:
+                name: therp-runtime
+            - secretRef:
+                name: therp-secret
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 4Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+# 认证服务稳定 DNS：therp-auth.therp.svc.cluster.local:9101。
+apiVersion: v1
+kind: Service
+metadata:
+  name: therp-auth
+  namespace: therp
+spec:
+  selector:
+    app: therp-auth
+  ports:
+    - name: http
+      port: 9101
+      targetPort: http
+---
+# ERP 核心服务：当前建议先保持 1 副本，避免异步导出任务被多副本重复恢复。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: therp-erp
+  namespace: therp
+spec:
+  # 当前异步导出恢复任务没有分布式抢占，扩容前先阅读 05.Kubernetes部署.md 中的副本约束。
+  replicas: 1
+  revisionHistoryLimit: 3
+  minReadySeconds: 10
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: therp-erp
+  template:
+    metadata:
+      labels:
+        app: therp-erp
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      containers:
+        - name: therp-erp
+          # ERP 镜像需单独替换为实际仓库和版本。
+          image: registry.example.com/therp/therp-erp:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              # ERP 默认端口 9103。
+              containerPort: 9103
+          envFrom:
+            - configMapRef:
+                name: therp-runtime
+            - secretRef:
+                name: therp-secret
+          volumeMounts:
+            # 与 ConfigMap 中的 THERP_REPORT_EXPORT_DIR 保持一致；
+            # 异步导出文件写入 PVC，容器重建后仍可下载。
+            - name: report-exports
+              mountPath: /var/lib/therp/reports
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            # ERP 内存上限高于其他服务，为报表查询和 AI 上下文预留空间。
+            requests:
+              cpu: "1"
+              memory: 2Gi
+            limits:
+              cpu: "4"
+              memory: 8Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        # 该 PVC 必须是 RWX；单副本阶段也建议挂 PVC，避免容器重建丢失导出文件。
+        - name: report-exports
+          persistentVolumeClaim:
+            claimName: therp-report-exports
+---
+# ERP 稳定 DNS：therp-erp.therp.svc.cluster.local:9103；网关通过 Nacos 发现 Pod 实例。
+apiVersion: v1
+kind: Service
+metadata:
+  name: therp-erp
+  namespace: therp
+spec:
+  selector:
+    app: therp-erp
+  ports:
+    - name: http
+      port: 9103
+      targetPort: http
+---
+# 网关：2 副本；通过 Nacos 发现业务服务，Redis 限流状态由所有副本共享。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: therp-gateway
+  namespace: therp
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  minReadySeconds: 10
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: therp-gateway
+  template:
+    metadata:
+      labels:
+        app: therp-gateway
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      containers:
+        - name: therp-gateway
+          image: registry.example.com/therp/therp-gateway:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              # 网关默认端口 9100。
+              containerPort: 9100
+          envFrom:
+            - configMapRef:
+                name: therp-runtime
+            - secretRef:
+                name: therp-secret
+          startupProbe:
+            # 网关未引入业务 Actuator，使用 TCP 端口探针判断进程是否开始监听。
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            # TCP 就绪后才会被 therp-gateway Service 放入 Endpoints。
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            # 监听端口消失时重启容器。
+            tcpSocket:
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            # 网关以网络转发为主，内存请求相对 ERP 较低。
+            requests:
+              cpu: 500m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 4Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+# 前端 Nginx 的 upstream 指向该 Service；Service 在 Gateway Pod 间做 L4 负载均衡。
+apiVersion: v1
+kind: Service
+metadata:
+  name: therp-gateway
+  namespace: therp
+spec:
+  selector:
+    app: therp-gateway
+  ports:
+    - name: http
+      port: 9100
+      targetPort: http
+---
+# Pod 中断预算：节点维护/驱逐时，以下多副本服务至少保留 1 个 Pod。
+# ERP 当前为单副本，不设置 minAvailable=1，否则会阻止节点排空。
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: therp-system
+  namespace: therp
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: therp-system
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: therp-auth
+  namespace: therp
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: therp-auth
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: therp-gateway
+  namespace: therp
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: therp-gateway

@@ -1,0 +1,36 @@
+# 外部入口：Ingress Controller 终止 TLS，再把请求转发到 therp-web Service。
+# 对应说明：../../05.Kubernetes部署.md；应用顺序 08。
+# 前置条件：集群已有 nginx Ingress Controller，且已创建 therp-tls Secret。
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: therp
+  namespace: therp
+  annotations:
+    # 与后端 20MB 上传限制一致，避免 Ingress 提前返回 413。
+    nginx.ingress.kubernetes.io/proxy-body-size: 20m
+    # 连接、发送、读取超时：覆盖 AI 60 秒模型超时和报表查询。
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "3"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "120"
+spec:
+  # 使用集群中实际安装的 IngressClass；云厂商可能叫 nginx/alb 等。
+  ingressClassName: nginx
+  tls:
+    # 域名证书必须提前用 kubectl create secret tls 创建。
+    - hosts:
+        - erp.example.com
+      secretName: therp-tls
+  rules:
+    # 替换为实际访问域名；前端静态资源和 /therp-* 接口都由 Web Nginx 处理。
+    - host: erp.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                # Ingress 只访问 Web Service，不直接访问 Gateway；Web Nginx 再代理到网关。
+                name: therp-web
+                port:
+                  number: 80

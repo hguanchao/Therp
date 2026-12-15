@@ -1,0 +1,19 @@
+# 异步报表导出通过本地目录保存文件；ERP 多副本时必须使用所有 Pod 可访问的 RWX 存储。
+# 对应说明：../../05.Kubernetes部署.md；应用顺序 04。
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: therp-report-exports
+  namespace: therp
+spec:
+  accessModes:
+    # ReadWriteMany：多个 ERP Pod 可同时读写同一份导出文件。
+    # 若集群只有 RWO 存储，请保持 ERP 单副本，否则下载可能落到没有文件的 Pod。
+    - ReadWriteMany
+  # 未指定 storageClassName 时使用集群默认 StorageClass；生产应显式指定支持 RWX 的类。
+  # storageClassName: nfs-client
+  resources:
+    requests:
+      # 导出任务使用上限和失败任务会占用空间，需要定期巡检并在应用侧清理过期文件。
+      storage: 20Gi

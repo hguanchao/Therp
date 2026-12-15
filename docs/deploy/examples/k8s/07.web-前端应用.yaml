@@ -1,0 +1,97 @@
+# Web 层：两个 Nginx Pod 提供前端静态资源，并在内部把 /therp-* 代理到 therp-gateway Service。
+# 对应说明：../../05.Kubernetes部署.md；应用顺序 07。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: therp-web
+  namespace: therp
+spec:
+  # 前端无状态，至少两个副本便于滚动更新和单 Pod 故障时继续服务。
+  replicas: 2
+  revisionHistoryLimit: 3
+  minReadySeconds: 10
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # 发布时先启动新 Pod 就绪，再终止旧 Pod，避免入口中断。
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: therp-web
+  template:
+    metadata:
+      labels:
+        app: therp-web
+    spec:
+      # 给 Nginx 优雅处理连接的时间。
+      terminationGracePeriodSeconds: 15
+      securityContext:
+        # 与 Web Dockerfile 中固定 UID/GID 10001 对齐，禁止容器以 root 启动。
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      containers:
+        - name: therp-web
+          # 构建并推送到私有仓库后的实际地址，需按环境替换。
+          image: registry.example.com/therp/therp-web:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              # 容器内 Nginx 以非 root 监听 8080，Service 对外端口仍是 80。
+              containerPort: 8080
+          readinessProbe:
+            # 就绪探针失败会把 Pod 从 Service Endpoints 摘除，但不会重启容器。
+            httpGet:
+              path: /nginx-health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            # 存活探针持续失败时 kubelet 会重启容器。
+            httpGet:
+              path: /nginx-health
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            # requests 用于调度，limits 用于限制资源；根据实际流量调整。
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            # 禁止提权和 Linux capabilities，降低容器被利用后的影响。
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+# 稳定 Service：Ingress Controller 只访问该 Service，由 kube-proxy 在 Web Pod 间分发。
+apiVersion: v1
+kind: Service
+metadata:
+  name: therp-web
+  namespace: therp
+spec:
+  selector:
+    app: therp-web
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+# 自愿中断保护：节点维护或驱逐时至少保留一个 Web Pod 可用。
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: therp-web
+  namespace: therp
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: therp-web
