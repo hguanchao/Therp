@@ -19,6 +19,7 @@ public interface PosCatalogMapper {
         private Long storeId;
         private Long warehouseId;
         private Long productId;
+        private List<Long> productIds;
         private String keyword;
         private String barcode;
     }

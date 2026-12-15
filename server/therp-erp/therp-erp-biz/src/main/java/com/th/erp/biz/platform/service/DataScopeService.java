@@ -78,6 +78,12 @@ public class DataScopeService {
         return resolveCompanyIds(expandByAncestors(deptIds(user)));
     }
 
+    /**
+     * 将组织节点批量映射为可访问门店。
+     *
+     * <p>门店 ID 可直接对应组织节点 ID，同时补充按组织编码关联的门店；先批量查询再合并，
+     * 避免按每个组织节点循环执行存在性查询。
+     */
     private Set<Long> resolveStoreIds(Set<Long> deptIds) {
         if (deptIds.isEmpty()) {
             return Collections.emptySet();
@@ -86,9 +92,12 @@ public class DataScopeService {
                 .map(OrgDeptVO::getCode)
                 .filter(StrUtil::isNotBlank)
                 .collect(Collectors.toSet());
-        Set<Long> result = deptIds.stream()
-                .filter(deptId -> storeMapper.selectCount(Wrappers.<Store>lambdaQuery()
-                        .eq(Store::getId, deptId).eq(Store::getIsDeleted, 0)) > 0)
+        Set<Long> result = storeMapper.selectList(Wrappers.<Store>lambdaQuery()
+                        .select(Store::getId)
+                        .in(Store::getId, deptIds)
+                        .eq(Store::getIsDeleted, 0))
+                .stream()
+                .map(Store::getId)
                 .collect(Collectors.toSet());
         if (!deptCodes.isEmpty()) {
             storeMapper.selectList(Wrappers.<Store>lambdaQuery()
@@ -103,6 +112,11 @@ public class DataScopeService {
         return result;
     }
 
+    /**
+     * 将组织节点批量映射为可访问公司。
+     *
+     * <p>公司既可直接关联组织节点 ID，也可通过组织编码关联，两种关系一次合并为权限集合。
+     */
     private Set<Long> resolveCompanyIds(Set<Long> deptIds) {
         if (deptIds.isEmpty()) {
             return Collections.emptySet();
@@ -111,9 +125,12 @@ public class DataScopeService {
                 .map(OrgDeptVO::getCode)
                 .filter(StrUtil::isNotBlank)
                 .collect(Collectors.toSet());
-        Set<Long> result = deptIds.stream()
-                .filter(deptId -> companyMapper.selectCount(Wrappers.<Company>lambdaQuery()
-                        .eq(Company::getId, deptId).eq(Company::getIsDeleted, 0)) > 0)
+        Set<Long> result = companyMapper.selectList(Wrappers.<Company>lambdaQuery()
+                        .select(Company::getId)
+                        .in(Company::getId, deptIds)
+                        .eq(Company::getIsDeleted, 0))
+                .stream()
+                .map(Company::getId)
                 .collect(Collectors.toSet());
         if (!deptCodes.isEmpty()) {
             companyMapper.selectList(Wrappers.<Company>lambdaQuery()

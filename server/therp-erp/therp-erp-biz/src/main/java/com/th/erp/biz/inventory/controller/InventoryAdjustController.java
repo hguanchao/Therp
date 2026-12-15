@@ -72,7 +72,15 @@ public class InventoryAdjustController {
     @PreAuthorize({"inventory:adjust:pageList", "replenishment:request:ship"})
     @Operation(summary = "库存调整-仓库库存批次查询")
     public R<List<InventoryStockVO>> stock(@RequestParam("warehouseId") Long warehouseId,
-                                           @RequestParam(value = "productId", required = false) Long productId) {
-        return R.data(service.stock(warehouseId, productId));
+                                           @RequestParam(value = "productId", required = false) Long productId,
+                                           @RequestParam(value = "productIds", required = false) List<Long> productIds) {
+        List<Long> ids = new java.util.ArrayList<>();
+        if (productId != null) {
+            ids.add(productId);
+        }
+        if (productIds != null) {
+            ids.addAll(productIds);
+        }
+        return R.data(service.stock(warehouseId, ids));
     }
 }

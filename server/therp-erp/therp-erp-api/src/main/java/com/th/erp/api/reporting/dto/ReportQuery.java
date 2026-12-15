@@ -28,6 +28,10 @@ public class ReportQuery {
     @Schema(description = "可见门店id集合")
     private Set<Long> allowedStoreIds;
 
+    @JsonIgnore
+    @Schema(description = "导出查询行数上限")
+    private Integer limit;
+
     @Schema(description = "所属公司id")
     private Long companyId;
 

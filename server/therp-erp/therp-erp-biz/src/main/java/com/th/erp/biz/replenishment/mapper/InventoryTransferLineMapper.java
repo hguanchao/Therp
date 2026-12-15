@@ -23,11 +23,20 @@ public interface InventoryTransferLineMapper extends BaseMapper<InventoryTransfe
         private Long storeId;
         private Long requestId;
         private Long productId;
+        private List<Long> productIds;
+    }
+
+    @Data
+    class ProductQty {
+        private Long productId;
+        private BigDecimal qty;
     }
 
     int deleteByTransferId(@Param("transferId") Long transferId);
 
     BigDecimal inTransitQty(@Param("query") TransferLineQuery query);
+
+    List<ProductQty> inTransitByProducts(@Param("query") TransferLineQuery query);
 
     IPage<InTransitVO> pageInTransit(IPage<InTransitVO> page, @Param("query") TransferLineQuery query);
 

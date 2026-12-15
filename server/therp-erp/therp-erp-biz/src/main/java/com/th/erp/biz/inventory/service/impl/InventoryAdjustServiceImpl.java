@@ -224,19 +224,30 @@ public class InventoryAdjustServiceImpl extends ServiceImpl<InventoryAdjustMappe
         return toDetailVo(adjust);
     }
 
+    /**
+     * 按仓库批量查询库存批次。
+     *
+     * <p>指定 productIds 时供调整单或补货出库一次回填多个商品，避免前端逐行请求；未指定时返回仓库全部库存。
+     */
     @Override
-    public List<InventoryStockVO> stock(Long warehouseId, Long productId) {
+    public List<InventoryStockVO> stock(Long warehouseId, List<Long> productIds) {
         Warehouse warehouse = warehouseService.getById(warehouseId);
         if (warehouse == null || !Integer.valueOf(1).equals(warehouse.getStatus())) {
             throw new ServiceException("仓库不存在或已停用");
         }
         dataScopeService.requireCompany(warehouse.getCompanyId());
         List<InventoryBalance> balances = inventoryService.listBalance(
-                warehouse.getCompanyId(), warehouseId, productId);
-        Set<Long> productIds = balances.stream().map(InventoryBalance::getProductId)
+                warehouse.getCompanyId(), warehouseId, null);
+        if (productIds != null && !productIds.isEmpty()) {
+            Set<Long> allowedProductIds = new HashSet<>(productIds);
+            balances = balances.stream()
+                    .filter(balance -> allowedProductIds.contains(balance.getProductId()))
+                    .toList();
+        }
+        Set<Long> balanceProductIds = balances.stream().map(InventoryBalance::getProductId)
                 .filter(ObjUtil::isNotEmpty).collect(Collectors.toSet());
-        Map<Long, Product> products = productIds.isEmpty() ? Map.of()
-                : productService.listByIds(productIds).stream()
+        Map<Long, Product> products = balanceProductIds.isEmpty() ? Map.of()
+                : productService.listByIds(balanceProductIds).stream()
                 .collect(Collectors.toMap(Product::getId, Function.identity()));
         return balances.stream().map(balance -> {
             InventoryStockVO vo = new InventoryStockVO();

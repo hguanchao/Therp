@@ -19,14 +19,7 @@
                sp.retail_price,
                mb.barcode,
                mb.unit AS package_unit,
-               mb.conversion_rate,
-               COALESCE((SELECT SUM(bal.qty)
-                           FROM inv_balance bal
-                          WHERE bal.warehouse_id = #{query.warehouseId}
-                            AND bal.product_id = p.id
-                            AND bal.stock_status = 1
-                            AND bal.qty > 0
-                            AND bal.is_deleted = 0), 0) AS stock_qty
+               mb.conversion_rate
           FROM md_store_product sp
           JOIN md_product p ON p.id = sp.product_id
           LEFT JOIN LATERAL (
@@ -57,7 +50,6 @@
     </select>
 
     <select id="listStock" resultType="com.th.erp.api.retail.vo.PosStockVO">
-        <![CDATA[
         SELECT bal.product_id,
                p.code AS product_code,
                p.name AS product_name,
@@ -77,11 +69,16 @@
            AND bal.qty > 0
            AND bal.is_deleted = 0
            AND (CAST(#{query.productId} AS bigint) IS NULL OR bal.product_id = #{query.productId})
+        <if test="query.productIds != null and query.productIds.size() > 0">
+           AND bal.product_id IN
+           <foreach collection="query.productIds" item="productId" open="(" separator="," close=")">
+               #{productId}
+           </foreach>
+        </if>
            AND (COALESCE(CAST(#{query.keyword} AS text), '') = ''
                 OR p.code ILIKE '%' || #{query.keyword} || '%'
                 OR p.name ILIKE '%' || #{query.keyword} || '%')
          ORDER BY p.code, b.expiry_date NULLS LAST, bal.batch_id
-        ]]>
     </select>
 
 </mapper>

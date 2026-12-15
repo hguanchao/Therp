@@ -89,8 +89,15 @@ public class ReportService {
         return reportMapper.storeProfit(query);
     }
 
+    /**
+     * 同步导出。
+     *
+     * <p>查询上限多取 1 行作为超限哨兵，可判断结果是否超过限制，无需额外执行总数统计查询。
+     */
     public void export(ReportExportDTO query, HttpServletResponse response) throws IOException {
         normalize(query);
+        int exportLimit = configService.integer("ERP_REPORT_EXPORT_MAX_ROWS", 10_000);
+        query.setLimit(exportLimit > 0 ? exportLimit + 1 : null);
         RptExportTask task = new RptExportTask();
         task.setCompanyId(query.getCompanyId());
         task.setUserId(AuthUtil.getUserId());
@@ -159,6 +166,11 @@ public class ReportService {
         }
     }
 
+    /**
+     * 异步导出。
+     *
+     * <p>同样使用“上限 + 1”哨兵控制单次加载量，写入每个报表页前再次校验，避免超大结果集进入内存。
+     */
     public void exportAsync(Long taskId, ReportExportDTO query) {
         RptExportTask started = exportTaskMapper.selectById(taskId);
         if (started == null) {
@@ -173,6 +185,8 @@ public class ReportService {
                 MDC.put("traceId", traceId);
             }
             normalize(query);
+            int exportLimit = configService.integer("ERP_REPORT_ASYNC_EXPORT_MAX_ROWS", 100_000);
+            query.setLimit(exportLimit > 0 ? exportLimit + 1 : null);
             String filePath = storage.save(taskId, output -> writeExcel(query, output));
             RptExportTask task = new RptExportTask();
             task.setId(taskId);
@@ -292,31 +306,37 @@ public class ReportService {
         return switch (query.getReportType()) {
             case ErpStatus.ReportType.STORE_SALES -> {
                 List<StoreSalesReportVO> rows = reportMapper.storeSales(query);
+                checkAsyncLimit(rows.size());
                 write(writer, sheetIndex, "门店销售日报", StoreSalesReportVO.class, rows);
                 yield rows.size();
             }
             case ErpStatus.ReportType.PRODUCT_SALES -> {
                 List<ProductSalesReportVO> rows = reportMapper.productSales(query);
+                checkAsyncLimit(rows.size());
                 write(writer, sheetIndex, "商品销售报表", ProductSalesReportVO.class, rows);
                 yield rows.size();
             }
             case ErpStatus.ReportType.STORE_INVENTORY -> {
                 List<StoreInventoryReportVO> rows = reportMapper.storeInventory(query);
+                checkAsyncLimit(rows.size());
                 write(writer, sheetIndex, "门店库存报表", StoreInventoryReportVO.class, rows);
                 yield rows.size();
             }
             case ErpStatus.ReportType.REPLENISHMENT -> {
                 List<ReplenishmentReportVO> rows = reportMapper.replenishment(query);
+                checkAsyncLimit(rows.size());
                 write(writer, sheetIndex, "补货执行报表", ReplenishmentReportVO.class, rows);
                 yield rows.size();
             }
             case ErpStatus.ReportType.DAILY_SETTLEMENT -> {
                 List<DailySettlementReportVO> rows = reportMapper.dailySettlement(query);
+                checkAsyncLimit(rows.size());
                 write(writer, sheetIndex, "日结汇总报表", DailySettlementReportVO.class, rows);
                 yield rows.size();
             }
             case ErpStatus.ReportType.STORE_PROFIT -> {
                 List<StoreProfitReportVO> rows = reportMapper.storeProfit(query);
+                checkAsyncLimit(rows.size());
                 write(writer, sheetIndex, "门店毛利报表", StoreProfitReportVO.class, rows);
                 yield rows.size();
             }
@@ -327,6 +347,13 @@ public class ReportService {
     private <T> void write(ExcelWriter writer, int sheetIndex, String sheetName, Class<T> head, List<T> rows) {
         WriteSheet sheet = EasyExcel.writerSheet(sheetIndex, sheetName).head(head).build();
         writer.write(rows, sheet);
+    }
+
+    private void checkAsyncLimit(int rows) {
+        int limit = configService.integer("ERP_REPORT_ASYNC_EXPORT_MAX_ROWS", 100_000);
+        if (limit > 0 && rows > limit) {
+            throw new ServiceException("异步导出数据超过 " + limit + " 行上限");
+        }
     }
 
     private void normalize(ReportQuery query) {

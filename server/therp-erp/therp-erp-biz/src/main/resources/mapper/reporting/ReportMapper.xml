@@ -48,18 +48,21 @@
                COALESCE(SUM(pay.alipay_amount), 0) AS alipay_amount
           FROM pos_sale s
           JOIN ep_store st ON st.id = s.store_id
-          LEFT JOIN (
-                SELECT sale_id,
-                       SUM(CASE WHEN payment_method = 1 THEN amount ELSE 0 END) AS cash_amount,
-                       SUM(CASE WHEN payment_method = 2 THEN amount ELSE 0 END) AS wechat_amount,
-                       SUM(CASE WHEN payment_method = 3 THEN amount ELSE 0 END) AS alipay_amount
-                  FROM pos_payment
-                 WHERE status = 1 AND is_deleted = 0
-                 GROUP BY sale_id
-          ) pay ON pay.sale_id = s.id
+          LEFT JOIN LATERAL (
+                SELECT SUM(CASE WHEN p.payment_method = 1 THEN p.amount ELSE 0 END) AS cash_amount,
+                       SUM(CASE WHEN p.payment_method = 2 THEN p.amount ELSE 0 END) AS wechat_amount,
+                       SUM(CASE WHEN p.payment_method = 3 THEN p.amount ELSE 0 END) AS alipay_amount
+                  FROM pos_payment p
+                 WHERE p.sale_id = s.id
+                   AND p.status = 1
+                   AND p.is_deleted = 0
+          ) pay ON TRUE
          WHERE <include refid="salesWhere"/>
          GROUP BY s.store_id, st.name, s.biz_date
          ORDER BY s.biz_date DESC, s.store_id
+        <if test="query.limit != null">
+            LIMIT #{query.limit}
+        </if>
     </select>
 
     <select id="productSales" resultType="com.th.erp.api.reporting.vo.ProductSalesReportVO">
@@ -90,6 +93,9 @@
         </if>
          GROUP BY l.product_id, p.code, p.name, p.category, p.unit
          ORDER BY gross_sales DESC
+        <if test="query.limit != null">
+            LIMIT #{query.limit}
+        </if>
     </select>
 
     <select id="storeInventory" resultType="com.th.erp.api.reporting.vo.StoreInventoryReportVO">
@@ -185,6 +191,9 @@
             AND b.expiry_date &lt;= CURRENT_DATE + p.expiry_warn_days
         </if>
          ORDER BY c.store_id, p.code, b.expiry_date NULLS LAST
+        <if test="query.limit != null">
+            LIMIT #{query.limit}
+        </if>
     </select>
 
     <select id="replenishment" resultType="com.th.erp.api.reporting.vo.ReplenishmentReportVO">
@@ -241,6 +250,9 @@
         </if>
          GROUP BY r.id, r.request_no, r.store_id, st.name, r.request_date, r.status
          ORDER BY r.request_date DESC
+        <if test="query.limit != null">
+            LIMIT #{query.limit}
+        </if>
     </select>
 
     <select id="dailySettlement" resultType="com.th.erp.api.reporting.vo.DailySettlementReportVO">
@@ -280,6 +292,9 @@
             AND d.total_diff &lt;&gt; 0
         </if>
          ORDER BY d.biz_date DESC, d.store_id
+        <if test="query.limit != null">
+            LIMIT #{query.limit}
+        </if>
     </select>
 
     <select id="storeProfit" resultType="com.th.erp.api.reporting.vo.StoreProfitReportVO">
@@ -294,5 +309,8 @@
          WHERE <include refid="salesWhere"/>
          GROUP BY s.store_id, st.name
          ORDER BY gross_profit DESC
+        <if test="query.limit != null">
+            LIMIT #{query.limit}
+        </if>
     </select>
 </mapper>

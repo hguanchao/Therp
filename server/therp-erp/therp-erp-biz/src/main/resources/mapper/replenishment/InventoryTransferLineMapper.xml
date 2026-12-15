@@ -18,6 +18,24 @@
           AND l.is_deleted = 0
     </select>
 
+    <select id="inTransitByProducts" resultType="com.th.erp.biz.replenishment.mapper.InventoryTransferLineMapper$ProductQty">
+        SELECT l.product_id,
+               COALESCE(SUM(l.qty - l.received_qty - l.diff_qty), 0) AS qty
+          FROM inv_transfer_line l
+          JOIN inv_transfer t ON t.id = l.transfer_id
+         WHERE t.to_store_id = #{query.storeId}
+           AND t.status IN (2, 3)
+           AND t.is_deleted = 0
+           AND l.is_deleted = 0
+        <if test="query.productIds != null and query.productIds.size() > 0">
+           AND l.product_id IN
+           <foreach collection="query.productIds" item="productId" open="(" separator="," close=")">
+               #{productId}
+           </foreach>
+        </if>
+         GROUP BY l.product_id
+    </select>
+
     <select id="pageInTransit" resultType="com.th.erp.api.replenishment.vo.InTransitVO">
         SELECT t.to_store_id,
                l.product_id,

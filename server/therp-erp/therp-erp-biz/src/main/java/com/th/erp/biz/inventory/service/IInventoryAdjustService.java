@@ -23,5 +23,5 @@ public interface IInventoryAdjustService {
 
     InventoryAdjustVO cancel(Long id);
 
-    List<InventoryStockVO> stock(Long warehouseId, Long productId);
+    List<InventoryStockVO> stock(Long warehouseId, List<Long> productIds);
 }

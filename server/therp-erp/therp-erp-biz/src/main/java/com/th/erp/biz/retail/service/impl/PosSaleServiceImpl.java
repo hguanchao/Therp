@@ -100,8 +100,15 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
         catalogQuery.setKeyword(trim(query.getKeyword()));
         catalogQuery.setBarcode(trim(query.getBarcode()));
         List<PosProductVO> products = catalogMapper.listProducts(catalogQuery);
+        if (products.isEmpty()) {
+            return products;
+        }
         PosCatalogMapper.CatalogQuery stockAllQuery = new PosCatalogMapper.CatalogQuery();
         stockAllQuery.setWarehouseId(warehouse.getId());
+        stockAllQuery.setProductIds(products.stream()
+                .map(PosProductVO::getProductId)
+                .distinct()
+                .toList());
         List<PosStockVO> stockRows = catalogMapper.listStock(stockAllQuery);
         Map<Long, List<PosStockVO>> stockByProduct = stockRows.stream()
                 .collect(Collectors.groupingBy(PosStockVO::getProductId));
@@ -518,22 +525,52 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
                 id, ErpStatus.AuditAction.PRINT, null, "打印/重打小票：" + sale.getSaleNo());
     }
 
+    /**
+     * 为整张销售单解析库存批次分配。
+     *
+     * <p>商品、门店上架关系、库存余额和批次在进入明细循环前一次批量加载，避免按明细重复查库；
+     * 批次商品按有效期升序执行 FEFO 分配；在线销售校验成交价与当前零售价一致，离线同步跳过该价格校验。
+     */
     private List<Allocation> resolveSaleAllocations(Store store, Warehouse warehouse,
                                                     List<PosSaleDTO.Item> items, boolean offline) {
         List<Allocation> allocations = new ArrayList<>();
+        Set<Long> productIds = items.stream()
+                .map(PosSaleDTO.Item::getProductId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, Product> products = productIds.isEmpty() ? Map.of()
+                : productService.listByIds(productIds).stream()
+                .collect(Collectors.toMap(Product::getId, Function.identity()));
+        Date now = new Date();
+        Map<Long, StoreProduct> storeProducts = productIds.isEmpty() ? Map.of()
+                : storeProductService.list(Wrappers.<StoreProduct>lambdaQuery()
+                        .eq(StoreProduct::getStoreId, store.getId())
+                        .eq(StoreProduct::getStatus, 1)
+                        .in(StoreProduct::getProductId, productIds)
+                        .le(StoreProduct::getEffectiveStart, now)
+                        .and(w -> w.isNull(StoreProduct::getEffectiveEnd)
+                                .or().gt(StoreProduct::getEffectiveEnd, now)))
+                .stream()
+                .collect(Collectors.toMap(StoreProduct::getProductId, Function.identity(), (left, right) -> left));
+        List<InventoryBalance> allBalances = inventoryService.listBalance(
+                store.getCompanyId(), warehouse.getId(), null);
+        Map<Long, List<InventoryBalance>> balancesByProduct = allBalances.stream()
+                .filter(balance -> productIds.contains(balance.getProductId()))
+                .collect(Collectors.groupingBy(InventoryBalance::getProductId));
+        List<Long> batchIds = allBalances.stream()
+                .map(InventoryBalance::getBatchId)
+                .filter(batchId -> batchId != null && batchId > 0)
+                .distinct()
+                .toList();
+        Map<Long, InventoryBatch> batchesById = batchIds.isEmpty() ? Map.of()
+                : batchMapper.selectByIds(batchIds).stream()
+                .collect(Collectors.toMap(InventoryBatch::getId, Function.identity()));
         for (PosSaleDTO.Item item : items) {
-            Product product = productService.getById(item.getProductId());
+            Product product = products.get(item.getProductId());
             if (product == null || !Integer.valueOf(1).equals(product.getStatus())) {
                 throw new ServiceException("商品不存在或已停用");
             }
-            StoreProduct storeProduct = storeProductService.getOne(Wrappers.<StoreProduct>lambdaQuery()
-                    .eq(StoreProduct::getStoreId, store.getId())
-                    .eq(StoreProduct::getProductId, product.getId())
-                    .eq(StoreProduct::getStatus, 1)
-                    .le(StoreProduct::getEffectiveStart, new Date())
-                    .and(w -> w.isNull(StoreProduct::getEffectiveEnd)
-                            .or().gt(StoreProduct::getEffectiveEnd, new Date()))
-                    .last("LIMIT 1"));
+            StoreProduct storeProduct = storeProducts.get(product.getId());
             if (storeProduct == null) {
                 throw new ServiceException("商品[" + product.getCode() + "]未在门店上架");
             }
@@ -543,29 +580,22 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
                     throw new ServiceException("商品[" + product.getCode() + "]价格已变更，请刷新后重试");
                 }
             }
-            List<InventoryBalance> balances = inventoryService.listBalance(store.getCompanyId(),
-                    warehouse.getId(), product.getId());
+            List<InventoryBalance> balances = new ArrayList<>(
+                    balancesByProduct.getOrDefault(product.getId(), List.of()));
             if (item.getBatchId() != null) {
                 balances = balances.stream()
                         .filter(balance -> item.getBatchId().equals(balance.getBatchId()))
                         .toList();
             }
             if (Integer.valueOf(1).equals(product.getBatchManaged())) {
-                Map<Long, InventoryBatch> batches = batchMapper.selectByIds(balances.stream()
-                                .map(InventoryBalance::getBatchId)
-                                .filter(batchId -> batchId != null && batchId > 0)
-                                .distinct()
-                                .toList())
-                        .stream()
-                        .collect(Collectors.toMap(InventoryBatch::getId, Function.identity()));
                 balances = balances.stream()
                         .filter(balance -> balance.getBatchId() != null && balance.getBatchId() > 0)
                         .filter(balance -> {
-                            InventoryBatch batch = batches.get(balance.getBatchId());
+                            InventoryBatch batch = batchesById.get(balance.getBatchId());
                             return batch != null && !isExpired(batch.getExpiryDate());
                         })
                         .sorted(Comparator.comparing(balance ->
-                                batches.get(balance.getBatchId()).getExpiryDate(),
+                                batchesById.get(balance.getBatchId()).getExpiryDate(),
                                 Comparator.nullsLast(Comparator.naturalOrder())))
                         .toList();
             } else {

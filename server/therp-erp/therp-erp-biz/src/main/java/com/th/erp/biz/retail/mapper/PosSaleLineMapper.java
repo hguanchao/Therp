@@ -22,6 +22,13 @@ public interface PosSaleLineMapper extends BaseMapper<PosSaleLine> {
         private Long storeId;
         private Date startDate;
         private Date endDate;
+        private List<Long> productIds;
+    }
+
+    @Data
+    class ProductQty {
+        private Long productId;
+        private BigDecimal qty;
     }
 
     BigDecimal returnedQty(@Param("query") SaleLineQuery query);
@@ -33,6 +40,8 @@ public interface PosSaleLineMapper extends BaseMapper<PosSaleLine> {
     BigDecimal returnedQtyByProductBatch(@Param("query") SaleLineQuery query);
 
     BigDecimal netSalesQty(@Param("query") SaleLineQuery query);
+
+    List<ProductQty> netSalesQtyByProducts(@Param("query") SaleLineQuery query);
 
     List<PosSaleLine> listBySaleId(@Param("saleId") Long saleId);
 }
