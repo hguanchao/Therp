@@ -45,6 +45,7 @@ const storeId = ref<number | undefined>()
 const shift = ref<Shift | null>(null)
 const openingCash = ref(0)
 const actualCash = ref(0)
+const cashDiffReason = ref('')
 const keyword = ref('')
 const scanInput = ref<HTMLInputElement>()
 const products = ref<Product[]>([])
@@ -161,9 +162,11 @@ async function closeShift() {
   try {
     const closed = await erpApi.action<Shift>('pos/shifts', shift.value.id, 'close', {
       actualCash: actualCash.value,
+      cashDiffReason: cashDiffReason.value,
     })
     ElMessage.success(`关班成功，现金差异 ${money(closed.cashDiff)} 元`)
     shift.value = null
+    cashDiffReason.value = ''
     localStorage.removeItem(SHIFT_KEY)
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '关班失败')
@@ -552,6 +555,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleShortcut))
         <el-tag type="success">班次 {{ shift.id }}</el-tag>
         <span>实收现金</span>
         <el-input-number v-model="actualCash" :min="0" :precision="2" />
+        <el-input v-model="cashDiffReason" placeholder="现金差异原因（有差异时必填）" style="width: 220px" clearable />
         <el-button v-permission="'pos:shift:close'" :disabled="!offline.online" @click="closeShift">关班</el-button>
       </template>
       <el-badge :value="offline.pendingCount" :hidden="!offline.pendingCount">

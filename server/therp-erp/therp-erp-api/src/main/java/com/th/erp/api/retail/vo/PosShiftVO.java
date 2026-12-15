@@ -36,6 +36,8 @@ public class PosShiftVO {
     private BigDecimal actualCash;
     @Schema(description = "现金差异")
     private BigDecimal cashDiff;
+    @Schema(description = "现金差异原因")
+    private String cashDiffReason;
 
     @JsonFormat(pattern = DateUtil.NORM_DATETIME_PATTERN)
     @Schema(description = "开班时间")

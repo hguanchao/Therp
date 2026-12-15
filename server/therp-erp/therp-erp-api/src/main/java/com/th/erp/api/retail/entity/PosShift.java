@@ -70,6 +70,11 @@ public class PosShift extends BaseEntity implements Serializable {
     private BigDecimal cashDiff;
 
     /**
+     * 现金差异原因
+     */
+    private String cashDiffReason;
+
+    /**
      * 开班时间
      */
     private Date openedAt;

@@ -39,6 +39,7 @@ import com.th.erp.biz.masterdata.service.IStoreService;
 import com.th.erp.biz.masterdata.service.IWarehouseService;
 import com.th.erp.biz.platform.service.AuditLogService;
 import com.th.erp.biz.platform.service.DataScopeService;
+import com.th.erp.biz.platform.service.ErpConfigService;
 import com.th.erp.biz.platform.service.SequenceService;
 import com.th.erp.biz.retail.mapper.PosCatalogMapper;
 import com.th.erp.biz.retail.mapper.PosPaymentMapper;
@@ -86,6 +87,7 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
     private final SequenceService sequenceService;
     private final AuditLogService auditLogService;
     private final DataScopeService dataScopeService;
+    private final ErpConfigService configService;
 
     @Override
     public List<PosProductVO> products(PosProductQuery query) {
@@ -171,10 +173,10 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
             return toPost(existing);
         }
         Store store = requireStore(body.getStoreId());
-        PosShift shift = requireOpenShift(body.getShiftId(), store.getId());
+        boolean offline = offlineSync || Boolean.TRUE.equals(body.getOffline());
+        PosShift shift = requireOpenShift(body.getShiftId(), store.getId(), offline);
         Warehouse warehouse = storeWarehouse(store.getId());
         Date bizDate = body.getBizDate() == null ? startOfDay(new Date()) : body.getBizDate();
-        boolean offline = offlineSync || Boolean.TRUE.equals(body.getOffline());
         if (offline && body.getPayments().stream()
                 .anyMatch(payment -> !Integer.valueOf(ErpStatus.PaymentMethod.CASH).equals(payment.getMethod()))) {
             throw new ServiceException("离线销售仅支持现金支付");
@@ -239,6 +241,9 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
         sale.setCostAmount(costAmount);
         updateById(sale);
         savePayments(sale.getId(), body.getPayments(), false);
+        if (offline && shift.getStatus() == ErpStatus.PosShift.CLOSED) {
+            refreshClosedShiftCash(shift);
+        }
         auditLogService.record(sale.getCompanyId(), sale.getStoreId(), ErpStatus.AuditBizType.POS_SALE,
                 sale.getId(), ErpStatus.AuditAction.CREATE, null, body);
         return toPost(sale);
@@ -256,7 +261,7 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
             return toPost(existing);
         }
         Store store = requireStore(body.getStoreId());
-        PosShift shift = requireOpenShift(body.getShiftId(), store.getId());
+        PosShift shift = requireOpenShift(body.getShiftId(), store.getId(), offlineSync);
         Warehouse warehouse = storeWarehouse(store.getId());
         PosSale original = getBaseMapper().selectForUpdate(body.getOriginalSaleId());
         if (original == null || !store.getId().equals(original.getStoreId())
@@ -627,6 +632,9 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
                 && method != ErpStatus.PaymentMethod.ALIPAY)) {
             throw new ServiceException("不支持的支付方式");
         }
+        if (!configService.dictValueEnabled("ERP_PAYMENT_METHOD", String.valueOf(method))) {
+            throw new ServiceException("支付方式已停用");
+        }
     }
 
     private void savePayments(Long saleId, List<PosSaleDTO.Payment> payments, boolean refund) {
@@ -653,16 +661,33 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
         }
     }
 
-    private PosShift requireOpenShift(Long shiftId, Long storeId) {
+    private PosShift requireOpenShift(Long shiftId, Long storeId, boolean offlineSync) {
         PosShift shift = shiftMapper.selectForUpdate(shiftId);
-        if (shift == null || !storeId.equals(shift.getStoreId())
-                || shift.getStatus() != ErpStatus.PosShift.OPEN) {
+        if (shift == null || !storeId.equals(shift.getStoreId())) {
             throw new ServiceException(40908, "班次未开班或已关闭");
         }
-        if (!Objects.equals(shift.getUserId(), AuthUtil.getUserId())) {
-            throw new ServiceException(40908, "班次不属于当前收银员");
+        if (offlineSync) {
+            if (shift.getStatus() != ErpStatus.PosShift.OPEN
+                    && shift.getStatus() != ErpStatus.PosShift.CLOSED) {
+                throw new ServiceException(40908, "离线销售所属班次已日结，不能同步");
+            }
+        } else {
+            if (shift.getStatus() != ErpStatus.PosShift.OPEN) {
+                throw new ServiceException(40908, "班次未开班或已关闭");
+            }
+            if (!Objects.equals(shift.getUserId(), AuthUtil.getUserId())) {
+                throw new ServiceException(40908, "班次不属于当前收银员");
+            }
         }
         return shift;
+    }
+
+    private void refreshClosedShiftCash(PosShift shift) {
+        BigDecimal cashPayments = AmountUtil.nvl(paymentMapper.sumCashByShift(shift.getId()));
+        BigDecimal expectedCash = AmountUtil.nvl(shift.getOpeningCash()).add(cashPayments);
+        shift.setExpectedCash(expectedCash);
+        shift.setCashDiff(AmountUtil.nvl(shift.getActualCash()).subtract(expectedCash));
+        shiftMapper.updateById(shift);
     }
 
     private Store requireStore(Long storeId) {

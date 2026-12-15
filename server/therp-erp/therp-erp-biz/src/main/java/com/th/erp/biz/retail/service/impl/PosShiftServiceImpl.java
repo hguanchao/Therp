@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.th.common.core.exception.ServiceException;
 import com.th.common.core.utils.BeanUtil;
 import com.th.common.core.utils.DateUtil;
+import com.th.common.core.utils.StrUtil;
 import com.th.common.jdbc.base.ServiceImpl;
 import com.th.common.security.utils.AuthUtil;
 import com.th.erp.api.common.constant.ErpStatus;
@@ -97,6 +98,10 @@ public class PosShiftServiceImpl extends ServiceImpl<PosShiftMapper, PosShift> i
         shift.setExpectedCash(expectedCash);
         shift.setActualCash(actualCash);
         shift.setCashDiff(actualCash.subtract(expectedCash));
+        if (shift.getCashDiff().signum() != 0 && StrUtil.isBlank(body.getCashDiffReason())) {
+            throw new ServiceException("现金存在差异时必须填写差异原因");
+        }
+        shift.setCashDiffReason(StrUtil.isBlank(body.getCashDiffReason()) ? null : body.getCashDiffReason().trim());
         shift.setStatus(ErpStatus.PosShift.CLOSED);
         shift.setClosedAt(new Date());
         updateById(shift);

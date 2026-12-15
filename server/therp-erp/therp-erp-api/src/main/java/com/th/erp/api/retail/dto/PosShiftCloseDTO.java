@@ -19,4 +19,7 @@ public class PosShiftCloseDTO {
     @DecimalMin(value = "0", message = "实际现金不能小于0")
     @Schema(description = "关班时录入的实际现金")
     private BigDecimal actualCash;
+
+    @Schema(description = "现金差异原因")
+    private String cashDiffReason;
 }
