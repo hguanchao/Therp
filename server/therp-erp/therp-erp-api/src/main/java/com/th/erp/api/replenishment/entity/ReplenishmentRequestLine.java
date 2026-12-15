@@ -10,7 +10,7 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 
 /**
- * 补货申请明细
+ * 补货申请商品明细
  */
 @Data
 @TableName("rpl_request_line")
@@ -18,18 +18,18 @@ import java.math.BigDecimal;
 public class ReplenishmentRequestLine extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 请求id
+     * 补货申请id
      */
     private Long requestId;
 
     /**
-     * 行号
+     * 单据行号
      */
     private Integer lineNo;
 
@@ -39,17 +39,17 @@ public class ReplenishmentRequestLine extends BaseEntity implements Serializable
     private Long productId;
 
     /**
-     * 当前库存
+     * 提交时门店当前可用库存快照
      */
     private BigDecimal currentQty;
 
     /**
-     * 在途数量
+     * 提交时门店在途库存快照
      */
     private BigDecimal inTransitQty;
 
     /**
-     * 建议数量
+     * 按目标库存减当前库存和在途库存计算的建议补货量
      */
     private BigDecimal suggestedQty;
 
@@ -59,7 +59,7 @@ public class ReplenishmentRequestLine extends BaseEntity implements Serializable
     private BigDecimal requestQty;
 
     /**
-     * 审批数量
+     * 审批通过数量
      */
     private BigDecimal approvedQty;
 }

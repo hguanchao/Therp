@@ -10,13 +10,16 @@ import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
 
+/**
+ * 数据字典及字典项
+ */
 @Data
 @TableName(value = "sys_dict")
 @EqualsAndHashCode(callSuper = true)
 public class Dict extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
@@ -33,22 +36,22 @@ public class Dict extends BaseEntity implements Serializable {
     private Long parentId;
 
     /**
-     * 字典码
+     * 字典分组编码
      */
     private String code;
 
     /**
-     * 字典标签
+     * 字典显示标签
      */
     private String label;
 
     /**
-     * 字典值
+     * 字典项值
      */
     private String value;
 
     /**
-     * 显示顺序
+     * 显示排序值
      */
     private Integer sort;
 

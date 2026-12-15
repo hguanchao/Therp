@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 import java.util.Date;
 
 /**
- * 门店商品调价申请
+ * 门店零售调价申请与生效记录
  */
 @Data
 @TableName("md_price_change")
@@ -19,13 +19,13 @@ import java.util.Date;
 public class PriceChange extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 公司id
+     * 所属公司id
      */
     private Long companyId;
 
@@ -45,37 +45,37 @@ public class PriceChange extends BaseEntity implements Serializable {
     private Long productId;
 
     /**
-     * 原价
+     * 调价前零售价
      */
     private BigDecimal oldPrice;
 
     /**
-     * 新价
+     * 申请的新零售价
      */
     private BigDecimal newPrice;
 
     /**
-     * 生效时间
+     * 计划生效时间
      */
     private Date effectiveTime;
 
     /**
-     * 状态
+     * 调价状态 1=草稿 2=已提交 3=已通过 4=已驳回 5=已取消
      */
     private Integer status;
 
     /**
-     * 原因
+     * 原因或说明
      */
     private String reason;
 
     /**
-     * 执行人
+     * 申请人ID
      */
     private Long appliedBy;
 
     /**
-     * 审批人
+     * 审批人ID
      */
     private Long approvedBy;
 

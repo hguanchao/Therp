@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 import java.util.Date;
 
 /**
- * 日结差异审批
+ * 日结差异及审批记录
  */
 @Data
 @TableName("set_daily_diff")
@@ -19,43 +19,43 @@ import java.util.Date;
 public class DailySettlementDiff extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 日结id
+     * 日结单id
      */
     private Long dailyId;
 
     /**
-     * 支付方式
+     * 支付方式 1=现金 2=微信 3=支付宝
      */
     private Integer paymentMethod;
 
     /**
-     * 差异
+     * 差异金额
      */
     private BigDecimal difference;
 
     /**
-     * 原因
+     * 原因或说明
      */
     private String reason;
 
     /**
-     * 状态
+     * 差异审批状态 1=待审批 2=已通过 3=已拒绝
      */
     private Integer status;
 
     /**
-     * 执行人
+     * 申请人ID
      */
     private Long appliedBy;
 
     /**
-     * 审批人
+     * 审批人ID
      */
     private Long approvedBy;
 

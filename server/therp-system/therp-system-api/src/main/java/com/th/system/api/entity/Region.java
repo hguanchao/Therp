@@ -9,7 +9,7 @@ import lombok.EqualsAndHashCode;
 import java.io.Serializable;
 
 /**
- * 行政区划
+ * 行政区域
  */
 @Data
 @TableName(value = "sys_region")
@@ -17,33 +17,33 @@ import java.io.Serializable;
 public class Region extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 父级区域ID
+     * 父区域id
      */
     private Long parentId;
 
     /**
-     * 区域编码
+     * 业务编码
      */
     private String code;
 
     /**
-     * 区域名称
+     * 名称
      */
     private String name;
 
     /**
-     * 排序
+     * 显示排序值
      */
     private Integer sort;
 
     /**
-     * 状态 0=禁用 1=正常
+     * 状态 0=停用 1=启用
      */
     private Integer status;
 }

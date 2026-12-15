@@ -10,7 +10,7 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 
 /**
- * 门店收货明细
+ * 门店收货明细及差异记录
  */
 @Data
 @TableName("rpl_receipt_line")
@@ -18,18 +18,18 @@ import java.math.BigDecimal;
 public class StoreReceiptLine extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 收货单id
+     * 门店收货单id
      */
     private Long receiptId;
 
     /**
-     * 行号
+     * 单据行号
      */
     private Integer lineNo;
 
@@ -44,7 +44,7 @@ public class StoreReceiptLine extends BaseEntity implements Serializable {
     private Long productId;
 
     /**
-     * 批次id
+     * 库存批次id
      */
     private Long batchId;
 
@@ -54,7 +54,7 @@ public class StoreReceiptLine extends BaseEntity implements Serializable {
     private BigDecimal qty;
 
     /**
-     * 差异数量
+     * 发货数量减实收数量
      */
     private BigDecimal diffQty;
 

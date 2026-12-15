@@ -8,13 +8,16 @@ import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
 
+/**
+ * 角色及数据范围
+ */
 @Data
 @TableName(value = "sys_role")
 @EqualsAndHashCode(callSuper = true)
 public class Role extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
@@ -30,27 +33,27 @@ public class Role extends BaseEntity implements Serializable {
     private String code;
 
     /**
-     * 角色名称
+     * 名称
      */
     private String name;
 
     /**
-     * 角色状态 0=停用 1=正常
+     * 状态 0=停用 1=启用
      */
     private Integer status;
 
     /**
-     * 数据范围 1=全部 2=自定义 3=本部门 4=本部门及以下 5=仅本人
+     * 数据范围 1=全部数据 2=自定义部门 3=本部门 4=本部门及以下 5=仅本人
      */
     private Integer dataScope;
 
     /**
-     * 显示顺序
+     * 显示排序值
      */
     private Integer sort;
 
     /**
-     * 职责描述
+     * 备注
      */
     private String remark;
 }

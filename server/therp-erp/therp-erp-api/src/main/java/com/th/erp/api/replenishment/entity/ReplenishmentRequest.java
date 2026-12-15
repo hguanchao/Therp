@@ -10,7 +10,7 @@ import java.io.Serializable;
 import java.util.Date;
 
 /**
- * 补货申请
+ * 门店补货申请
  */
 @Data
 @TableName("rpl_request")
@@ -18,13 +18,13 @@ import java.util.Date;
 public class ReplenishmentRequest extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 公司id
+     * 所属公司id
      */
     private Long companyId;
 
@@ -34,12 +34,12 @@ public class ReplenishmentRequest extends BaseEntity implements Serializable {
     private Long storeId;
 
     /**
-     * 申请单号
+     * 补货申请单号
      */
     private String requestNo;
 
     /**
-     * 状态
+     * 补货状态 1=草稿 2=已提交 3=已审批 4=已驳回 5=已分配 6=已发货 7=已收货 8=已关闭 9=已取消
      */
     private Integer status;
 
@@ -54,7 +54,7 @@ public class ReplenishmentRequest extends BaseEntity implements Serializable {
     private String remark;
 
     /**
-     * 提交人
+     * 提交人ID
      */
     private Long submittedBy;
 
@@ -64,7 +64,7 @@ public class ReplenishmentRequest extends BaseEntity implements Serializable {
     private Date submittedAt;
 
     /**
-     * 审批人
+     * 审批人ID
      */
     private Long approvedBy;
 
@@ -74,12 +74,12 @@ public class ReplenishmentRequest extends BaseEntity implements Serializable {
     private Date approvedAt;
 
     /**
-     * 审批备注
+     * 审批意见
      */
     private String approveRemark;
 
     /**
-     * 版本号
+     * 乐观锁版本号
      */
     private Integer version;
 }

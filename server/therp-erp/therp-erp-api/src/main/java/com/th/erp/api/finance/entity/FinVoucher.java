@@ -19,18 +19,18 @@ import java.util.Date;
 public class FinVoucher extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 公司id
+     * 所属公司id
      */
     private Long companyId;
 
     /**
-     * 凭证号
+     * 会计凭证号
      */
     private String voucherNo;
 
@@ -45,47 +45,47 @@ public class FinVoucher extends BaseEntity implements Serializable {
     private String period;
 
     /**
-     * 来源类型
+     * 来源类型 1=采购收货 2=日结 3=凭证红冲
      */
     private Integer sourceType;
 
     /**
-     * 来源业务id
+     * 来源业务单据id
      */
     private Long sourceId;
 
     /**
-     * 状态
+     * 凭证状态 1=草稿 2=已过账 3=已红冲 4=已取消
      */
     private Integer status;
 
     /**
-     * 借方合计
+     * 借方合计金额
      */
     private BigDecimal totalDebit;
 
     /**
-     * 贷方合计
+     * 贷方合计金额
      */
     private BigDecimal totalCredit;
 
     /**
-     * 过账时间
+     * 过账或记账时间
      */
     private Date postedAt;
 
     /**
-     * 过账人
+     * 过账或记账人ID
      */
     private Long postedBy;
 
     /**
-     * 冲销凭证id
+     * 被当前红字凭证冲销的原凭证id
      */
     private Long reversedVoucherId;
 
     /**
-     * 版本号
+     * 乐观锁版本号
      */
     private Integer version;
 }

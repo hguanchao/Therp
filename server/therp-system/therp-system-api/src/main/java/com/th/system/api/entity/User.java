@@ -11,13 +11,16 @@ import lombok.EqualsAndHashCode;
 import java.io.Serializable;
 import java.util.Date;
 
+/**
+ * 系统用户
+ */
 @Data
 @TableName(value = "sys_user")
 @EqualsAndHashCode(callSuper = true)
 public class User extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
@@ -29,27 +32,27 @@ public class User extends BaseEntity implements Serializable {
     private String tenantId;
 
     /**
-     * 用户账号
+     * 登录账号
      */
     private String account;
 
     /**
-     * 用户密码
+     * 登录密码哈希
      */
     private String password;
 
     /**
-     * 昵称
+     * 用户昵称
      */
     private String nickname;
 
     /**
-     * 头像
+     * 头像地址
      */
     private String avatar;
 
     /**
-     * 邮箱
+     * 电子邮箱
      */
     private String email;
 
@@ -59,12 +62,12 @@ public class User extends BaseEntity implements Serializable {
     private String phone;
 
     /**
-     * 生日
+     * 出生日期
      */
     private Date birthday;
 
     /**
-     * 性别 1=男 2=女
+     * 性别 0=未知 1=男 2=女
      */
     private Integer gender;
 
@@ -74,7 +77,7 @@ public class User extends BaseEntity implements Serializable {
     private String address;
 
     /**
-     * 超级管理员 0=否 1=是
+     * 是否超级管理员 0=否 1=是
      */
     private Integer isSuper;
 
@@ -84,17 +87,17 @@ public class User extends BaseEntity implements Serializable {
     private Integer status;
 
     /**
-     * 所属部门id
+     * 所属部门id集合
      */
     private String deptId;
 
     /**
-     * 在职岗位id
+     * 任职岗位id集合
      */
     private String postId;
 
     /**
-     * 第三方认证id
+     * 第三方认证标识
      */
     private String oauthId;
 }

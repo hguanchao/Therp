@@ -5,6 +5,9 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/**
+ * 角色自定义数据范围与部门关联
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -17,7 +20,7 @@ public class RoleDept {
     private Long roleId;
 
     /**
-     * 部门id
+     * 授权部门id
      */
     private Long deptId;
 }

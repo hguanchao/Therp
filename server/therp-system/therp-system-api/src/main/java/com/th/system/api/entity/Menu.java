@@ -10,13 +10,16 @@ import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
 
+/**
+ * 菜单、页面与按钮权限
+ */
 @Data
 @TableName(value = "sys_menu")
 @EqualsAndHashCode(callSuper = true)
 public class Menu extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
@@ -33,7 +36,7 @@ public class Menu extends BaseEntity implements Serializable {
     private Long parentId;
 
     /**
-     * 菜单名称
+     * 名称
      */
     private String name;
 
@@ -48,17 +51,17 @@ public class Menu extends BaseEntity implements Serializable {
     private String icon;
 
     /**
-     * 路由地址
+     * 前端路由路径或权限标识路径
      */
     private String path;
 
     /**
-     * 组件路径
+     * 前端路由组件名称
      */
     private String component;
 
     /**
-     * 权限标识
+     * 接口权限标识
      */
     private String perms;
 
@@ -68,22 +71,22 @@ public class Menu extends BaseEntity implements Serializable {
     private Integer isShow;
 
     /**
-     * 是否为外链 0=否 1=是
+     * 是否外链 0=否 1=是
      */
     private Integer isFrame;
 
     /**
-     * 是否缓存 0=不缓存 1=缓存
+     * 是否缓存 0=否 1=是
      */
     private Integer isCache;
 
     /**
-     * 菜单状态 0=停用 1=正常
+     * 状态 0=停用 1=启用
      */
     private Integer status;
 
     /**
-     * 显示顺序
+     * 显示排序值
      */
     private Integer sort;
 }

@@ -11,7 +11,7 @@ import lombok.EqualsAndHashCode;
 import java.io.Serializable;
 
 /**
- * ERP 审计日志
+ * 关键业务操作审计日志
  */
 @Data
 @TableName("ep_audit_log")
@@ -19,70 +19,70 @@ import java.io.Serializable;
 public class AuditLog extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 公司id
+     * 所属公司id
      */
     private Long companyId;
 
     /**
-     * 门店id
+     * 所属门店id
      */
     private Long storeId;
 
     /**
-     * 用户id
+     * 操作用户id
      */
     private Long userId;
 
     /**
-     * 业务类型
+     * 业务类型 1=公司 2=门店 3=商品 4=供应商 5=仓库 6=门店商品 7=采购订单 8=采购收货 9=补货 10=调拨 11=门店收货 12=POS班次 13=POS销售 14=日结 15=凭证 16=认证 17=调价 18=报表问数
      */
     private Integer bizType;
 
     /**
-     * 业务id
+     * 业务单据ID
      */
     private Long bizId;
 
     /**
-     * 动作
+     * 审计动作 1=创建 2=修改 3=删除 4=提交 5=审批 6=过账 7=取消 8=红冲 9=确认 10=登录 11=登出 12=登录失败 13=驳回 14=打印
      */
     private Integer action;
 
     /**
-     * 变更前JSON
+     * 变更前业务数据 JSON
      */
     @TableField(typeHandler = JsonbTypeHandler.class)
     private String beforeJson;
 
     /**
-     * 变更后JSON
+     * 变更后业务数据或事件详情 JSON
      */
     @TableField(typeHandler = JsonbTypeHandler.class)
     private String afterJson;
 
     /**
-     * IP地址
+     * 客户端IP地址
      */
     private String ip;
 
     /**
-     * 用户代理
+     * 客户端User-Agent
      */
     private String userAgent;
 
     /**
-     * 请求id
+     * HTTP 请求链路id
      */
     private String requestId;
 
     /**
-     * 链路id
+     * 分布式链路ID
      */
     private String traceId;
 }

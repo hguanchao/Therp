@@ -18,18 +18,18 @@ import java.util.Date;
 public class StoreReceipt extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 公司id
+     * 所属公司id
      */
     private Long companyId;
 
     /**
-     * 收货单号
+     * 门店收货单号
      */
     private String receiptNo;
 
@@ -44,7 +44,7 @@ public class StoreReceipt extends BaseEntity implements Serializable {
     private Long storeId;
 
     /**
-     * 状态
+     * 收货状态 1=草稿 2=已确认 3=已取消 4=差异待审批
      */
     private Integer status;
 
@@ -59,7 +59,7 @@ public class StoreReceipt extends BaseEntity implements Serializable {
     private String remark;
 
     /**
-     * 确认人
+     * 确认人ID
      */
     private Long confirmedBy;
 
@@ -69,7 +69,7 @@ public class StoreReceipt extends BaseEntity implements Serializable {
     private Date confirmedAt;
 
     /**
-     * 版本号
+     * 乐观锁版本号
      */
     private Integer version;
 }

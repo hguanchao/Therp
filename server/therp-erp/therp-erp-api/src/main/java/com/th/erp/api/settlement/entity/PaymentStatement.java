@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 import java.util.Date;
 
 /**
- * 支付对账流水
+ * 微信和支付宝支付对账流水
  */
 @Data
 @TableName("set_payment_statement")
@@ -19,13 +19,13 @@ import java.util.Date;
 public class PaymentStatement extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 公司id
+     * 所属公司id
      */
     private Long companyId;
 
@@ -40,12 +40,12 @@ public class PaymentStatement extends BaseEntity implements Serializable {
     private Date bizDate;
 
     /**
-     * 支付方式
+     * 支付方式 2=微信 3=支付宝
      */
     private Integer paymentMethod;
 
     /**
-     * 交易流水号
+     * 支付或退款交易流水号
      */
     private String transactionNo;
 
@@ -55,7 +55,7 @@ public class PaymentStatement extends BaseEntity implements Serializable {
     private BigDecimal amount;
 
     /**
-     * 来源文件
+     * 来源文件名
      */
     private String sourceFile;
 

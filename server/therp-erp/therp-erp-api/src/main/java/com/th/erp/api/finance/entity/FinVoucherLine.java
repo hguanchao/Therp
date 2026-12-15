@@ -10,7 +10,7 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 
 /**
- * 会计凭证明细
+ * 会计凭证借贷分录
  */
 @Data
 @TableName("fin_voucher_line")
@@ -18,28 +18,28 @@ import java.math.BigDecimal;
 public class FinVoucherLine extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 凭证id
+     * 会计凭证id
      */
     private Long voucherId;
 
     /**
-     * 行号
+     * 单据行号
      */
     private Integer lineNo;
 
     /**
-     * 科目id
+     * 会计科目id
      */
     private Long accountId;
 
     /**
-     * 摘要
+     * 业务摘要或凭证分录摘要
      */
     private String summary;
 

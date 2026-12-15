@@ -18,13 +18,13 @@ import java.util.Date;
 public class FinPeriod extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 公司id
+     * 所属公司id
      */
     private Long companyId;
 
@@ -34,17 +34,17 @@ public class FinPeriod extends BaseEntity implements Serializable {
     private String period;
 
     /**
-     * 状态
+     * 期间状态 1=开启 2=关闭
      */
     private Integer status;
 
     /**
-     * 关账人
+     * 关闭人ID
      */
     private Long closedBy;
 
     /**
-     * 关班时间
+     * 关闭时间
      */
     private Date closedAt;
 }

@@ -18,13 +18,13 @@ import java.util.Date;
 public class InventoryTransfer extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 公司id
+     * 所属公司id
      */
     private Long companyId;
 
@@ -34,7 +34,7 @@ public class InventoryTransfer extends BaseEntity implements Serializable {
     private String transferNo;
 
     /**
-     * 请求id
+     * 来源补货申请id
      */
     private Long requestId;
 
@@ -54,17 +54,17 @@ public class InventoryTransfer extends BaseEntity implements Serializable {
     private Long toWarehouseId;
 
     /**
-     * 状态
+     * 调拨状态 1=已创建 2=已发货 3=部分收货 4=已收货 5=已关闭
      */
     private Integer status;
 
     /**
-     * 发货日期
+     * 调拨发货业务日期
      */
     private Date shipDate;
 
     /**
-     * 发货人
+     * 发货人ID
      */
     private Long shippedBy;
 
@@ -79,7 +79,7 @@ public class InventoryTransfer extends BaseEntity implements Serializable {
     private String remark;
 
     /**
-     * 版本号
+     * 乐观锁版本号
      */
     private Integer version;
 }

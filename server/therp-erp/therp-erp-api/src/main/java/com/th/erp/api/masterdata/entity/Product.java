@@ -18,7 +18,7 @@ import java.math.BigDecimal;
 public class Product extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
@@ -29,7 +29,7 @@ public class Product extends BaseEntity implements Serializable {
     private String code;
 
     /**
-     * 商品名称
+     * 名称
      */
     private String name;
 
@@ -39,17 +39,17 @@ public class Product extends BaseEntity implements Serializable {
     private String category;
 
     /**
-     * 通用名
+     * 商品通用名
      */
     private String genericName;
 
     /**
-     * 规格
+     * 商品规格
      */
     private String spec;
 
     /**
-     * 剂型
+     * 药品剂型
      */
     private String dosageForm;
 
@@ -59,7 +59,7 @@ public class Product extends BaseEntity implements Serializable {
     private String manufacturer;
 
     /**
-     * 批准文号
+     * 药品批准文号
      */
     private String approvalNo;
 
@@ -69,27 +69,27 @@ public class Product extends BaseEntity implements Serializable {
     private Integer prescriptionType;
 
     /**
-     * 储存条件
+     * 商品储存条件
      */
     private String storageCondition;
 
     /**
-     * 单位
+     * 商品基本单位
      */
     private String unit;
 
     /**
-     * 税率
+     * 税率百分比
      */
     private BigDecimal taxRate;
 
     /**
-     * 是否批次管理 0=否 1=是
+     * 是否启用批次管理 0=否 1=是
      */
     private Integer batchManaged;
 
     /**
-     * 效期预警天数
+     * 效期预警提前天数
      */
     private Integer expiryWarnDays;
 

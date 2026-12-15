@@ -13,7 +13,7 @@ import java.math.BigDecimal;
 import java.util.Date;
 
 /**
- * AI 建议
+ * AI 建议、草稿和只读查询结果
  */
 @Data
 @TableName("ai_suggestion")
@@ -21,26 +21,28 @@ import java.util.Date;
 public class AiSuggestion extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 场景
+     * AI场景 1=收货识别 2=补货建议 3=日结异常 4=报表问数 5=凭证建议
      */
     private Integer scene;
+
     /**
-     * 业务类型
+     * 业务类型码
      */
     private Integer bizType;
+
     /**
-     * 业务id
+     * 业务单据ID
      */
     private Long bizId;
 
     /**
-     * 建议JSON
+     * AI建议、草稿或查询结果JSON
      */
     @TableField(typeHandler = JsonbTypeHandler.class)
     private String suggestionJson;
@@ -49,18 +51,22 @@ public class AiSuggestion extends BaseEntity implements Serializable {
      * 置信度
      */
     private BigDecimal confidence;
+
     /**
-     * 状态
+     * 建议状态 1=待处理 2=已采纳 3=已拒绝 4=已过期
      */
     private Integer status;
+
     /**
-     * 采纳人
+     * 建议采纳人ID
      */
     private Long acceptedBy;
+
     /**
-     * 采纳时间
+     * 建议采纳时间
      */
     private Date acceptedAt;
+
     /**
      * 过期时间
      */

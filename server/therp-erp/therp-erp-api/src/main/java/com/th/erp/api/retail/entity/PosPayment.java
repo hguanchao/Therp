@@ -10,7 +10,7 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 
 /**
- * POS 支付明细
+ * POS 支付和退款明细
  */
 @Data
 @TableName("pos_payment")
@@ -18,33 +18,33 @@ import java.math.BigDecimal;
 public class PosPayment extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 销售单id
+     * 销售或退货单id
      */
     private Long saleId;
 
     /**
-     * 支付方式
+     * 支付方式 1=现金 2=微信 3=支付宝
      */
     private Integer paymentMethod;
 
     /**
-     * 金额
+     * 支付金额
      */
     private BigDecimal amount;
 
     /**
-     * 交易流水号
+     * 支付或退款交易流水号
      */
     private String transactionNo;
 
     /**
-     * 状态
+     * 支付记录状态 1=有效
      */
     private Integer status;
 }

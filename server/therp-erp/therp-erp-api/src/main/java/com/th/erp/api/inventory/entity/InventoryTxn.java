@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 import java.util.Date;
 
 /**
- * 库存流水
+ * 库存增减流水
  */
 @Data
 @TableName("inv_txn")
@@ -19,13 +19,13 @@ import java.util.Date;
 public class InventoryTxn extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 公司id
+     * 所属公司id
      */
     private Long companyId;
 
@@ -35,22 +35,22 @@ public class InventoryTxn extends BaseEntity implements Serializable {
     private String txnNo;
 
     /**
-     * 流水类型
+     * 库存事务类型 1=入库 2=出库
      */
     private Integer txnType;
 
     /**
-     * 业务类型
+     * 库存业务类型 1=采购入库 2=采购红冲 3=调拨出库 4=调拨入库 5=销售出库 6=退货入库 7=调整入库 8=期初库存
      */
     private Integer bizType;
 
     /**
-     * 业务id
+     * 业务单据ID
      */
     private Long bizId;
 
     /**
-     * 业务明细id
+     * 业务单据行ID
      */
     private Long bizLineId;
 
@@ -65,7 +65,7 @@ public class InventoryTxn extends BaseEntity implements Serializable {
     private Long productId;
 
     /**
-     * 批次id
+     * 库存批次id
      */
     private Long batchId;
 
@@ -85,7 +85,7 @@ public class InventoryTxn extends BaseEntity implements Serializable {
     private BigDecimal amount;
 
     /**
-     * 发生时间
+     * 业务发生时间
      */
     private Date occurredAt;
 }

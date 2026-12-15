@@ -10,7 +10,7 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 
 /**
- * 库存余额
+ * 仓库商品批次库存余额
  */
 @Data
 @TableName("inv_balance")
@@ -18,13 +18,13 @@ import java.math.BigDecimal;
 public class InventoryBalance extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 公司id
+     * 所属公司id
      */
     private Long companyId;
 
@@ -39,27 +39,27 @@ public class InventoryBalance extends BaseEntity implements Serializable {
     private Long productId;
 
     /**
-     * 批次id
+     * 库存批次id
      */
     private Long batchId;
 
     /**
-     * 库存状态
+     * 库存状态 1=可用
      */
     private Integer stockStatus;
 
     /**
-     * 数量
+     * 当前账面库存数量
      */
     private BigDecimal qty;
 
     /**
-     * 锁定数量
+     * 已被业务锁定但尚未扣减的数量
      */
     private BigDecimal lockedQty;
 
     /**
-     * 单位成本
+     * 移动加权平均单位成本
      */
     private BigDecimal unitCost;
 
@@ -69,7 +69,7 @@ public class InventoryBalance extends BaseEntity implements Serializable {
     private BigDecimal amount;
 
     /**
-     * 版本号
+     * 乐观锁版本号
      */
     private Integer version;
 }

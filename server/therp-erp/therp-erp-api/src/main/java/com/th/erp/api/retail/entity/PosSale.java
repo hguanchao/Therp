@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 import java.util.Date;
 
 /**
- * POS 销售单
+ * POS 销售单和退货单
  */
 @Data
 @TableName("pos_sale")
@@ -19,13 +19,13 @@ import java.util.Date;
 public class PosSale extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 公司id
+     * 所属公司id
      */
     private Long companyId;
 
@@ -35,27 +35,27 @@ public class PosSale extends BaseEntity implements Serializable {
     private Long storeId;
 
     /**
-     * 班次id
+     * POS班次id
      */
     private Long shiftId;
 
     /**
-     * 销售单号
+     * 销售或退货单号
      */
     private String saleNo;
 
     /**
-     * 客户端销售单id
+     * 客户端生成的销售唯一标识
      */
     private String clientSaleId;
 
     /**
-     * 销售类型
+     * 单据类型 1=销售 2=退货
      */
     private Integer saleType;
 
     /**
-     * 原销售单id
+     * 退货对应的原销售单id
      */
     private Long originalSaleId;
 
@@ -65,7 +65,7 @@ public class PosSale extends BaseEntity implements Serializable {
     private Date bizDate;
 
     /**
-     * 状态
+     * 单据状态 1=完成 2=部分退货 3=已全部退货 4=已取消
      */
     private Integer status;
 
@@ -75,12 +75,12 @@ public class PosSale extends BaseEntity implements Serializable {
     private BigDecimal grossAmount;
 
     /**
-     * 优惠金额
+     * 折扣金额
      */
     private BigDecimal discountAmount;
 
     /**
-     * 不含税金额
+     * 不含税净额
      */
     private BigDecimal netAmount;
 
@@ -95,22 +95,22 @@ public class PosSale extends BaseEntity implements Serializable {
     private BigDecimal costAmount;
 
     /**
-     * 离线标记
+     * 离线销售标记 0=在线 1=离线
      */
     private Integer offlineFlag;
 
     /**
-     * 同步状态
+     * 离线同步状态 1=待同步 2=已同步 3=库存冲突
      */
     private Integer syncStatus;
 
     /**
-     * 日结id
+     * 日结单id
      */
     private Long dailyId;
 
     /**
-     * 版本号
+     * 乐观锁版本号
      */
     private Integer version;
 }

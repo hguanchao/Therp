@@ -10,13 +10,16 @@ import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
 
+/**
+ * 岗位档案
+ */
 @Data
 @TableName(value = "sys_post")
 @EqualsAndHashCode(callSuper = true)
 public class Post extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
@@ -28,22 +31,22 @@ public class Post extends BaseEntity implements Serializable {
     private String tenantId;
 
     /**
-     * 岗位编码
+     * 业务编码
      */
     private String code;
 
     /**
-     * 岗位名称
+     * 名称
      */
     private String name;
 
     /**
-     * 岗位状态 0=停用 1=正常
+     * 状态 0=停用 1=启用
      */
     private Integer status;
 
     /**
-     * 显示顺序
+     * 显示排序值
      */
     private Integer sort;
 }

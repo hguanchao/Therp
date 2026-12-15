@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 import java.util.Date;
 
 /**
- * 门店日结
+ * 门店日结单
  */
 @Data
 @TableName("set_daily")
@@ -19,13 +19,13 @@ import java.util.Date;
 public class DailySettlement extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 公司id
+     * 所属公司id
      */
     private Long companyId;
 
@@ -40,7 +40,7 @@ public class DailySettlement extends BaseEntity implements Serializable {
     private Date bizDate;
 
     /**
-     * 状态
+     * 日结状态 1=待对账 2=对账中 3=差异待审批 4=已确认 5=已过账 6=已反结账
      */
     private Integer status;
 
@@ -70,7 +70,7 @@ public class DailySettlement extends BaseEntity implements Serializable {
     private BigDecimal costAmount;
 
     /**
-     * 应收现金
+     * 系统应收现金
      */
     private BigDecimal expectedCash;
 
@@ -80,22 +80,22 @@ public class DailySettlement extends BaseEntity implements Serializable {
     private BigDecimal actualCash;
 
     /**
-     * 现金差异
+     * 现金差异金额
      */
     private BigDecimal cashDiff;
 
     /**
-     * 总差异
+     * 各支付方式实际金额与系统应收金额差异合计
      */
     private BigDecimal totalDiff;
 
     /**
-     * 凭证id
+     * 日结生成的会计凭证id
      */
     private Long voucherId;
 
     /**
-     * 确认人
+     * 确认人ID
      */
     private Long confirmedBy;
 
@@ -105,7 +105,7 @@ public class DailySettlement extends BaseEntity implements Serializable {
     private Date confirmedAt;
 
     /**
-     * 版本号
+     * 乐观锁版本号
      */
     private Integer version;
 }

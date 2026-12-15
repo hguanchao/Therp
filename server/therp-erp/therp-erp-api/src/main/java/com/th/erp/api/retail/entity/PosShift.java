@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 import java.util.Date;
 
 /**
- * POS 班次
+ * POS 收银班次
  */
 @Data
 @TableName("pos_shift")
@@ -19,13 +19,13 @@ import java.util.Date;
 public class PosShift extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 公司id
+     * 所属公司id
      */
     private Long companyId;
 
@@ -35,7 +35,7 @@ public class PosShift extends BaseEntity implements Serializable {
     private Long storeId;
 
     /**
-     * 班次号
+     * POS班次号
      */
     private String shiftNo;
 
@@ -45,22 +45,22 @@ public class PosShift extends BaseEntity implements Serializable {
     private Long userId;
 
     /**
-     * 状态
+     * 班次状态 1=营业中 2=已关班 3=已日结
      */
     private Integer status;
 
     /**
-     * 开班现金
+     * 开班时录入的备用金
      */
     private BigDecimal openingCash;
 
     /**
-     * 应收现金
+     * 关班时系统计算的应收现金
      */
     private BigDecimal expectedCash;
 
     /**
-     * 实收现金
+     * 关班时录入的实际现金
      */
     private BigDecimal actualCash;
 
@@ -75,7 +75,7 @@ public class PosShift extends BaseEntity implements Serializable {
     private Date openedAt;
 
     /**
-     * 关班时间
+     * 关闭时间
      */
     private Date closedAt;
 }

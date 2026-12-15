@@ -16,7 +16,7 @@ import java.util.Date;
 @Data
 public class BaseEntity implements Serializable {
 
-    @Schema(description = "创建人")
+    @Schema(description = "创建人用户id")
     @TableField(fill = FieldFill.INSERT)
     private Long createUser;
 
@@ -25,7 +25,7 @@ public class BaseEntity implements Serializable {
     @TableField(fill = FieldFill.INSERT)
     private Date createTime;
 
-    @Schema(description = "更新人")
+    @Schema(description = "更新人用户id")
     @TableField(fill = FieldFill.INSERT_UPDATE, updateStrategy = FieldStrategy.NOT_NULL)
     private Long updateUser;
 
@@ -34,7 +34,7 @@ public class BaseEntity implements Serializable {
     @TableField(fill = FieldFill.INSERT_UPDATE, updateStrategy = FieldStrategy.NOT_NULL)
     private Date updateTime;
 
-    @Schema(description = "是否删除 0：否 1：是")
+    @Schema(description = "是否删除 0=否 1=是")
     @TableLogic
     @TableField(fill = FieldFill.INSERT)
     private Integer isDeleted;

@@ -9,7 +9,7 @@ import lombok.EqualsAndHashCode;
 import java.io.Serializable;
 
 /**
- * AI 建议反馈
+ * AI 建议采纳、拒绝及评分反馈
  */
 @Data
 @TableName("ai_feedback")
@@ -17,29 +17,33 @@ import java.io.Serializable;
 public class AiFeedback extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 建议id
+     * AI建议id
      */
     private Long suggestionId;
+
     /**
      * 用户id
      */
     private Long userId;
+
     /**
-     * 动作
+     * 反馈动作 1=采纳 2=拒绝 3=评分
      */
     private Integer action;
+
     /**
-     * 原因
+     * 原因或说明
      */
     private String reason;
+
     /**
-     * 评分
+     * 反馈评分 1~5
      */
     private Integer score;
 }

@@ -12,7 +12,7 @@ import java.io.Serializable;
 import java.util.Date;
 
 /**
- * 报表导出任务
+ * 报表同步和异步导出任务
  */
 @Data
 @TableName("rpt_export_task")
@@ -20,13 +20,13 @@ import java.util.Date;
 public class RptExportTask extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 公司id
+     * 所属公司id
      */
     private Long companyId;
 
@@ -36,18 +36,18 @@ public class RptExportTask extends BaseEntity implements Serializable {
     private Long userId;
 
     /**
-     * 报表类型
+     * 报表类型 1=门店销售 2=商品销售 3=门店库存 4=补货执行 5=日结汇总 6=门店毛利
      */
     private Integer reportType;
 
     /**
-     * 查询参数
+     * 报表查询参数和数据范围 JSON
      */
     @TableField(typeHandler = JsonbTypeHandler.class)
     private String queryParams;
 
     /**
-     * 状态
+     * 任务状态 0=待执行 1=执行中 2=成功 3=失败
      */
     private Integer status;
 
@@ -57,12 +57,12 @@ public class RptExportTask extends BaseEntity implements Serializable {
     private String fileName;
 
     /**
-     * 文件路径
+     * 导出文件存储路径
      */
     private String filePath;
 
     /**
-     * 数据行数
+     * 导出行数
      */
     private Integer rowCount;
 
@@ -77,7 +77,7 @@ public class RptExportTask extends BaseEntity implements Serializable {
     private Date startedAt;
 
     /**
-     * 结束时间
+     * 完成时间
      */
     private Date finishedAt;
 }

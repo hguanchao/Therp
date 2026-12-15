@@ -10,7 +10,7 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 
 /**
- * 商品条码
+ * 商品条码及包装单位换算
  */
 @Data
 @TableName("md_product_barcode")
@@ -18,7 +18,7 @@ import java.math.BigDecimal;
 public class ProductBarcode extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
@@ -29,7 +29,7 @@ public class ProductBarcode extends BaseEntity implements Serializable {
     private Long productId;
 
     /**
-     * 条码
+     * 商品条码
      */
     private String barcode;
 
@@ -39,7 +39,7 @@ public class ProductBarcode extends BaseEntity implements Serializable {
     private String unit;
 
     /**
-     * 换算率
+     * 包装单位换算率
      */
     private BigDecimal conversionRate;
 

@@ -10,13 +10,16 @@ import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
 
+/**
+ * 系统参数配置
+ */
 @Data
 @TableName(value = "sys_config")
 @EqualsAndHashCode(callSuper = true)
 public class Config extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
@@ -28,22 +31,22 @@ public class Config extends BaseEntity implements Serializable {
     private String tenantId;
 
     /**
-     * 配置名称
+     * 名称
      */
     private String name;
 
     /**
-     * 配置键名
+     * 参数键名
      */
     private String code;
 
     /**
-     * 配置键值
+     * 参数值
      */
     private String value;
 
     /**
-     * 是否系统内置 0=否 1=是
+     * 是否系统内置参数 0=否 1=是
      */
     private Integer isInternal;
 }

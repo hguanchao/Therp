@@ -10,7 +10,7 @@ import java.io.Serializable;
 import java.util.Date;
 
 /**
- * 库存批次
+ * 库存批次及效期
  */
 @Data
 @TableName("inv_batch")
@@ -18,13 +18,13 @@ import java.util.Date;
 public class InventoryBatch extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 公司id
+     * 所属公司id
      */
     private Long companyId;
 
@@ -39,7 +39,7 @@ public class InventoryBatch extends BaseEntity implements Serializable {
     private Long productId;
 
     /**
-     * 批号
+     * 批次号
      */
     private String batchNo;
 
@@ -54,7 +54,7 @@ public class InventoryBatch extends BaseEntity implements Serializable {
     private Date expiryDate;
 
     /**
-     * 状态
+     * 批次状态 1=正常 0=停用
      */
     private Integer status;
 }

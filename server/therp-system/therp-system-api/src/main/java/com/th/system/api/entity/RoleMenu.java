@@ -7,6 +7,9 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
+/**
+ * 角色与菜单权限关联
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -19,7 +22,7 @@ public class RoleMenu implements Serializable {
     private Long roleId;
 
     /**
-     * 菜单id
+     * 菜单或按钮权限id
      */
     private Long menuId;
 }

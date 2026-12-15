@@ -10,7 +10,7 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 
 /**
- * 采购订单明细
+ * 采购订单商品明细
  */
 @Data
 @TableName("pur_order_line")
@@ -18,18 +18,18 @@ import java.math.BigDecimal;
 public class PurchaseOrderLine extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 订单id
+     * 采购订单id
      */
     private Long orderId;
 
     /**
-     * 行号
+     * 单据行号
      */
     private Integer lineNo;
 
@@ -44,32 +44,32 @@ public class PurchaseOrderLine extends BaseEntity implements Serializable {
     private BigDecimal qty;
 
     /**
-     * 已收数量
+     * 累计已收货数量
      */
     private BigDecimal receivedQty;
 
     /**
-     * 单价
+     * 含税采购单价
      */
     private BigDecimal price;
 
     /**
-     * 税率
+     * 税率百分比
      */
     private BigDecimal taxRate;
 
     /**
-     * 金额
+     * 含税采购金额
      */
     private BigDecimal amount;
 
     /**
-     * 税额
+     * 采购税额
      */
     private BigDecimal taxAmount;
 
     /**
-     * 不含税金额
+     * 不含税采购金额
      */
     private BigDecimal netAmount;
 }

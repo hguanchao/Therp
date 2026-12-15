@@ -10,7 +10,7 @@ import java.io.Serializable;
 import java.util.Date;
 
 /**
- * 供应商
+ * 供应商档案
  */
 @Data
 @TableName("md_supplier")
@@ -18,7 +18,7 @@ import java.util.Date;
 public class Supplier extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
@@ -29,12 +29,12 @@ public class Supplier extends BaseEntity implements Serializable {
     private String code;
 
     /**
-     * 供应商名称
+     * 名称
      */
     private String name;
 
     /**
-     * 税号
+     * 纳税人识别号
      */
     private String taxNo;
 
@@ -54,7 +54,7 @@ public class Supplier extends BaseEntity implements Serializable {
     private Integer paymentDays;
 
     /**
-     * 资质有效期
+     * 供应商资质有效期至
      */
     private Date qualificationExpiryDate;
 

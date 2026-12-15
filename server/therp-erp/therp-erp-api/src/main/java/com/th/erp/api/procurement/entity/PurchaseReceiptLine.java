@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 import java.util.Date;
 
 /**
- * 采购收货明细
+ * 采购收货明细、批次和验收结果
  */
 @Data
 @TableName("pur_receipt_line")
@@ -19,18 +19,18 @@ import java.util.Date;
 public class PurchaseReceiptLine extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 收货单id
+     * 采购收货单id
      */
     private Long receiptId;
 
     /**
-     * 行号
+     * 单据行号
      */
     private Integer lineNo;
 
@@ -50,7 +50,7 @@ public class PurchaseReceiptLine extends BaseEntity implements Serializable {
     private BigDecimal qty;
 
     /**
-     * 批号
+     * 批次号
      */
     private String batchNo;
 
@@ -60,22 +60,22 @@ public class PurchaseReceiptLine extends BaseEntity implements Serializable {
     private Date productionDate;
 
     /**
-     * 有效期至
+     * 到期日期
      */
     private Date expiryDate;
 
     /**
-     * 验收结果
+     * 验收结果 1=合格 2=不合格
      */
     private Integer acceptanceResult;
 
     /**
-     * 单价
+     * 采购单价
      */
     private BigDecimal price;
 
     /**
-     * 税率
+     * 税率百分比
      */
     private BigDecimal taxRate;
 
@@ -90,7 +90,7 @@ public class PurchaseReceiptLine extends BaseEntity implements Serializable {
     private BigDecimal taxAmount;
 
     /**
-     * 不含税金额
+     * 不含税净额
      */
     private BigDecimal netAmount;
 }

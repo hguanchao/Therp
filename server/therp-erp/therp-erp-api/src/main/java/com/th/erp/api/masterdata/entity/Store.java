@@ -9,7 +9,7 @@ import lombok.EqualsAndHashCode;
 import java.io.Serializable;
 
 /**
- * 门店
+ * 门店档案
  */
 @Data
 @TableName("ep_store")
@@ -17,7 +17,7 @@ import java.io.Serializable;
 public class Store extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
@@ -28,7 +28,7 @@ public class Store extends BaseEntity implements Serializable {
     private Long companyId;
 
     /**
-     * 区域id
+     * 所属区域id
      */
     private Long regionId;
 
@@ -38,12 +38,12 @@ public class Store extends BaseEntity implements Serializable {
     private String code;
 
     /**
-     * 门店名称
+     * 名称
      */
     private String name;
 
     /**
-     * 价格组
+     * 价格组编码
      */
     private String priceGroup;
 

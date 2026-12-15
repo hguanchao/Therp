@@ -7,6 +7,9 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
+/**
+ * 用户与角色关联
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

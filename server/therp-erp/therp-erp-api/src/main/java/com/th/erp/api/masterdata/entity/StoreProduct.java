@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 import java.util.Date;
 
 /**
- * 门店商品
+ * 门店可售商品、零售价及生效期间
  */
 @Data
 @TableName("md_store_product")
@@ -19,7 +19,7 @@ import java.util.Date;
 public class StoreProduct extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
@@ -40,22 +40,22 @@ public class StoreProduct extends BaseEntity implements Serializable {
     private Long productId;
 
     /**
-     * 零售价
+     * 门店零售价
      */
     private BigDecimal retailPrice;
 
     /**
-     * 生效开始时间
+     * 价格生效开始时间
      */
     private Date effectiveStart;
 
     /**
-     * 生效结束时间
+     * 价格生效结束时间
      */
     private Date effectiveEnd;
 
     /**
-     * 状态 0=停用 1=启用
+     * 状态 0=停售 1=上架
      */
     private Integer status;
 }

@@ -8,29 +8,32 @@ import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
 
+/**
+ * 租户
+ */
 @Data
 @TableName(value = "sys_tenant")
 @EqualsAndHashCode(callSuper = true)
 public class Tenant extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 租户编码
+     * 业务编码
      */
     private String code;
 
     /**
-     * 租户名称
+     * 名称
      */
     private String name;
 
     /**
-     * 租户状态 0=禁用 1=正常
+     * 状态 0=禁用 1=正常
      */
     private Integer status;
 }

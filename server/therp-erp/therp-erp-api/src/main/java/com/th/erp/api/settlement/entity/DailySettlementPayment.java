@@ -10,7 +10,7 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 
 /**
- * 日结支付汇总
+ * 日结各支付方式对账结果
  */
 @Data
 @TableName("set_daily_payment")
@@ -18,33 +18,33 @@ import java.math.BigDecimal;
 public class DailySettlementPayment extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 日结id
+     * 日结单id
      */
     private Long dailyId;
 
     /**
-     * 支付方式
+     * 支付方式 1=现金 2=微信 3=支付宝
      */
     private Integer paymentMethod;
 
     /**
-     * 应收金额
+     * 系统应收金额
      */
     private BigDecimal expectedAmount;
 
     /**
-     * 实收金额
+     * 实际金额
      */
     private BigDecimal actualAmount;
 
     /**
-     * 差异
+     * 差异金额
      */
     private BigDecimal difference;
 

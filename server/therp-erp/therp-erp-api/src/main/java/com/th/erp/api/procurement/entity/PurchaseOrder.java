@@ -18,18 +18,18 @@ import java.util.Date;
 public class PurchaseOrder extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 公司id
+     * 所属公司id
      */
     private Long companyId;
 
     /**
-     * 订单单号
+     * 采购订单号
      */
     private String orderNo;
 
@@ -44,17 +44,17 @@ public class PurchaseOrder extends BaseEntity implements Serializable {
     private Long warehouseId;
 
     /**
-     * 状态
+     * 订单状态 1=草稿 2=已提交 3=已审批 4=部分收货 5=已完成 6=已作废
      */
     private Integer status;
 
     /**
-     * 订单日期
+     * 采购订单业务日期
      */
     private Date orderDate;
 
     /**
-     * 预计日期
+     * 预计到货日期
      */
     private Date expectedDate;
 
@@ -64,7 +64,7 @@ public class PurchaseOrder extends BaseEntity implements Serializable {
     private String remark;
 
     /**
-     * 提交人
+     * 提交人ID
      */
     private Long submittedBy;
 
@@ -74,7 +74,7 @@ public class PurchaseOrder extends BaseEntity implements Serializable {
     private Date submittedAt;
 
     /**
-     * 审批人
+     * 审批人ID
      */
     private Long approvedBy;
 
@@ -84,7 +84,7 @@ public class PurchaseOrder extends BaseEntity implements Serializable {
     private Date approvedAt;
 
     /**
-     * 版本号
+     * 乐观锁版本号
      */
     private Integer version;
 }

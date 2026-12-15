@@ -12,7 +12,7 @@ import java.io.Serializable;
 import java.util.Date;
 
 /**
- * ERP 幂等记录
+ * 幂等请求与响应记录
  */
 @Data
 @TableName("ep_idempotency")
@@ -20,39 +20,39 @@ import java.util.Date;
 public class Idempotency extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 公司id
+     * 所属公司id
      */
     private Long companyId;
 
     /**
-     * 幂等键
+     * 业务幂等键
      */
     private String idemKey;
 
     /**
-     * 业务类型
+     * 业务类型码
      */
     private Integer bizType;
 
     /**
-     * 请求摘要hash
+     * 请求内容哈希
      */
     private String requestHash;
 
     /**
-     * 响应JSON
+     * 幂等请求首次响应JSON
      */
     @TableField(typeHandler = JsonbTypeHandler.class)
     private String responseJson;
 
     /**
-     * 状态
+     * 幂等处理状态 1=处理中 2=成功 3=失败
      */
     private Integer status;
 

@@ -10,7 +10,7 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 
 /**
- * 库存调拨明细
+ * 调拨出库批次成本明细
  */
 @Data
 @TableName("inv_transfer_line")
@@ -18,7 +18,7 @@ import java.math.BigDecimal;
 public class InventoryTransferLine extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
@@ -29,7 +29,7 @@ public class InventoryTransferLine extends BaseEntity implements Serializable {
     private Long transferId;
 
     /**
-     * 行号
+     * 单据行号
      */
     private Integer lineNo;
 
@@ -39,7 +39,7 @@ public class InventoryTransferLine extends BaseEntity implements Serializable {
     private Long productId;
 
     /**
-     * 批次id
+     * 出库批次id
      */
     private Long batchId;
 
@@ -49,12 +49,12 @@ public class InventoryTransferLine extends BaseEntity implements Serializable {
     private BigDecimal qty;
 
     /**
-     * 已收数量
+     * 已收货数量
      */
     private BigDecimal receivedQty;
 
     /**
-     * 单位成本
+     * 调拨结转单位成本
      */
     private BigDecimal unitCost;
 

@@ -10,7 +10,7 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 
 /**
- * POS 销售明细
+ * POS 销售商品明细
  */
 @Data
 @TableName("pos_sale_line")
@@ -18,7 +18,7 @@ import java.math.BigDecimal;
 public class PosSaleLine extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
@@ -29,7 +29,7 @@ public class PosSaleLine extends BaseEntity implements Serializable {
     private Long saleId;
 
     /**
-     * 行号
+     * 单据行号
      */
     private Integer lineNo;
 
@@ -39,7 +39,7 @@ public class PosSaleLine extends BaseEntity implements Serializable {
     private Long productId;
 
     /**
-     * 批次id
+     * 库存批次id
      */
     private Long batchId;
 
@@ -49,17 +49,17 @@ public class PosSaleLine extends BaseEntity implements Serializable {
     private BigDecimal qty;
 
     /**
-     * 零售价
+     * 门店零售价
      */
     private BigDecimal retailPrice;
 
     /**
-     * 不含税金额
+     * 不含税净额
      */
     private BigDecimal netAmount;
 
     /**
-     * 税率
+     * 税率百分比
      */
     private BigDecimal taxRate;
 

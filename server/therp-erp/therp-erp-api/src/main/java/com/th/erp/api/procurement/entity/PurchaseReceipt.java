@@ -18,23 +18,23 @@ import java.util.Date;
 public class PurchaseReceipt extends BaseEntity implements Serializable {
 
     /**
-     * 数据id
+     * 主键id
      */
     @TableId
     private Long id;
 
     /**
-     * 公司id
+     * 所属公司id
      */
     private Long companyId;
 
     /**
-     * 收货单号
+     * 采购收货单号
      */
     private String receiptNo;
 
     /**
-     * 订单id
+     * 采购订单id
      */
     private Long orderId;
 
@@ -49,7 +49,7 @@ public class PurchaseReceipt extends BaseEntity implements Serializable {
     private Long warehouseId;
 
     /**
-     * 状态
+     * 收货状态 1=草稿 2=已过账 3=已取消 4=已红冲
      */
     private Integer status;
 
@@ -64,17 +64,17 @@ public class PurchaseReceipt extends BaseEntity implements Serializable {
     private String remark;
 
     /**
-     * 过账人
+     * 过账用户id
      */
     private Long postedBy;
 
     /**
-     * 过账时间
+     * 库存和暂估凭证过账时间
      */
     private Date postedAt;
 
     /**
-     * 版本号
+     * 乐观锁版本号
      */
     private Integer version;
 }
