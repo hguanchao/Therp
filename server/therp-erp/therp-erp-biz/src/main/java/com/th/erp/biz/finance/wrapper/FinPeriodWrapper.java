@@ -10,6 +10,7 @@ import com.th.common.jdbc.base.BaseEntityWrapper;
 import com.th.erp.api.finance.dto.query.FinPeriodQuery;
 import com.th.erp.api.finance.entity.FinPeriod;
 import com.th.erp.api.finance.vo.FinPeriodVO;
+import com.th.erp.biz.platform.service.QueryScopeSupport;
 
 /**
  * 会计期间查询与展示转换
@@ -26,9 +27,8 @@ public class FinPeriodWrapper extends BaseEntityWrapper<FinPeriod, FinPeriodVO> 
     }
 
     public LambdaQueryWrapper<FinPeriod> lambda(FinPeriodQuery query) {
-        return Wrappers.<FinPeriod>lambdaQuery()
-                .in(CollUtil.isNotEmpty(query.getAllowedCompanyIds()),
-                        FinPeriod::getCompanyId, query.getAllowedCompanyIds())
+        return QueryScopeSupport.apply(Wrappers.<FinPeriod>lambdaQuery(), query,
+                        FinPeriod::getCompanyId, null, FinPeriod::getCreateUser)
                 .eq(ObjUtil.isNotEmpty(query.getCompanyId()), FinPeriod::getCompanyId, query.getCompanyId())
                 .eq(StrUtil.isNotBlank(query.getPeriod()), FinPeriod::getPeriod, query.getPeriod())
                 .eq(ObjUtil.isNotEmpty(query.getStatus()), FinPeriod::getStatus, query.getStatus())

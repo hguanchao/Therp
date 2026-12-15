@@ -52,4 +52,7 @@ public class AuthUser implements Serializable {
 
     @Schema(description = "可见部门id")
     private Set<Long> dataDeptIds;
+
+    @Schema(description = "用户所属组织节点id")
+    private Set<Long> contextDeptIds;
 }

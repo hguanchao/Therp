@@ -7,6 +7,7 @@ import com.th.common.security.utils.AuthUtil;
 import com.th.common.security.model.AuthUser;
 import com.th.erp.api.masterdata.entity.Store;
 import com.th.erp.api.platform.vo.OrgDeptVO;
+import com.th.common.jdbc.provider.Query;
 import com.th.erp.biz.masterdata.mapper.CompanyMapper;
 import com.th.erp.biz.masterdata.mapper.StoreMapper;
 import org.mockito.Mockito;
@@ -74,6 +75,44 @@ class DataScopeServiceTest {
         try (var mocked = Mockito.mockStatic(AuthUtil.class)) {
             mocked.when(AuthUtil::getUser).thenReturn(user);
             assertEquals(Set.of(77L), service.accessibleStoreIds(user));
+            assertDoesNotThrow(() -> service.requireStore(77L));
+        }
+    }
+
+    @Test
+    void emptyScopeUsesSentinelAndKeepsSelfFilter() {
+        AuthUser user = user(Set.of());
+        user.setId(9L);
+        user.setDataSelf(true);
+        try (var mocked = Mockito.mockStatic(AuthUtil.class)) {
+            mocked.when(AuthUtil::getUser).thenReturn(user);
+            Query query = new Query();
+
+            service.applyStoreScope(query);
+
+            assertEquals(Set.of(-1L), query.getAllowedStoreIds());
+            assertEquals(9L, query.getSelfUserId());
+        }
+    }
+
+    @Test
+    void contextDeptAllowsStoreAccessForSelfUser() {
+        org.apache.ibatis.session.Configuration configuration = new org.apache.ibatis.session.Configuration();
+        org.apache.ibatis.builder.MapperBuilderAssistant assistant =
+                new org.apache.ibatis.builder.MapperBuilderAssistant(configuration, Store.class.getName());
+        TableInfoHelper.initTableInfo(assistant, Store.class);
+        AuthUser user = user(Set.of());
+        user.setContextDeptIds(Set.of(30L));
+        Mockito.when(orgDeptService.listAll()).thenReturn(List.of());
+        Mockito.when(orgDeptService.listByIds(Set.of(30L)))
+                .thenReturn(List.of(orgDept(30L, "STORE-A")));
+        Store store = new Store();
+        store.setId(77L);
+        store.setCompanyId(1L);
+        store.setCode("STORE-A");
+        Mockito.when(storeMapper.selectList(Mockito.<Wrapper<Store>>any())).thenReturn(List.of(store));
+        try (var mocked = Mockito.mockStatic(AuthUtil.class)) {
+            mocked.when(AuthUtil::getUser).thenReturn(user);
             assertDoesNotThrow(() -> service.requireStore(77L));
         }
     }

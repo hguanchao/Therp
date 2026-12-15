@@ -10,6 +10,7 @@ import com.th.common.jdbc.base.BaseEntityWrapper;
 import com.th.erp.api.retail.dto.query.PosSaleQuery;
 import com.th.erp.api.retail.entity.PosSale;
 import com.th.erp.api.retail.vo.PosSaleVO;
+import com.th.erp.biz.platform.service.QueryScopeSupport;
 
 /**
  * POS 销售查询与展示转换
@@ -28,9 +29,8 @@ public class PosSaleWrapper extends BaseEntityWrapper<PosSale, PosSaleVO> {
     }
 
     public LambdaQueryWrapper<PosSale> lambda(PosSaleQuery query) {
-        return Wrappers.<PosSale>lambdaQuery()
-                .in(CollUtil.isNotEmpty(query.getAllowedStoreIds()),
-                        PosSale::getStoreId, query.getAllowedStoreIds())
+        return QueryScopeSupport.apply(Wrappers.<PosSale>lambdaQuery(), query,
+                        PosSale::getCompanyId, PosSale::getStoreId, PosSale::getCreateUser)
                 .eq(ObjUtil.isNotEmpty(query.getCompanyId()), PosSale::getCompanyId, query.getCompanyId())
                 .eq(ObjUtil.isNotEmpty(query.getStoreId()), PosSale::getStoreId, query.getStoreId())
                 .eq(ObjUtil.isNotEmpty(query.getShiftId()), PosSale::getShiftId, query.getShiftId())

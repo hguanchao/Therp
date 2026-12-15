@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * ERP 业务参数读取。参数统一维护在系统管理的 sys_config 中。
@@ -55,5 +56,19 @@ public class ErpConfigService {
     public boolean bool(String code, boolean defaultValue) {
         String value = value(code, String.valueOf(defaultValue));
         return "true".equalsIgnoreCase(value) || "1".equals(value) || "是".equals(value);
+    }
+
+    public boolean dictValueEnabled(String code, String value) {
+        AuthUser user = AuthUtil.getUser();
+        if (user == null || StrUtil.isBlank(user.getTenantId())) {
+            return true;
+        }
+        try {
+            List<String> values = systemFeign.dictValues(user.getTenantId(), code);
+            return values.isEmpty() || values.contains(value);
+        } catch (Exception e) {
+            log.warn("读取系统字典失败，跳过字典校验：{}", code, e);
+            return true;
+        }
     }
 }

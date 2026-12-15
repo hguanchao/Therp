@@ -10,6 +10,7 @@ import com.th.common.jdbc.base.BaseEntityWrapper;
 import com.th.erp.api.replenishment.dto.query.ReplenishmentRequestQuery;
 import com.th.erp.api.replenishment.entity.ReplenishmentRequest;
 import com.th.erp.api.replenishment.vo.ReplenishmentRequestVO;
+import com.th.erp.biz.platform.service.QueryScopeSupport;
 
 public class ReplenishmentRequestWrapper
         extends BaseEntityWrapper<ReplenishmentRequest, ReplenishmentRequestVO> {
@@ -24,9 +25,9 @@ public class ReplenishmentRequestWrapper
     }
 
     public LambdaQueryWrapper<ReplenishmentRequest> lambda(ReplenishmentRequestQuery query) {
-        return Wrappers.<ReplenishmentRequest>lambdaQuery()
-                .in(CollUtil.isNotEmpty(query.getAllowedStoreIds()),
-                        ReplenishmentRequest::getStoreId, query.getAllowedStoreIds())
+        return QueryScopeSupport.apply(Wrappers.<ReplenishmentRequest>lambdaQuery(), query,
+                        ReplenishmentRequest::getCompanyId, ReplenishmentRequest::getStoreId,
+                        ReplenishmentRequest::getCreateUser)
                 .eq(ObjUtil.isNotEmpty(query.getCompanyId()), ReplenishmentRequest::getCompanyId, query.getCompanyId())
                 .eq(ObjUtil.isNotEmpty(query.getStoreId()), ReplenishmentRequest::getStoreId, query.getStoreId())
                 .like(StrUtil.isNotBlank(query.getRequestNo()), ReplenishmentRequest::getRequestNo, query.getRequestNo())

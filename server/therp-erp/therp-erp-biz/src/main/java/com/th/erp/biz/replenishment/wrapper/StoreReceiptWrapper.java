@@ -10,6 +10,7 @@ import com.th.common.jdbc.base.BaseEntityWrapper;
 import com.th.erp.api.replenishment.dto.query.StoreReceiptQuery;
 import com.th.erp.api.replenishment.entity.StoreReceipt;
 import com.th.erp.api.replenishment.vo.StoreReceiptVO;
+import com.th.erp.biz.platform.service.QueryScopeSupport;
 
 public class StoreReceiptWrapper extends BaseEntityWrapper<StoreReceipt, StoreReceiptVO> {
 
@@ -23,9 +24,8 @@ public class StoreReceiptWrapper extends BaseEntityWrapper<StoreReceipt, StoreRe
     }
 
     public LambdaQueryWrapper<StoreReceipt> lambda(StoreReceiptQuery query) {
-        return Wrappers.<StoreReceipt>lambdaQuery()
-                .in(CollUtil.isNotEmpty(query.getAllowedStoreIds()),
-                        StoreReceipt::getStoreId, query.getAllowedStoreIds())
+        return QueryScopeSupport.apply(Wrappers.<StoreReceipt>lambdaQuery(), query,
+                        StoreReceipt::getCompanyId, StoreReceipt::getStoreId, StoreReceipt::getCreateUser)
                 .eq(ObjUtil.isNotEmpty(query.getCompanyId()), StoreReceipt::getCompanyId, query.getCompanyId())
                 .eq(ObjUtil.isNotEmpty(query.getStoreId()), StoreReceipt::getStoreId, query.getStoreId())
                 .eq(ObjUtil.isNotEmpty(query.getTransferId()), StoreReceipt::getTransferId, query.getTransferId())

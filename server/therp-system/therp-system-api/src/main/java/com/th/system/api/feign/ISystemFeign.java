@@ -34,4 +34,14 @@ public interface ISystemFeign {
      */
     @GetMapping(value = "/config/value")
     String configValue(@RequestParam("tenantId") String tenantId, @RequestParam("code") String code);
+
+    /**
+     * 读取租户级字典中启用的字典项值。
+     *
+     * @param tenantId 租户编码
+     * @param code     字典分组编码
+     * @return 启用字典项的值列表
+     */
+    @GetMapping(value = "/dict/values")
+    java.util.List<String> dictValues(@RequestParam("tenantId") String tenantId, @RequestParam("code") String code);
 }

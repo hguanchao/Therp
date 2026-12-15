@@ -9,6 +9,7 @@ import com.th.common.jdbc.base.BaseEntityWrapper;
 import com.th.erp.api.settlement.dto.query.SettlementQuery;
 import com.th.erp.api.settlement.entity.DailySettlement;
 import com.th.erp.api.settlement.vo.DailySettlementVO;
+import com.th.erp.biz.platform.service.QueryScopeSupport;
 
 /**
  * 日结查询与展示转换
@@ -25,9 +26,8 @@ public class SettlementWrapper extends BaseEntityWrapper<DailySettlement, DailyS
     }
 
     public LambdaQueryWrapper<DailySettlement> lambda(SettlementQuery query) {
-        return Wrappers.<DailySettlement>lambdaQuery()
-                .in(CollUtil.isNotEmpty(query.getAllowedStoreIds()),
-                        DailySettlement::getStoreId, query.getAllowedStoreIds())
+        return QueryScopeSupport.apply(Wrappers.<DailySettlement>lambdaQuery(), query,
+                        DailySettlement::getCompanyId, DailySettlement::getStoreId, DailySettlement::getCreateUser)
                 .eq(ObjUtil.isNotEmpty(query.getCompanyId()), DailySettlement::getCompanyId, query.getCompanyId())
                 .eq(ObjUtil.isNotEmpty(query.getStoreId()), DailySettlement::getStoreId, query.getStoreId())
                 .eq(ObjUtil.isNotEmpty(query.getStatus()), DailySettlement::getStatus, query.getStatus())

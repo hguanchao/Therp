@@ -56,11 +56,29 @@ public class DataScopeService {
         return accessibleStoreIds(AuthUtil.getUser());
     }
 
+    public Set<Long> contextStoreIds() {
+        return contextStoreIds(AuthUtil.getUser());
+    }
+
+    public Set<Long> contextCompanyIds() {
+        return contextCompanyIds(AuthUtil.getUser());
+    }
+
     public Set<Long> accessibleStoreIds(AuthUser user) {
         if (isUnrestricted(user)) {
             return Collections.emptySet();
         }
-        Set<Long> deptIds = expandByAncestors(deptIds(user));
+        return resolveStoreIds(expandByAncestors(deptIds(user)));
+    }
+
+    public Set<Long> accessibleCompanyIds(AuthUser user) {
+        if (isUnrestricted(user)) {
+            return Collections.emptySet();
+        }
+        return resolveCompanyIds(expandByAncestors(deptIds(user)));
+    }
+
+    private Set<Long> resolveStoreIds(Set<Long> deptIds) {
         if (deptIds.isEmpty()) {
             return Collections.emptySet();
         }
@@ -85,11 +103,7 @@ public class DataScopeService {
         return result;
     }
 
-    public Set<Long> accessibleCompanyIds(AuthUser user) {
-        if (isUnrestricted(user)) {
-            return Collections.emptySet();
-        }
-        Set<Long> deptIds = expandByAncestors(deptIds(user));
+    private Set<Long> resolveCompanyIds(Set<Long> deptIds) {
         if (deptIds.isEmpty()) {
             return Collections.emptySet();
         }
@@ -136,15 +150,27 @@ public class DataScopeService {
 
     public void applyCompanyScope(Query query) {
         AuthUser user = AuthUtil.getUser();
-        if (!isUnrestricted(user)) {
-            query.setAllowedCompanyIds(accessibleCompanyIds(user));
+        if (isUnrestricted(user)) {
+            return;
         }
+        Set<Long> companyIds = accessibleCompanyIds(user);
+        query.setAllowedCompanyIds(companyIds.isEmpty() ? Set.of(-1L) : companyIds);
+        applySelfScope(query, user);
     }
 
     public void applyStoreScope(Query query) {
         AuthUser user = AuthUtil.getUser();
-        if (!isUnrestricted(user)) {
-            query.setAllowedStoreIds(accessibleStoreIds(user));
+        if (isUnrestricted(user)) {
+            return;
+        }
+        Set<Long> storeIds = accessibleStoreIds(user);
+        query.setAllowedStoreIds(storeIds.isEmpty() ? Set.of(-1L) : storeIds);
+        applySelfScope(query, user);
+    }
+
+    private void applySelfScope(Query query, AuthUser user) {
+        if (user != null && Boolean.TRUE.equals(user.getDataSelf()) && user.getId() != null) {
+            query.setSelfUserId(user.getId());
         }
     }
 
@@ -156,10 +182,11 @@ public class DataScopeService {
         if (isUnrestricted(user)) {
             return;
         }
-        if (deptIds(user).isEmpty()) {
+        if (deptIds(user).isEmpty() && contextDeptIds(user).isEmpty()) {
             throw new ServiceException("当前账号未配置组织数据范围");
         }
-        if (!accessibleCompanyIds(user).contains(companyId)) {
+        if (!accessibleCompanyIds(user).contains(companyId)
+                && !contextCompanyIds(user).contains(companyId)) {
             throw new ServiceException("无权访问该公司数据");
         }
     }
@@ -172,10 +199,11 @@ public class DataScopeService {
         if (isUnrestricted(user)) {
             return;
         }
-        if (deptIds(user).isEmpty()) {
+        if (deptIds(user).isEmpty() && contextDeptIds(user).isEmpty()) {
             throw new ServiceException("当前账号未配置组织数据范围");
         }
-        if (!accessibleCompanyContextIds(user).contains(companyId)) {
+        if (!accessibleCompanyContextIds(user).contains(companyId)
+                && !contextCompanyIds(user).contains(companyId)) {
             throw new ServiceException("无权访问该公司数据");
         }
     }
@@ -188,11 +216,9 @@ public class DataScopeService {
         if (isUnrestricted(user)) {
             return;
         }
-        Set<Long> rawDeptIds = deptIds(user);
-        if (rawDeptIds.isEmpty()) {
+        if (deptIds(user).isEmpty() && contextDeptIds(user).isEmpty()) {
             throw new ServiceException("当前账号未配置组织数据范围");
         }
-        Set<Long> deptIds = expandByAncestors(rawDeptIds);
         if (allowsStore(user, storeId, null)) {
             return;
         }
@@ -207,13 +233,11 @@ public class DataScopeService {
         if (isUnrestricted(user)) {
             return true;
         }
-        if (deptIds(user).isEmpty()) {
-            return false;
-        }
         if (companyId == null) {
             return false;
         }
-        return accessibleCompanyIds(user).contains(companyId);
+        return accessibleCompanyIds(user).contains(companyId)
+                || contextCompanyIds(user).contains(companyId);
     }
 
     public boolean allowsStore(AuthUser user, Long storeId, Long companyId) {
@@ -221,8 +245,11 @@ public class DataScopeService {
             return true;
         }
         Set<Long> deptIds = expandByAncestors(deptIds(user));
-        if (deptIds(user).isEmpty()) {
+        if (deptIds(user).isEmpty() && contextDeptIds(user).isEmpty()) {
             return false;
+        }
+        if (storeId != null && contextStoreIds(user).contains(storeId)) {
+            return true;
         }
         Set<String> deptCodes = orgDeptService.listByIds(deptIds).stream()
                 .map(OrgDeptVO::getCode)
@@ -241,6 +268,32 @@ public class DataScopeService {
             }
         }
         return companyId != null && allowsCompany(user, companyId);
+    }
+
+    private Set<Long> contextDeptIds(AuthUser user) {
+        return user == null || CollUtil.isEmpty(user.getContextDeptIds())
+                ? Collections.emptySet() : user.getContextDeptIds();
+    }
+
+    private Set<Long> contextStoreIds(AuthUser user) {
+        return resolveStoreIds(expandByAncestors(contextDeptIds(user)));
+    }
+
+    private Set<Long> contextCompanyIds(AuthUser user) {
+        Set<Long> expanded = expandByAncestors(contextDeptIds(user));
+        Set<Long> companyIds = new HashSet<>(resolveCompanyIds(expanded));
+        Set<Long> storeIds = resolveStoreIds(expanded);
+        if (!storeIds.isEmpty()) {
+            storeMapper.selectList(Wrappers.<Store>lambdaQuery()
+                            .select(Store::getCompanyId)
+                            .in(Store::getId, storeIds)
+                            .eq(Store::getIsDeleted, 0))
+                    .stream()
+                    .map(Store::getCompanyId)
+                    .filter(Objects::nonNull)
+                    .forEach(companyIds::add);
+        }
+        return companyIds;
     }
 
     private Set<Long> expandByAncestors(Set<Long> ids) {

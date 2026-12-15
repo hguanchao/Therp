@@ -10,6 +10,7 @@ import com.th.common.jdbc.base.BaseEntityWrapper;
 import com.th.erp.api.masterdata.dto.query.StoreQuery;
 import com.th.erp.api.masterdata.entity.Store;
 import com.th.erp.api.masterdata.vo.StoreVO;
+import com.th.erp.biz.platform.service.QueryScopeSupport;
 
 /**
  * 门店查询与展示转换
@@ -31,11 +32,8 @@ public class StoreWrapper extends BaseEntityWrapper<Store, StoreVO> {
         String code = query.getCode();
         String name = query.getName();
         Integer status = query.getStatus();
-        return Wrappers.<Store>lambdaQuery()
-                .in(CollUtil.isNotEmpty(query.getAllowedCompanyIds()),
-                        Store::getCompanyId, query.getAllowedCompanyIds())
-                .in(CollUtil.isNotEmpty(query.getAllowedStoreIds()),
-                        Store::getId, query.getAllowedStoreIds())
+        return QueryScopeSupport.apply(Wrappers.<Store>lambdaQuery(), query,
+                        Store::getCompanyId, Store::getId, Store::getCreateUser)
                 .eq(ObjUtil.isNotEmpty(companyId), Store::getCompanyId, companyId)
                 .eq(ObjUtil.isNotEmpty(regionId), Store::getRegionId, regionId)
                 .like(StrUtil.isNotBlank(code), Store::getCode, code)

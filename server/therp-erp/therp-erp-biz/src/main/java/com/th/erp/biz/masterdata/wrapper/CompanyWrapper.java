@@ -10,6 +10,7 @@ import com.th.common.jdbc.base.BaseEntityWrapper;
 import com.th.erp.api.masterdata.dto.query.CompanyQuery;
 import com.th.erp.api.masterdata.entity.Company;
 import com.th.erp.api.masterdata.vo.CompanyVO;
+import com.th.erp.biz.platform.service.QueryScopeSupport;
 
 /**
  * 公司查询与展示转换
@@ -29,9 +30,8 @@ public class CompanyWrapper extends BaseEntityWrapper<Company, CompanyVO> {
         String code = query.getCode();
         String name = query.getName();
         Integer status = query.getStatus();
-        return Wrappers.<Company>lambdaQuery()
-                .in(CollUtil.isNotEmpty(query.getAllowedCompanyIds()),
-                        Company::getId, query.getAllowedCompanyIds())
+        return QueryScopeSupport.apply(Wrappers.<Company>lambdaQuery(), query,
+                        Company::getId, null, Company::getCreateUser)
                 .like(StrUtil.isNotBlank(code), Company::getCode, code)
                 .like(StrUtil.isNotBlank(name), Company::getName, name)
                 .eq(ObjUtil.isNotEmpty(status), Company::getStatus, status)

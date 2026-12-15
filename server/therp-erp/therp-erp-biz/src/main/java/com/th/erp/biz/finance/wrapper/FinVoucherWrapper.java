@@ -10,6 +10,7 @@ import com.th.common.jdbc.base.BaseEntityWrapper;
 import com.th.erp.api.finance.dto.query.FinVoucherQuery;
 import com.th.erp.api.finance.entity.FinVoucher;
 import com.th.erp.api.finance.vo.FinVoucherVO;
+import com.th.erp.biz.platform.service.QueryScopeSupport;
 
 /**
  * 会计凭证查询与展示转换
@@ -26,9 +27,8 @@ public class FinVoucherWrapper extends BaseEntityWrapper<FinVoucher, FinVoucherV
     }
 
     public LambdaQueryWrapper<FinVoucher> lambda(FinVoucherQuery query) {
-        return Wrappers.<FinVoucher>lambdaQuery()
-                .in(CollUtil.isNotEmpty(query.getAllowedCompanyIds()),
-                        FinVoucher::getCompanyId, query.getAllowedCompanyIds())
+        return QueryScopeSupport.apply(Wrappers.<FinVoucher>lambdaQuery(), query,
+                        FinVoucher::getCompanyId, null, FinVoucher::getCreateUser)
                 .eq(ObjUtil.isNotEmpty(query.getCompanyId()), FinVoucher::getCompanyId, query.getCompanyId())
                 .like(StrUtil.isNotBlank(query.getVoucherNo()), FinVoucher::getVoucherNo, query.getVoucherNo())
                 .eq(StrUtil.isNotBlank(query.getPeriod()), FinVoucher::getPeriod, query.getPeriod())

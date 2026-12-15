@@ -70,6 +70,7 @@ public class WarehouseServiceImpl extends ServiceImpl<WarehouseMapper, Warehouse
             throw new ServiceException("仓库类型不能为空");
         }
         if (body.getWarehouseType() == ErpStatus.WarehouseType.STORE) {
+            body.setAllowNegativeStock(0);
             if (body.getStoreId() == null) {
                 throw new ServiceException("门店仓必须绑定门店");
             }

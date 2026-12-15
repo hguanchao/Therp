@@ -10,6 +10,7 @@ import com.th.common.jdbc.base.BaseEntityWrapper;
 import com.th.erp.api.masterdata.dto.query.WarehouseQuery;
 import com.th.erp.api.masterdata.entity.Warehouse;
 import com.th.erp.api.masterdata.vo.WarehouseVO;
+import com.th.erp.biz.platform.service.QueryScopeSupport;
 
 /**
  * 仓库查询与展示转换
@@ -32,9 +33,8 @@ public class WarehouseWrapper extends BaseEntityWrapper<Warehouse, WarehouseVO> 
         String name = query.getName();
         Integer warehouseType = query.getWarehouseType();
         Integer status = query.getStatus();
-        return Wrappers.<Warehouse>lambdaQuery()
-                .in(CollUtil.isNotEmpty(query.getAllowedCompanyIds()),
-                        Warehouse::getCompanyId, query.getAllowedCompanyIds())
+        return QueryScopeSupport.apply(Wrappers.<Warehouse>lambdaQuery(), query,
+                        Warehouse::getCompanyId, Warehouse::getStoreId, Warehouse::getCreateUser)
                 .eq(ObjUtil.isNotEmpty(companyId), Warehouse::getCompanyId, companyId)
                 .eq(ObjUtil.isNotEmpty(storeId), Warehouse::getStoreId, storeId)
                 .like(StrUtil.isNotBlank(code), Warehouse::getCode, code)

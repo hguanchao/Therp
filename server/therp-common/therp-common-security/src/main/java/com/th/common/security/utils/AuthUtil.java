@@ -130,6 +130,7 @@ public class AuthUtil {
         claims.put("dataAll", authUser.getDataAll());
         claims.put("dataSelf", authUser.getDataSelf());
         claims.put("dataDeptIds", authUser.getDataDeptIds());
+        claims.put("contextDeptIds", authUser.getContextDeptIds());
         String sid = UUID.randomUUID().toString();
         claims.put("sid", sid);
         authInfo.setAccessToken(JwtUtil.issue(claims, properties.getTokenTimeout(), properties.getSecretKey()));
@@ -523,6 +524,10 @@ public class AuthUtil {
         Object deptIds = claims.get("dataDeptIds");
         if (deptIds instanceof List<?> list) {
             authUser.setDataDeptIds(list.stream().map(NumUtil::toLong).collect(Collectors.toSet()));
+        }
+        Object contextDeptIds = claims.get("contextDeptIds");
+        if (contextDeptIds instanceof List<?> list) {
+            authUser.setContextDeptIds(list.stream().map(NumUtil::toLong).collect(Collectors.toSet()));
         }
         return authUser;
     }

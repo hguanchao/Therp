@@ -42,6 +42,10 @@ public class Query implements Serializable {
     @Schema(description = "可见门店id")
     private Set<Long> allowedStoreIds;
 
+    @JsonIgnore
+    @Schema(description = "仅本人数据时当前用户id")
+    private Long selfUserId;
+
     public void addAllowedCompanyId(Long companyId) {
         if (companyId == null) {
             return;

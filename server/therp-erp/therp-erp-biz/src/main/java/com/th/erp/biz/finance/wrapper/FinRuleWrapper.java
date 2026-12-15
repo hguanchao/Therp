@@ -9,6 +9,7 @@ import com.th.common.jdbc.base.BaseEntityWrapper;
 import com.th.erp.api.finance.dto.query.FinRuleQuery;
 import com.th.erp.api.finance.entity.FinRule;
 import com.th.erp.api.finance.vo.FinRuleVO;
+import com.th.erp.biz.platform.service.QueryScopeSupport;
 
 /**
  * 记账规则查询与展示转换
@@ -25,9 +26,8 @@ public class FinRuleWrapper extends BaseEntityWrapper<FinRule, FinRuleVO> {
     }
 
     public LambdaQueryWrapper<FinRule> lambda(FinRuleQuery query) {
-        return Wrappers.<FinRule>lambdaQuery()
-                .in(CollUtil.isNotEmpty(query.getAllowedCompanyIds()),
-                        FinRule::getCompanyId, query.getAllowedCompanyIds())
+        return QueryScopeSupport.apply(Wrappers.<FinRule>lambdaQuery(), query,
+                        FinRule::getCompanyId, null, FinRule::getCreateUser)
                 .eq(ObjUtil.isNotEmpty(query.getCompanyId()), FinRule::getCompanyId, query.getCompanyId())
                 .eq(ObjUtil.isNotEmpty(query.getBizType()), FinRule::getBizType, query.getBizType())
                 .eq(ObjUtil.isNotEmpty(query.getStatus()), FinRule::getStatus, query.getStatus())

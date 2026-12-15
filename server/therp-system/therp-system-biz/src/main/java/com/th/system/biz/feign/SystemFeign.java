@@ -1,6 +1,8 @@
 package com.th.system.biz.feign;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.core.plugins.InterceptorIgnoreHelper;
+import com.baomidou.mybatisplus.core.plugins.IgnoreStrategy;
 import com.th.common.core.utils.BeanUtil;
 import com.th.common.core.utils.CollUtil;
 import com.th.common.core.utils.NumUtil;
@@ -12,6 +14,7 @@ import com.th.system.api.entity.Role;
 import com.th.system.api.entity.RoleDept;
 import com.th.system.api.entity.User;
 import com.th.system.api.entity.Config;
+import com.th.system.api.entity.Dict;
 import com.th.system.api.enums.DataScopeEnum;
 import com.th.system.api.feign.ISystemFeign;
 import com.th.system.api.vo.tree.MenuTree;
@@ -20,6 +23,7 @@ import com.th.system.biz.service.IConfigService;
 import com.th.system.biz.service.IRoleDeptService;
 import com.th.system.biz.service.IUserRoleService;
 import com.th.system.biz.service.IUserService;
+import com.th.system.biz.service.IDictService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -46,6 +50,7 @@ public class SystemFeign implements ISystemFeign {
     private final IUserRoleService userRoleService;
     private final IRoleDeptService roleDeptService;
     private final IConfigService configService;
+    private final IDictService dictService;
 
     @Override
     public AuthUser userAuth(String tenantId, String account) {
@@ -59,7 +64,7 @@ public class SystemFeign implements ISystemFeign {
         List<MenuTree> permissions = userService.permissions(user.getTenantId(), user.getId(), user.getIsSuper());
         // 权限查询返回平铺列表，登录后需组树下发，前端依赖 children 渲染多级菜单
         authUser.setPermissions(TreeUtil.build(BeanUtil.copy(permissions, AuthPerm.class)));
-        fillDataScope(authUser, NumUtil.toLong(user.getDeptId()), userRoles);
+        fillDataScope(authUser, CollUtil.toLongList(user.getDeptId()), userRoles);
         return authUser;
     }
 
@@ -72,6 +77,20 @@ public class SystemFeign implements ISystemFeign {
         return config == null ? null : config.getValue();
     }
 
+    @Override
+    public List<String> dictValues(String tenantId, String code) {
+        return InterceptorIgnoreHelper.execute(IgnoreStrategy.builder().tenantLine(true).build(), () ->
+                dictService.list(Wrappers.<Dict>lambdaQuery()
+                                .eq(Dict::getTenantId, tenantId)
+                                .eq(Dict::getCode, code)
+                                .gt(Dict::getParentId, 0L)
+                                .eq(Dict::getStatus, 1)
+                                .isNotNull(Dict::getValue))
+                        .stream()
+                        .map(Dict::getValue)
+                        .toList());
+    }
+
     /**
      * 计算数据可见范围
      *
@@ -79,10 +98,14 @@ public class SystemFeign implements ISystemFeign {
      * 多角色取并集，任一角色可看全部即为全部。
      *
      * @param authUser 认证用户
-     * @param deptId   部门id
+     * @param userDeptIds 用户所属组织节点id集合
      * @param roles    用户角色列表
      */
-    private void fillDataScope(AuthUser authUser, Long deptId, List<Role> roles) {
+    private void fillDataScope(AuthUser authUser, List<Long> userDeptIds, List<Role> roles) {
+        Set<Long> contextDeptIds = userDeptIds.stream()
+                .filter(id -> id != null && id > 0)
+                .collect(Collectors.toSet());
+        authUser.setContextDeptIds(contextDeptIds);
         Set<Long> deptIds = new HashSet<>();
         Set<Long> customDeptIds = new HashSet<>();
         boolean self = false;
@@ -101,9 +124,12 @@ public class SystemFeign implements ISystemFeign {
                 }
                 case CUSTOM -> customDeptIds.addAll(roleDeptService.listObjs(Wrappers.<RoleDept>lambdaQuery()
                         .select(RoleDept::getDeptId).eq(RoleDept::getRoleId, role.getId())));
-                case DEPT -> Optional.ofNullable(deptId).ifPresent(deptIds::add);
-                case DEPT_AND_CHILD -> Optional.ofNullable(deptId)
-                        .ifPresent(id -> deptIds.addAll(deptService.selfAndChildIds(List.of(id))));
+                case DEPT -> deptIds.addAll(contextDeptIds);
+                case DEPT_AND_CHILD -> {
+                    if (!contextDeptIds.isEmpty()) {
+                        deptIds.addAll(deptService.selfAndChildIds(List.copyOf(contextDeptIds)));
+                    }
+                }
                 case SELF -> self = true;
             }
         }

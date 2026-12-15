@@ -9,6 +9,7 @@ import com.th.common.jdbc.base.BaseEntityWrapper;
 import com.th.erp.api.masterdata.dto.query.StoreProductQuery;
 import com.th.erp.api.masterdata.entity.StoreProduct;
 import com.th.erp.api.masterdata.vo.StoreProductVO;
+import com.th.erp.biz.platform.service.QueryScopeSupport;
 
 /**
  * 门店商品查询与展示转换
@@ -29,9 +30,8 @@ public class StoreProductWrapper extends BaseEntityWrapper<StoreProduct, StorePr
         Long storeId = query.getStoreId();
         Long productId = query.getProductId();
         Integer status = query.getStatus();
-        return Wrappers.<StoreProduct>lambdaQuery()
-                .in(CollUtil.isNotEmpty(query.getAllowedStoreIds()),
-                        StoreProduct::getStoreId, query.getAllowedStoreIds())
+        return QueryScopeSupport.apply(Wrappers.<StoreProduct>lambdaQuery(), query,
+                        StoreProduct::getCompanyId, StoreProduct::getStoreId, StoreProduct::getCreateUser)
                 .eq(ObjUtil.isNotEmpty(companyId), StoreProduct::getCompanyId, companyId)
                 .eq(ObjUtil.isNotEmpty(storeId), StoreProduct::getStoreId, storeId)
                 .eq(ObjUtil.isNotEmpty(productId), StoreProduct::getProductId, productId)

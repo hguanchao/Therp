@@ -9,6 +9,7 @@ import com.th.common.jdbc.base.BaseEntityWrapper;
 import com.th.erp.api.masterdata.dto.query.PriceChangeQuery;
 import com.th.erp.api.masterdata.entity.PriceChange;
 import com.th.erp.api.masterdata.vo.PriceChangeVO;
+import com.th.erp.biz.platform.service.QueryScopeSupport;
 
 /**
  * 调价申请查询与展示转换
@@ -25,9 +26,8 @@ public class PriceChangeWrapper extends BaseEntityWrapper<PriceChange, PriceChan
     }
 
     public LambdaQueryWrapper<PriceChange> lambda(PriceChangeQuery query) {
-        return Wrappers.<PriceChange>lambdaQuery()
-                .in(CollUtil.isNotEmpty(query.getAllowedStoreIds()),
-                        PriceChange::getStoreId, query.getAllowedStoreIds())
+        return QueryScopeSupport.apply(Wrappers.<PriceChange>lambdaQuery(), query,
+                        PriceChange::getCompanyId, PriceChange::getStoreId, PriceChange::getCreateUser)
                 .eq(ObjUtil.isNotEmpty(query.getCompanyId()), PriceChange::getCompanyId, query.getCompanyId())
                 .eq(ObjUtil.isNotEmpty(query.getStoreId()), PriceChange::getStoreId, query.getStoreId())
                 .eq(ObjUtil.isNotEmpty(query.getProductId()), PriceChange::getProductId, query.getProductId())

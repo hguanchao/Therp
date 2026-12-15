@@ -46,7 +46,7 @@ function openCreate() {
   for (const key of Object.keys(editing)) delete editing[key]
   Object.assign(editing, {
     account: '', password: '', nickname: '', email: '', phone: '', birthday: '',
-    gender: 0, address: '', status: 1, deptId: '', postId: '', oauthId: '', roleId: '',
+    gender: 0, address: '', status: 1, deptId: [], postId: [], oauthId: '', roleId: '',
   })
   editVisible.value = true
 }
@@ -55,7 +55,8 @@ function openEdit(row: Row) {
   for (const key of Object.keys(editing)) delete editing[key]
   Object.assign(editing, {
     ...row, password: '', birthday: row.birthday ? String(row.birthday).slice(0, 10) : '',
-    deptId: row.deptId == null ? '' : String(row.deptId), postId: row.postId == null ? '' : String(row.postId),
+    deptId: String(row.deptId ?? '').split(',').filter(Boolean),
+    postId: String(row.postId ?? '').split(',').filter(Boolean),
     oauthId: row.oauthId ?? '',
     roleId: row.roleId == null ? '' : String(row.roleId),
   })
@@ -75,8 +76,8 @@ async function save() {
       gender: editing.gender,
       address: editing.address,
       status: editing.status,
-      deptId: editing.deptId,
-      postId: editing.postId,
+      deptId: (editing.deptId ?? []).join(','),
+      postId: (editing.postId ?? []).join(','),
       oauthId: editing.oauthId,
       roleId: editing.roleId,
     }
@@ -186,12 +187,12 @@ void Promise.all([load(), loadOptions()])
           </el-form-item>
           <el-form-item label="状态"><el-switch v-model="editing.status" :active-value="1" :inactive-value="0" /></el-form-item>
           <el-form-item label="部门">
-            <el-select v-model="editing.deptId" clearable filterable>
+            <el-select v-model="editing.deptId" multiple clearable filterable>
               <el-option v-for="item in deptOptions()" :key="item.id" :label="item.name" :value="String(item.id)" />
             </el-select>
           </el-form-item>
           <el-form-item label="岗位">
-            <el-select v-model="editing.postId" clearable>
+            <el-select v-model="editing.postId" multiple clearable>
               <el-option v-for="item in posts" :key="item.id" :label="item.name" :value="String(item.id)" />
             </el-select>
           </el-form-item>

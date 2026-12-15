@@ -10,6 +10,7 @@ import com.th.common.jdbc.base.BaseEntityWrapper;
 import com.th.erp.api.replenishment.dto.query.InventoryTransferQuery;
 import com.th.erp.api.replenishment.entity.InventoryTransfer;
 import com.th.erp.api.replenishment.vo.InventoryTransferVO;
+import com.th.erp.biz.platform.service.QueryScopeSupport;
 
 public class InventoryTransferWrapper extends BaseEntityWrapper<InventoryTransfer, InventoryTransferVO> {
 
@@ -23,9 +24,9 @@ public class InventoryTransferWrapper extends BaseEntityWrapper<InventoryTransfe
     }
 
     public LambdaQueryWrapper<InventoryTransfer> lambda(InventoryTransferQuery query) {
-        return Wrappers.<InventoryTransfer>lambdaQuery()
-                .in(CollUtil.isNotEmpty(query.getAllowedStoreIds()),
-                        InventoryTransfer::getToStoreId, query.getAllowedStoreIds())
+        return QueryScopeSupport.apply(Wrappers.<InventoryTransfer>lambdaQuery(), query,
+                        InventoryTransfer::getCompanyId, InventoryTransfer::getToStoreId,
+                        InventoryTransfer::getCreateUser)
                 .eq(ObjUtil.isNotEmpty(query.getCompanyId()), InventoryTransfer::getCompanyId, query.getCompanyId())
                 .eq(ObjUtil.isNotEmpty(query.getStoreId()), InventoryTransfer::getToStoreId, query.getStoreId())
                 .eq(ObjUtil.isNotEmpty(query.getRequestId()), InventoryTransfer::getRequestId, query.getRequestId())

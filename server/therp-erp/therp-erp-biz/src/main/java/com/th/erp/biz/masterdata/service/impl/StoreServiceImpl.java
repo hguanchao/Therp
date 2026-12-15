@@ -39,6 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Set;
+import java.util.HashSet;
 
 /**
  * 门店管理服务实现
@@ -60,12 +61,16 @@ public class StoreServiceImpl extends ServiceImpl<StoreMapper, Store> implements
     public IPage<StoreVO> pageList(StoreQuery body) {
         AuthUser user = AuthUtil.getUser();
         if (!dataScopeService.isUnrestricted(user)) {
-            Set<Long> storeIds = dataScopeService.accessibleStoreIds();
+            Set<Long> storeIds = new HashSet<>(dataScopeService.accessibleStoreIds());
+            if (storeIds.isEmpty() && Boolean.TRUE.equals(user.getDataSelf())) {
+                storeIds.addAll(dataScopeService.contextStoreIds());
+            }
             if (storeIds.isEmpty()) {
                 return Page.of(body.getCurrent(), body.getSize());
             }
             body.setAllowedStoreIds(storeIds);
-            Set<Long> companyIds = dataScopeService.accessibleCompanyContextIds(user);
+            Set<Long> companyIds = new HashSet<>(dataScopeService.accessibleCompanyContextIds(user));
+            companyIds.addAll(dataScopeService.contextCompanyIds());
             if (body.getCompanyId() != null && !companyIds.contains(body.getCompanyId())) {
                 return Page.of(body.getCurrent(), body.getSize());
             }
