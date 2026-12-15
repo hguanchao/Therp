@@ -29,11 +29,17 @@ public final class DateUtil {
     public static final String NORM_DATETIME_MINUTE_PATTERN = "yyyy-MM-dd HH:mm";
     public static final String NORM_DATETIME_PATTERN = "yyyy-MM-dd HH:mm:ss";
 
+    /** 紧凑日期格式（yyyyMMdd）的格式化器 */
     public static final DateTimeFormatter PURE_DATE_FORMATTER = DateTimeFormatter.ofPattern(PURE_DATE_PATTERN);
+    /** 标准日期格式（yyyy-MM-dd）的格式化器 */
     public static final DateTimeFormatter NORM_DATE_FORMATTER = DateTimeFormatter.ofPattern(NORM_DATE_PATTERN);
+    /** 标准时间格式（HH:mm:ss）的格式化器 */
     public static final DateTimeFormatter NORM_TIME_FORMATTER = DateTimeFormatter.ofPattern(NORM_TIME_PATTERN);
+    /** 标准日期分钟格式（yyyy-MM-dd HH:mm）的格式化器 */
     public static final DateTimeFormatter NORM_DATETIME_MINUTE_FORMATTER = DateTimeFormatter.ofPattern(NORM_DATETIME_MINUTE_PATTERN);
+    /** 标准日期时间格式（yyyy-MM-dd HH:mm:ss）的格式化器 */
     public static final DateTimeFormatter NORM_DATETIME_FORMATTER = DateTimeFormatter.ofPattern(NORM_DATETIME_PATTERN);
+    /** 紧凑日期时间格式（yyyyMMddHHmmss）的格式化器 */
     public static final DateTimeFormatter PURE_DATETIME_FORMATTER = DateTimeFormatter.ofPattern(PURE_DATETIME_PATTERN);
 
     /**
@@ -64,6 +70,12 @@ public final class DateUtil {
         return new Date(date);
     }
 
+    /**
+     * LocalDate 转 Date。
+     *
+     * @param date 本地日期，可为空
+     * @return 系统时区内当天零点对应的 Date，入参为空时返回 null
+     */
     public static Date date(LocalDate date) {
         return date == null ? null : Date.from(date.atStartOfDay(ZoneId.systemDefault()).toInstant());
     }

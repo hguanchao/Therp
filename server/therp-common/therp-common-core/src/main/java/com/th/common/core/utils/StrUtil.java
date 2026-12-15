@@ -116,6 +116,7 @@ public final class StrUtil extends StringUtils {
      * <p>分隔符按字面量匹配（内部 quote），不含正则语义；空白入参返回空列表。
      *
      * @param str       待拆分字符串
+     * @param delimiter 分隔符（字面量）
      * @return 拆分后的非空片段列表
      */
     public static List<String> split(CharSequence str) {
