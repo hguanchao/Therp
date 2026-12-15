@@ -1,10 +1,17 @@
 <script setup lang="ts">
-import * as echarts from 'echarts'
+import * as echarts from 'echarts/core'
+import { BarChart } from 'echarts/charts'
+import { GridComponent, TooltipComponent } from 'echarts/components'
+import { CanvasRenderer } from 'echarts/renderers'
+import type { ECharts } from 'echarts/core'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { erpApi } from '@/api/erp'
 import { download } from '@/api/http'
 import { saveBlob } from '@/utils/download'
+
+// 按需注册当前页面使用的柱状图和组件，避免把完整 ECharts 打入报表页产物。
+echarts.use([BarChart, GridComponent, TooltipComponent, CanvasRenderer])
 
 type Row = Record<string, any>
 const types = [
@@ -46,7 +53,7 @@ const asyncTaskStatus = ref<number | null>(null)
 const rows = ref<Row[]>([])
 const loading = ref(false)
 const chartRef = ref<HTMLDivElement | null>(null)
-let chart: echarts.ECharts | null = null
+let chart: ECharts | null = null
 let pollTimer: number | undefined
 
 const currentType = computed(() => types.find((item) => item.value === query.reportType) ?? types[0])
@@ -69,15 +76,22 @@ function params() {
 }
 
 async function loadOptions() {
-  const [companyPage, storePage, productPage] = await Promise.all([
+  const [companyPage, storePage] = await Promise.all([
     erpApi.page<Row>('companies', { current: 1, size: 10_000 }),
     erpApi.page<Row>('stores', { current: 1, size: 10_000 }),
-    erpApi.page<Row>('products', { current: 1, size: 10_000 }),
   ])
   companies.value = companyPage.records ?? []
   stores.value = storePage.records ?? []
-  products.value = productPage.records ?? []
   query.companyId ??= companies.value[0]?.id
+}
+
+/**
+ * 商品下拉仅商品销售和门店库存报表使用，首次切换到相关报表时再加载并复用结果。
+ */
+async function loadProducts() {
+  if (products.value.length) return
+  const productPage = await erpApi.page<Row>('products', { current: 1, size: 10_000 })
+  products.value = productPage.records ?? []
 }
 
 async function load() {
@@ -102,6 +116,7 @@ function renderChart() {
     return
   }
   chart ??= echarts.init(chartRef.value)
+  // 图表只展示前 30 条，完整结果仍保留在表格中，避免大结果集拖慢交互。
   chart.setOption({
     tooltip: { trigger: 'axis' },
     xAxis: { type: 'category', data: rows.value.slice(0, 30).map((row) => String(row[currentType.value.x] ?? '')) },
@@ -133,6 +148,9 @@ async function submitAsyncExport() {
   }
 }
 
+/**
+ * 使用单条串行定时器轮询导出任务；重排前先清理旧定时器，避免重复操作叠加多个轮询链。
+ */
 function schedulePoll() {
   window.clearTimeout(pollTimer)
   pollTimer = window.setTimeout(async () => {
@@ -158,15 +176,21 @@ async function downloadAsync() {
   saveBlob(blob, `report-${asyncTaskId.value}.xlsx`)
 }
 
-function changeType() {
+async function changeType() {
   query.storeId = undefined
   query.productId = undefined
   query.category = ''
-  void load()
+  if ([2, 3].includes(query.reportType)) {
+    await loadProducts()
+  }
+  await load()
 }
 
 onMounted(async () => {
   await loadOptions()
+  if ([2, 3].includes(query.reportType)) {
+    await loadProducts()
+  }
   await load()
   window.addEventListener('resize', resize)
 })

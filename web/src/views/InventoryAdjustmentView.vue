@@ -7,6 +7,7 @@ import type { PageResult } from '@/types/api'
 type Row = Record<string, any> & { id: number }
 type Option = Record<string, any> & { id: number }
 type StockRow = {
+  productId: number
   batchId: number
   batchNo?: string
   qty: number
@@ -119,7 +120,7 @@ async function openEdit(row: Row) {
     productId: line.productId, batchId: line.batchId || undefined,
     qty: Number(line.qty), unitCost: Number(line.unitCost ?? 0), reason: line.reason ?? '', batches: [],
   }))
-  await Promise.all(form.lines.map(loadBatches))
+  await reloadAllBatches()
   editing.value = true
   dialogVisible.value = true
 }
@@ -145,8 +146,33 @@ async function loadBatches(line: AdjustLine) {
   if (line.batchManaged !== 1 && line.batchId === 0) line.batchId = undefined
 }
 
+/**
+ * 整单批量回填库存批次。
+ *
+ * <p>对明细商品 ID 去重后一次请求全部库存，再按商品分组回填；原先已选批次若不再可用则清空，
+ * 避免逐行并发查询以及仓库切换后保留失效批次。
+ */
 async function reloadAllBatches() {
-  await Promise.all(form.lines.map(loadBatches))
+  if (!form.warehouseId) return
+  const productIds = [...new Set(form.lines.map((line) => line.productId).filter((id): id is number => !!id))]
+  if (!productIds.length) return
+  const stock = await erpApi.get<StockRow[]>('inventory/adjustments/stock', {
+    warehouseId: form.warehouseId, productIds: productIds.join(','),
+  })
+  const byProduct = new Map<number, StockRow[]>()
+  for (const row of stock ?? []) {
+    const list = byProduct.get(row.productId) ?? []
+    list.push(row)
+    byProduct.set(row.productId, list)
+  }
+  for (const line of form.lines) {
+    line.batches = byProduct.get(line.productId ?? -1) ?? []
+    line.batchManaged = line.batches[0]?.batchManaged
+      ?? products.value.find((item) => item.id === line.productId)?.batchManaged
+    if (line.batchId && !line.batches.some((batch) => batch.batchId === line.batchId)) {
+      line.batchId = undefined
+    }
+  }
 }
 
 async function save() {

@@ -97,19 +97,35 @@ export const useOfflineStore = defineStore('offline', () => {
     await refresh()
   }
 
+  /**
+   * 分批同步离线销售。
+   *
+   * <p>先复制待同步队列并按 50 条拆分请求，控制单次请求体积和事务耗时；仅删除服务端确认成功的记录，
+   * 失败项继续留在 IndexedDB 等待重试，避免网络中断或部分失败造成销售数据丢失。
+   */
   async function sync(): Promise<SyncResult> {
     if (!online.value || !pending.value.length) {
       return { successCount: 0, failedCount: 0, items: [] }
     }
-    const result = await erpApi.post<SyncResult>('pos/sales/sync',
-      pending.value.map((sale) => sale.payload) as unknown as Record<string, unknown>)
-    for (const item of result.items ?? []) {
-      if (item.success) {
-        await db.sales.delete(item.clientSaleId)
+    const queue = [...pending.value]
+    const items: NonNullable<SyncResult['items']> = []
+    let successCount = 0
+    let failedCount = 0
+    for (let offset = 0; offset < queue.length; offset += 50) {
+      const chunk = queue.slice(offset, offset + 50)
+      const result = await erpApi.post<SyncResult>('pos/sales/sync',
+        chunk.map((sale) => sale.payload) as unknown as Record<string, unknown>)
+      successCount += result.successCount ?? 0
+      failedCount += result.failedCount ?? 0
+      for (const item of result.items ?? []) {
+        items.push(item)
+        if (item.success) {
+          await db.sales.delete(item.clientSaleId)
+        }
       }
     }
     await refresh()
-    return result
+    return { successCount, failedCount, items }
   }
 
   void refresh()

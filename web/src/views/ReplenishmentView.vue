@@ -7,7 +7,14 @@ import type { PageResult } from '@/types/api'
 type Row = Record<string, any> & { id: number }
 type Option = Record<string, any> & { id: number }
 type Line = { productId?: number; requestQty: number }
-type StockBatch = { batchId: number; batchNo?: string; expiryDate?: string; qty: number; batchManaged?: number }
+type StockBatch = {
+  productId: number
+  batchId: number
+  batchNo?: string
+  expiryDate?: string
+  qty: number
+  batchManaged?: number
+}
 type ShipLine = {
   requestLineId: number
   productId: number
@@ -190,17 +197,30 @@ async function openShip(row: Row) {
   shipVisible.value = true
 }
 
+/**
+ * 批量加载调拨出库可选批次。
+ *
+ * <p>所有出库行共用一个库存请求，再按商品拆分并过滤为有库存的批次；保留的已选批次必须仍然存在。
+ */
 async function loadShipBatches() {
   if (!shipWarehouseId.value) return
-  await Promise.all(shipLines.value.map(async (line) => {
-    const rows = await erpApi.get<StockBatch[]>('inventory/adjustments/stock', {
-      warehouseId: shipWarehouseId.value, productId: line.productId,
-    })
-    line.batches = (rows ?? []).filter((batch) => Number(batch.qty) > 0)
+  const productIds = [...new Set(shipLines.value.map((line) => line.productId))]
+  if (!productIds.length) return
+  const rows = await erpApi.get<StockBatch[]>('inventory/adjustments/stock', {
+    warehouseId: shipWarehouseId.value, productIds: productIds.join(','),
+  })
+  const byProduct = new Map<number, StockBatch[]>()
+  for (const row of rows ?? []) {
+    const list = byProduct.get(row.productId) ?? []
+    list.push(row)
+    byProduct.set(row.productId, list)
+  }
+  for (const line of shipLines.value) {
+    line.batches = (byProduct.get(line.productId) ?? []).filter((batch) => Number(batch.qty) > 0)
     if (line.batchId && !line.batches.some((batch) => batch.batchId === line.batchId)) {
       line.batchId = undefined
     }
-  }))
+  }
 }
 
 async function submitShip() {
