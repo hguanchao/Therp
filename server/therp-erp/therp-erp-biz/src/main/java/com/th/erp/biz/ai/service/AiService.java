@@ -111,7 +111,7 @@ public class AiService {
                 "从采购收货单中抽取供应商、送货单号、商品行、批号和效期，仅返回 JSON 对象。",
                 JsonUtil.toJson(body), List.of("supplierName", "deliveryNoteNo", "lines"),
                 fileData, contentType, fileName);
-        AiReceiptExtractVO result = JsonUtil.toBean(JsonUtil.toJson(output), AiReceiptExtractVO.class);
+        AiReceiptExtractVO result = JsonUtil.convert(output, AiReceiptExtractVO.class);
         result.setScene(ErpStatus.AiScene.RECEIPT_EXTRACT);
         result.setConfidence(BigDecimal.valueOf(0.90));
         AiSuggestion suggestion = recordSuggestion(result.getScene(),
@@ -181,7 +181,7 @@ public class AiService {
         Map<String, Object> output = aiGateway.call(
                 "根据业务单据生成会计分录建议，仅返回 JSON 对象：lines、warnings。",
                 JsonUtil.toJson(body), List.of("lines", "warnings"));
-        AiVoucherSuggestVO result = JsonUtil.toBean(JsonUtil.toJson(output), AiVoucherSuggestVO.class);
+        AiVoucherSuggestVO result = JsonUtil.convert(output, AiVoucherSuggestVO.class);
         validateVoucherLines(result);
         result.setScene(ErpStatus.AiScene.VOUCHER_SUGGEST);
         result.setConfidence(BigDecimal.valueOf(0.85));

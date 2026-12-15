@@ -26,12 +26,12 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.util.List;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.concurrent.TimeUnit;
+import tools.jackson.core.type.TypeReference;
 
 /**
  * 认证工具类
@@ -124,8 +124,8 @@ public class AuthUtil {
         claims.put("isSuper", authUser.getIsSuper());
         claims.put("roleId", authUser.getRoleId());
         claims.put("status", authUser.getStatus());
-        claims.put("permissions", JsonUtil.toBean(JsonUtil.toJson(authUser.getPermissions()),
-                new JsonUtil.TypeReference<List<Map<String, Object>>>() {
+        claims.put("permissions", JsonUtil.convert(authUser.getPermissions(),
+                new TypeReference<List<Map<String, Object>>>() {
                 }));
         claims.put("dataAll", authUser.getDataAll());
         claims.put("dataSelf", authUser.getDataSelf());
@@ -142,6 +142,14 @@ public class AuthUtil {
         return authInfo;
     }
 
+    /**
+     * 刷新 JWT 会话。
+     *
+     * <p>消费旧刷新令牌并签发新的访问/刷新令牌；仅 JWT 模式支持。
+     *
+     * @param refreshToken 刷新令牌密文
+     * @return 新的认证信息
+     */
     public static AuthInfo refresh(String refreshToken) {
         if (!properties.getMode().isJwt()) {
             throw new AuthException("当前认证模式不支持刷新令牌");
@@ -506,7 +514,7 @@ public class AuthUtil {
         Object permissions = claims.get("permissions");
         if (permissions instanceof List<?> list) {
             List<AuthPerm> parsed = list.stream()
-                    .map(item -> JsonUtil.toBean(JsonUtil.toJson(item), AuthPerm.class))
+                    .map(item -> JsonUtil.convert(item, AuthPerm.class))
                     .toList();
             authUser.setPermissions(parsed);
         }

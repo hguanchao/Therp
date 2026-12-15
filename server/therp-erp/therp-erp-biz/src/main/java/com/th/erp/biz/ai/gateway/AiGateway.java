@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.stereotype.Component;
 import org.springframework.util.MimeTypeUtils;
+import tools.jackson.core.type.TypeReference;
 
 import java.util.List;
 import java.util.Map;
@@ -95,7 +96,7 @@ public class AiGateway {
     private Map<String, Object> parseObject(String response, List<String> allowedFields) {
         try {
             var node = JsonUtil.readTree(response);
-            Map<String, Object> result = JsonUtil.toBean(node, new JsonUtil.TypeReference<>() {
+            Map<String, Object> result = JsonUtil.parseObject(node, new TypeReference<>() {
             });
             if (result == null) {
                 throw new IllegalArgumentException("empty output");

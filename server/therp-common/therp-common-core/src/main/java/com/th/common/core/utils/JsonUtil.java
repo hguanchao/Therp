@@ -2,8 +2,13 @@ package com.th.common.core.utils;
 
 import com.th.common.core.exception.UtilException;
 import lombok.extern.slf4j.Slf4j;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Jackson工具类
@@ -20,9 +25,6 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Slf4j
 public class JsonUtil {
-
-    public abstract static class TypeReference<T> extends tools.jackson.core.type.TypeReference<T> {
-    }
 
     private static ObjectMapper objectMapper;
 
@@ -61,7 +63,7 @@ public class JsonUtil {
      * @param obj 对象
      * @return Json字节数组
      */
-    public static byte[] toJsonBytes(Object obj) {
+    public static byte[] toBytes(Object obj) {
         if (obj == null) {
             return null;
         }
@@ -81,8 +83,8 @@ public class JsonUtil {
      * @param <T>   泛型
      * @return 目标对象，空字符串返回 null
      */
-    public static <T> T toBean(String json, Class<T> clazz) {
-        if (json == null || json.isBlank()) {
+    public static <T> T parseObject(String json, Class<T> clazz) {
+        if (StrUtil.isBlank(json)) {
             return null;
         }
         try {
@@ -98,15 +100,15 @@ public class JsonUtil {
      *
      * <p>{@code List<App>}、{@code Map<String, App>} 这类带泛型参数的类型 Class 表达不了
      * （类型擦除后运行时只剩 List），须用 TypeReference 声明完整类型：
-     * {@code toBean(json, new TypeReference<List<App>>() {})}。
+     * {@code parseObject(json, new TypeReference<List<App>>() {})}。
      *
      * @param json Json字符串
      * @param type 完整泛型类型
      * @param <T>  泛型
      * @return 目标对象，空字符串返回 null
      */
-    public static <T> T toBean(String json, TypeReference<T> type) {
-        if (json == null || json.isBlank()) {
+    public static <T> T parseObject(String json, TypeReference<T> type) {
+        if (StrUtil.isBlank(json)) {
             return null;
         }
         try {
@@ -118,10 +120,46 @@ public class JsonUtil {
     }
 
     /**
+     * JSON 字符串转列表。
+     *
+     * @param json  JSON 字符串
+     * @param clazz 列表元素类型
+     * @param <T>   元素类型
+     * @return 解析出的列表，空白 JSON 返回空列表
+     */
+    public static <T> List<T> parseList(String json, Class<T> clazz) {
+        if (StrUtil.isBlank(json)) {
+            return Collections.emptyList();
+        }
+        try {
+            return objectMapper.readValue(json, objectMapper.getTypeFactory()
+                    .constructCollectionType(List.class, clazz));
+        } catch (Exception e) {
+            log.error("Json deserialize failed, type={}", clazz.getName(), e);
+            throw new UtilException(e);
+        }
+    }
+
+    /**
+     * JSON 字符串转 Map。
+     *
+     * @param json JSON 字符串
+     * @return 解析出的 Map，空白 JSON 返回空 Map
+     */
+    public static Map<String, Object> parseMap(String json) {
+        if (StrUtil.isBlank(json)) {
+            return Collections.emptyMap();
+        }
+        return parseObject(json, new TypeReference<>() {
+        });
+    }
+
+
+    /**
      * 树节点转为对象
      *
      * <p>配合 {@link #getNode} 先取子树再绑定类型，例如
-     * {@code toBean(getNode(json, "data"), App.class)}；
+     * {@code parseObject(getNode(json, "data"), App.class)}；
      * 整段 Json 直接转对象时用字符串版本，少一次树构建。
      *
      * @param node  树节点
@@ -129,7 +167,7 @@ public class JsonUtil {
      * @param <T>   泛型
      * @return 目标对象，节点为空、缺失或 null 值时返回 null
      */
-    public static <T> T toBean(JsonNode node, Class<T> clazz) {
+    public static <T> T parseObject(JsonNode node, Class<T> clazz) {
         if (node == null || node.isMissingNode() || node.isNull()) {
             return null;
         }
@@ -145,14 +183,14 @@ public class JsonUtil {
      * 树节点转为泛型对象
      *
      * <p>泛型参数须用 TypeReference 声明（见字符串版本），例如
-     * {@code toBean(getNode(json, "items"), new TypeReference<List<App>>() {})}。
+     * {@code parseObject(getNode(json, "items"), new TypeReference<List<App>>() {})}。
      *
      * @param node 树节点
      * @param type 完整泛型类型
      * @param <T>  泛型
      * @return 目标对象，节点为空、缺失或 null 值时返回 null
      */
-    public static <T> T toBean(JsonNode node, TypeReference<T> type) {
+    public static <T> T parseObject(JsonNode node, TypeReference<T> type) {
         if (node == null || node.isMissingNode() || node.isNull()) {
             return null;
         }
@@ -180,35 +218,55 @@ public class JsonUtil {
             return objectMapper.readTree(json);
         } catch (Exception e) {
             // 只记长度：内容可能含敏感信息，长度够用来判断是空串、截断还是脏数据
-            log.error("Json parse failed, length={}", json.length(), e);
+            log.error("Json read failed, length={}", json.length(), e);
             throw new UtilException(e);
         }
     }
 
     /**
-     * Json字节数组转为树模型
+     * 对象转换为目标类型。
      *
-     * <p>与 {@link #toJsonBytes(Object)} 对称：机器接口（Webhook、回调）验签后直接解析
-     * 原始字节，避免先转字符串再解析引入的编码转换环节。空值与失败语义同字符串版本。
-     *
-     * @param json Json字节数组
-     * @return 根节点，空数组返回 null
+     * @param obj   源对象
+     * @param clazz 目标类型
+     * @param <T>   目标类型
+     * @return 转换结果，源对象为空时返回 null
      */
-    public static JsonNode readTree(byte[] json) {
-        if (json == null || json.length == 0) {
+    public static <T> T convert(Object obj, Class<T> clazz) {
+        if (ObjUtil.isEmpty(obj)) {
             return null;
         }
         try {
-            return objectMapper.readTree(json);
+            return objectMapper.convertValue(obj, clazz);
         } catch (Exception e) {
             // 只记长度：内容可能含敏感信息，长度够用来判断是空串、截断还是脏数据
-            log.error("Json parse failed, length={}", json.length, e);
+            log.error("Json convert failed, type={}", clazz.getName(), e);
             throw new UtilException(e);
         }
     }
 
     /**
-     * 读取 Json 字符串里指定字段的节点
+     * 对象转换为泛型目标类型。
+     *
+     * @param obj  源对象
+     * @param type 完整泛型类型
+     * @param <T>  目标类型
+     * @return 转换结果，源对象为空时返回 null
+     */
+    public static <T> T convert(Object obj, TypeReference<T> type) {
+        if (ObjUtil.isEmpty(obj)) {
+            return null;
+        }
+        try {
+            return objectMapper.convertValue(obj, type);
+        } catch (Exception e) {
+            // 只记长度：内容可能含敏感信息，长度够用来判断是空串、截断还是脏数据
+            log.error("Json convert failed, type={}", type.getType().getTypeName(), e);
+            throw new UtilException(e);
+        }
+    }
+
+    /**
+     * 读取 JSON 字符串中的字段节点。
      *
      * <p>数组与嵌套对象的入口：拿到的节点可继续 path 取值，也可交给 toBean 转成对象。
      *
@@ -221,7 +279,7 @@ public class JsonUtil {
     }
 
     /**
-     * 读取树节点里指定字段的节点
+     * 读取树节点中的字段节点。
      *
      * <p>已持有根节点时用它，避免为取字段把同一份 Json 反复解析；逐层下钻可链式书写：
      * getNode(getNode(json, "data"), "id")。

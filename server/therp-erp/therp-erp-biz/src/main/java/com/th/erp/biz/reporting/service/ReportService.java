@@ -232,7 +232,7 @@ public class ReportService {
                         .lt(RptExportTask::getCreateTime,
                                 new Date(System.currentTimeMillis() - 60000L)));
         for (RptExportTask task : pending) {
-            ReportExportTaskPayload payload = JsonUtil.toBean(task.getQueryParams(), ReportExportTaskPayload.class);
+            ReportExportTaskPayload payload = JsonUtil.parseObject(task.getQueryParams(), ReportExportTaskPayload.class);
             ReportExportDTO query = payload == null ? null : payload.getQuery();
             if (query == null) {
                 task.setStatus(ErpStatus.ReportExportStatus.FAILED);

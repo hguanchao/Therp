@@ -68,7 +68,7 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler, Ordere
      */
     public static Mono<Void> write(ServerHttpResponse response, Object message) {
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
-        DataBuffer dataBuffer = response.bufferFactory().wrap(JsonUtil.toJsonBytes(message));
+        DataBuffer dataBuffer = response.bufferFactory().wrap(JsonUtil.toBytes(message));
         return response.writeWith(Mono.just(dataBuffer));
     }
 }
