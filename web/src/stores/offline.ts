@@ -51,9 +51,8 @@ export const useOfflineStore = defineStore('offline', () => {
     if (!online.value || !pending.value.length) {
       return
     }
-    const result = await erpApi.post<{ failedCount?: number }>('pos/sales/sync', {
-      sales: pending.value.map((sale) => sale.payload),
-    })
+    const result = await erpApi.post<{ failedCount?: number }>('pos/sales/sync',
+      pending.value.map((sale) => sale.payload) as unknown as Record<string, unknown>)
     if (!result.failedCount) {
       await db.sales.clear()
       await refresh()

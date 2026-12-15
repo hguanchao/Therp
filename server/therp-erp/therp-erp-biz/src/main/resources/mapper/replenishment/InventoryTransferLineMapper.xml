@@ -36,6 +36,12 @@
           AND t.is_deleted = 0
           AND l.is_deleted = 0
         <if test="query.storeId != null"> AND t.to_store_id = #{query.storeId}</if>
+        <if test="query.allowedStoreIds != null and !query.allowedStoreIds.isEmpty()">
+            AND t.to_store_id IN
+            <foreach collection="query.allowedStoreIds" item="allowedStoreId" open="(" separator="," close=")">
+                #{allowedStoreId}
+            </foreach>
+        </if>
         <if test="query.requestId != null"> AND t.request_id = #{query.requestId}</if>
         <if test="query.productId != null"> AND l.product_id = #{query.productId}</if>
         GROUP BY t.to_store_id, l.product_id, p.code, p.name, t.id, t.transfer_no, t.request_id

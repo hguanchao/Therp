@@ -40,11 +40,21 @@ public class AuthController {
         return R.data(authService.login(body.getTenantId(), body.getAccount(), body.getPassword()));
     }
 
+    @PostMapping("/refresh")
+    @Operation(summary = "认证服务-刷新JWT令牌")
+    public R<AuthInfo> refresh(@RequestBody Map<String, String> body) {
+        String refreshToken = body.get("refreshToken");
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new AuthException("刷新令牌不能为空");
+        }
+        return R.data(AuthUtil.refresh(refreshToken));
+    }
+
     @PostMapping("/logout")
     @Operation(summary = "认证服务-退出登录")
     public R<String> logout(HttpServletRequest request) {
-        boolean isSuccess = AuthUtil.logout(request);
-        return isSuccess ? R.success("退出成功") : R.fail("退出失败");
+        AuthUtil.logout(request);
+        return R.success("退出成功");
     }
 
     @GetMapping("/{type}/captcha")

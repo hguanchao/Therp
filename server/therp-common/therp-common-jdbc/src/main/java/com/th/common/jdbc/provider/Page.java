@@ -16,11 +16,14 @@ public class Page implements Serializable {
      * @return IPage
      */
     public static <T> IPage<T> create(Query query) {
-        com.baomidou.mybatisplus.extension.plugins.pagination.Page<T> page
-                = new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(query.getCurrent(), query.getSize());
+        MpPage<T> page = new MpPage<>(query.getCurrent(), query.getSize());
         if (CollUtil.isNotEmpty(query.getOrders())){
             page.addOrder(query.getOrders());
         }
         return page;
+    }
+
+    public static <T> IPage<T> of(long current, long size) {
+        return new MpPage<>(current, size);
     }
 }

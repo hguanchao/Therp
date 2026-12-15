@@ -7,6 +7,7 @@ import com.th.common.core.utils.BeanUtil;
 import com.th.common.core.utils.ObjUtil;
 import com.th.common.core.utils.JsonUtil;
 import com.th.common.jdbc.provider.Page;
+import com.th.common.web.utils.WebUtil;
 import com.th.common.security.utils.AuthUtil;
 import com.th.erp.api.platform.entity.AuditLog;
 import com.th.erp.api.platform.dto.query.AuditLogQuery;
@@ -29,9 +30,14 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 public class AuditLogService {
 
     private final AuditLogMapper auditLogMapper;
+    private final DataScopeService dataScopeService;
 
     public IPage<AuditLogVO> pageList(AuditLogQuery query) {
+        dataScopeService.applyCompanyScope(query);
+        dataScopeService.applyStoreScope(query);
         LambdaQueryWrapper<AuditLog> wrapper = Wrappers.<AuditLog>lambdaQuery()
+                .in(query.getAllowedCompanyIds() != null, AuditLog::getCompanyId, query.getAllowedCompanyIds())
+                .in(query.getAllowedStoreIds() != null, AuditLog::getStoreId, query.getAllowedStoreIds())
                 .eq(ObjUtil.isNotEmpty(query.getCompanyId()), AuditLog::getCompanyId, query.getCompanyId())
                 .eq(ObjUtil.isNotEmpty(query.getStoreId()), AuditLog::getStoreId, query.getStoreId())
                 .eq(ObjUtil.isNotEmpty(query.getUserId()), AuditLog::getUserId, query.getUserId())
@@ -60,7 +66,7 @@ public class AuditLogService {
             auditLog.setAfterJson(toJson(after));
             HttpServletRequest request = currentRequest();
             if (request != null) {
-                auditLog.setIp(clientIp(request));
+                auditLog.setIp(WebUtil.getIp(request));
                 auditLog.setUserAgent(request.getHeader("User-Agent"));
                 auditLog.setRequestId(request.getHeader("X-Request-Id"));
             }
@@ -81,11 +87,4 @@ public class AuditLogService {
         return null;
     }
 
-    private String clientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
-    }
 }

@@ -20,6 +20,7 @@ import com.th.erp.biz.finance.mapper.FinRuleMapper;
 import com.th.erp.biz.finance.mapper.FinVoucherLineMapper;
 import com.th.erp.biz.finance.service.IFinAccountService;
 import com.th.erp.biz.finance.wrapper.FinAccountWrapper;
+import com.th.erp.biz.platform.service.DataScopeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,15 +37,18 @@ public class FinAccountServiceImpl extends ServiceImpl<FinAccountMapper, FinAcco
 
     private final FinRuleMapper ruleMapper;
     private final FinVoucherLineMapper voucherLineMapper;
+    private final DataScopeService dataScopeService;
 
     @Override
     public IPage<FinAccountVO> pageList(FinAccountQuery query) {
+        dataScopeService.applyCompanyScope(query);
         FinAccountWrapper wrapper = FinAccountWrapper.build();
         return wrapper.pageVo(page(Page.create(query), wrapper.lambda(query)));
     }
 
     @Override
     public List<FinAccountVO> listByCompany(Long companyId) {
+        dataScopeService.requireCompanyContext(companyId);
         return FinAccountWrapper.build().listVo(list(Wrappers.<FinAccount>lambdaQuery()
                 .eq(FinAccount::getCompanyId, companyId)
                 .orderByAsc(FinAccount::getCode)));
@@ -53,6 +57,7 @@ public class FinAccountServiceImpl extends ServiceImpl<FinAccountMapper, FinAcco
     @Override
     @Transactional(rollbackFor = Exception.class)
     public FinAccountVO save(FinAccountDTO body) {
+        dataScopeService.requireCompany(body.getCompanyId());
         long count = count(Wrappers.<FinAccount>lambdaQuery()
                 .eq(FinAccount::getCompanyId, body.getCompanyId())
                 .eq(FinAccount::getCode, body.getCode())
@@ -77,6 +82,7 @@ public class FinAccountServiceImpl extends ServiceImpl<FinAccountMapper, FinAcco
         if (CollUtil.isEmpty(ids)) {
             throw new ServiceException("请选择要删除的会计科目");
         }
+        listByIds(ids).forEach(account -> dataScopeService.requireCompany(account.getCompanyId()));
         long ruleCount = ruleMapper.selectCount(Wrappers.<FinRule>lambdaQuery()
                 .and(w -> w.in(FinRule::getDebitAccountId, ids).or().in(FinRule::getCreditAccountId, ids)));
         if (ruleCount > 0) {

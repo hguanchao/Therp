@@ -2,6 +2,7 @@ package com.th.erp.biz.replenishment.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.th.common.core.http.R;
+import com.th.common.cache.annotation.Idempotent;
 import com.th.common.security.annotation.PreAuthorize;
 import com.th.erp.api.replenishment.dto.StoreReceiptDTO;
 import com.th.erp.api.replenishment.dto.query.StoreReceiptQuery;
@@ -61,6 +62,7 @@ public class StoreReceiptController {
 
     @PostMapping("/{id}/confirm")
     @PreAuthorize("replenishment:receipt:confirm")
+    @Idempotent(key = "#id", ttl = 300, message = "该门店收货单正在确认或已提交")
     @Operation(summary = "门店收货-确认收货")
     public R<StoreReceiptVO> confirm(@PathVariable Long id) {
         return R.data(service.confirm(id));

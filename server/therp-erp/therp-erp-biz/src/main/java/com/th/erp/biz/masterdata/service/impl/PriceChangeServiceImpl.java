@@ -18,6 +18,7 @@ import com.th.erp.biz.masterdata.service.IPriceChangeService;
 import com.th.erp.biz.masterdata.service.IStoreProductService;
 import com.th.erp.biz.masterdata.wrapper.PriceChangeWrapper;
 import com.th.erp.biz.platform.service.AuditLogService;
+import com.th.erp.biz.platform.service.DataScopeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,9 +40,11 @@ public class PriceChangeServiceImpl extends ServiceImpl<PriceChangeMapper, Price
 
     private final IStoreProductService storeProductService;
     private final AuditLogService auditLogService;
+    private final DataScopeService dataScopeService;
 
     @Override
     public IPage<PriceChangeVO> pageList(PriceChangeQuery query) {
+        dataScopeService.applyStoreScope(query);
         PriceChangeWrapper wrapper = PriceChangeWrapper.build();
         return wrapper.pageVo(page(Page.create(query), wrapper.lambda(query)));
     }
@@ -52,6 +55,7 @@ public class PriceChangeServiceImpl extends ServiceImpl<PriceChangeMapper, Price
         if (change == null) {
             throw new ServiceException("调价申请不存在");
         }
+        dataScopeService.requireStore(change.getStoreId());
         return BeanUtil.copy(change, PriceChangeVO.class);
     }
 
@@ -62,6 +66,7 @@ public class PriceChangeServiceImpl extends ServiceImpl<PriceChangeMapper, Price
         if (storeProduct == null || !Integer.valueOf(1).equals(storeProduct.getStatus())) {
             throw new ServiceException("门店商品不存在或已停用");
         }
+        dataScopeService.requireStore(storeProduct.getStoreId());
         long active = count(Wrappers.<PriceChange>lambdaQuery()
                 .eq(PriceChange::getStoreProductId, storeProduct.getId())
                 .in(PriceChange::getStatus, ACTIVE_STATUS)
@@ -106,6 +111,7 @@ public class PriceChangeServiceImpl extends ServiceImpl<PriceChangeMapper, Price
     @Transactional(rollbackFor = Exception.class)
     public PriceChangeVO submit(Long id) {
         PriceChange change = requireForUpdate(id);
+        dataScopeService.requireStore(change.getStoreId());
         if (change.getStatus() == ErpStatus.PriceChange.SUBMITTED) {
             return detail(id);
         }
@@ -124,6 +130,7 @@ public class PriceChangeServiceImpl extends ServiceImpl<PriceChangeMapper, Price
     @Transactional(rollbackFor = Exception.class)
     public PriceChangeVO approve(Long id) {
         PriceChange change = requireForUpdate(id);
+        dataScopeService.requireStore(change.getStoreId());
         if (change.getStatus() == ErpStatus.PriceChange.APPROVED) {
             return detail(id);
         }
@@ -146,6 +153,7 @@ public class PriceChangeServiceImpl extends ServiceImpl<PriceChangeMapper, Price
     @Transactional(rollbackFor = Exception.class)
     public PriceChangeVO reject(Long id) {
         PriceChange change = requireForUpdate(id);
+        dataScopeService.requireStore(change.getStoreId());
         if (change.getStatus() == ErpStatus.PriceChange.REJECTED) {
             return detail(id);
         }
@@ -165,6 +173,7 @@ public class PriceChangeServiceImpl extends ServiceImpl<PriceChangeMapper, Price
     @Transactional(rollbackFor = Exception.class)
     public PriceChangeVO cancel(Long id) {
         PriceChange change = requireForUpdate(id);
+        dataScopeService.requireStore(change.getStoreId());
         if (change.getStatus() == ErpStatus.PriceChange.CANCELLED) {
             return detail(id);
         }

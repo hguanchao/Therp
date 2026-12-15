@@ -3,6 +3,7 @@ package com.th.erp.biz.masterdata.wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.th.common.core.utils.BeanUtil;
+import com.th.common.core.utils.CollUtil;
 import com.th.common.core.utils.ObjUtil;
 import com.th.common.core.utils.StrUtil;
 import com.th.common.jdbc.base.BaseEntityWrapper;
@@ -32,6 +33,8 @@ public class WarehouseWrapper extends BaseEntityWrapper<Warehouse, WarehouseVO> 
         Integer warehouseType = query.getWarehouseType();
         Integer status = query.getStatus();
         return Wrappers.<Warehouse>lambdaQuery()
+                .in(CollUtil.isNotEmpty(query.getAllowedCompanyIds()),
+                        Warehouse::getCompanyId, query.getAllowedCompanyIds())
                 .eq(ObjUtil.isNotEmpty(companyId), Warehouse::getCompanyId, companyId)
                 .eq(ObjUtil.isNotEmpty(storeId), Warehouse::getStoreId, storeId)
                 .like(StrUtil.isNotBlank(code), Warehouse::getCode, code)

@@ -34,4 +34,6 @@ public interface PosSaleMapper extends BaseMapper<PosSale> {
     int bindDaily(@Param("query") SaleQuery query);
 
     int unbindDaily(@Param("dailyId") Long dailyId);
+
+    int insertIgnoreDuplicate(@Param("sale") PosSale sale);
 }

@@ -3,6 +3,7 @@ package com.th.erp.biz.masterdata.wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.th.common.core.utils.BeanUtil;
+import com.th.common.core.utils.CollUtil;
 import com.th.common.core.utils.ObjUtil;
 import com.th.common.core.utils.StrUtil;
 import com.th.common.jdbc.base.BaseEntityWrapper;
@@ -29,6 +30,8 @@ public class CompanyWrapper extends BaseEntityWrapper<Company, CompanyVO> {
         String name = query.getName();
         Integer status = query.getStatus();
         return Wrappers.<Company>lambdaQuery()
+                .in(CollUtil.isNotEmpty(query.getAllowedCompanyIds()),
+                        Company::getId, query.getAllowedCompanyIds())
                 .like(StrUtil.isNotBlank(code), Company::getCode, code)
                 .like(StrUtil.isNotBlank(name), Company::getName, name)
                 .eq(ObjUtil.isNotEmpty(status), Company::getStatus, status)

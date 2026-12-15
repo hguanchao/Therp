@@ -1,12 +1,11 @@
 package com.th.common.jdbc.base;
 
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
-
 import java.util.List;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-public interface IService<T> extends com.baomidou.mybatisplus.spring.service.IService<T> {
+public interface IService<T> extends MpIService<T> {
 
     /**
      * 根据查询条件获取数据列表

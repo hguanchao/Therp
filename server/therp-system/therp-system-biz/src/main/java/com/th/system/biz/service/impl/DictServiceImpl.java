@@ -18,8 +18,6 @@ import com.th.system.api.vo.tree.DictTree;
 import com.th.system.biz.mapper.DictMapper;
 import com.th.system.biz.service.IDictService;
 import com.th.system.biz.wrapper.DictWrapper;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,8 +28,6 @@ import static com.th.common.core.constant.SysConst.TOP_PARENT_ID;
 @Service
 public class DictServiceImpl extends ServiceImpl<DictMapper, Dict> implements IDictService {
     @Override
-    @Cacheable(cacheNames = "dictTree",
-            key = "#body == null ? 'all' : T(com.th.common.core.utils.JsonUtil).toJson(#body)")
     public List<DictTree> treeList(DictQuery body) {
         List<Dict> list = list(DictWrapper.build().lambda(body));
         List<DictTree> dictList = BeanUtil.copy(list, DictTree.class);
@@ -57,7 +53,6 @@ public class DictServiceImpl extends ServiceImpl<DictMapper, Dict> implements ID
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    @CacheEvict(cacheNames = "dictTree", allEntries = true)
     public boolean save(DictDTO body) {
         Dict dict = BeanUtil.copy(body, Dict.class);
         // 根分组把 parentId 归一为 0，0 不是真实字典id不能拿去查库
@@ -90,7 +85,6 @@ public class DictServiceImpl extends ServiceImpl<DictMapper, Dict> implements ID
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    @CacheEvict(cacheNames = "dictTree", allEntries = true)
     public boolean deleted(List<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             throw new ServiceException("请选择要删除的字典");

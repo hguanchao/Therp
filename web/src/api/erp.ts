@@ -24,7 +24,7 @@ export const erpApi = {
   action<T>(resource: string, id: number | string, action: string, body?: Body): Promise<T> {
     return request({ url: `/therp-erp/${resource}/${id}/${action}`, method: 'post', data: body ?? {} })
   },
-  post<T>(url: string, body?: Body): Promise<T> {
+  post<T>(url: string, body?: unknown): Promise<T> {
     return request({ url: `/therp-erp/${url}`, method: 'post', data: body ?? {} })
   },
   get<T>(url: string, params?: Query): Promise<T> {
@@ -77,5 +77,8 @@ export const authApi = {
   },
   logout(): Promise<string> {
     return request({ url: '/therp-auth/logout', method: 'post' })
+  },
+  refresh<T>(refreshToken: string): Promise<T> {
+    return request({ url: '/therp-auth/refresh', method: 'post', data: { refreshToken } })
   },
 }

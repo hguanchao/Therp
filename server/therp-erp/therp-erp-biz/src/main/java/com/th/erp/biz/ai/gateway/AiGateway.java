@@ -5,17 +5,19 @@ import com.th.common.core.utils.JsonUtil;
 import com.th.common.core.utils.StrUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.content.Media;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.stereotype.Component;
+import org.springframework.util.MimeTypeUtils;
 
 import java.util.List;
 import java.util.Map;
 import java.net.http.HttpTimeoutException;
 import java.util.concurrent.TimeoutException;
-import tools.jackson.core.type.TypeReference;
-
 /**
  * Spring AI 模型网关
  *
@@ -42,16 +44,30 @@ public class AiGateway {
     }
 
     public Map<String, Object> call(String systemPrompt, String userPrompt, List<String> allowedFields) {
+        return call(systemPrompt, userPrompt, allowedFields, null, null, null);
+    }
+
+    public Map<String, Object> call(String systemPrompt, String userPrompt, List<String> allowedFields,
+                                    byte[] fileData, String contentType, String fileName) {
         if (!isConfigured()) {
             throw new ServiceException(AI_NOT_CONFIGURED, "AI 模型未配置或已关闭，请手工完成当前操作");
         }
         String response;
         try {
-            response = chatClient.prompt()
-                    .system(systemPrompt)
-                    .user(userPrompt)
-                    .call()
-                    .content();
+            var request = chatClient.prompt().system(systemPrompt);
+            if (fileData == null || fileData.length == 0) {
+                request = request.user(userPrompt);
+            } else {
+                Media media = new Media(MimeTypeUtils.parseMimeType(contentType),
+                        new ByteArrayResource(fileData) {
+                            @Override
+                            public String getFilename() {
+                                return fileName;
+                            }
+                        });
+                request = request.messages(UserMessage.builder().text(userPrompt).media(media).build());
+            }
+            response = request.call().content();
         } catch (Exception e) {
             if (isTimeout(e)) {
                 throw new ServiceException(AI_TIMEOUT, "AI 调用超时，请手工完成当前操作");
@@ -79,7 +95,7 @@ public class AiGateway {
     private Map<String, Object> parseObject(String response, List<String> allowedFields) {
         try {
             var node = JsonUtil.readTree(response);
-            Map<String, Object> result = JsonUtil.toBean(node, new TypeReference<>() {
+            Map<String, Object> result = JsonUtil.toBean(node, new JsonUtil.TypeReference<>() {
             });
             if (result == null) {
                 throw new IllegalArgumentException("empty output");

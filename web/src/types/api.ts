@@ -2,6 +2,7 @@ export interface ApiResult<T> {
   code: number
   data: T
   msg: string
+  traceId?: string
 }
 
 export interface PageResult<T> {
@@ -31,9 +32,13 @@ export interface AuthInfo {
   nickname?: string
   avatar?: string
   isSuper?: number
+  roleId?: string
+  tokenType?: 'UUID' | 'JWT'
   tokenHeader: string
   tokenPrefix: string
   accessToken: string
+  refreshToken?: string | null
+  dataDeptIds?: number[]
   permissions: AuthPerm[]
 }
 

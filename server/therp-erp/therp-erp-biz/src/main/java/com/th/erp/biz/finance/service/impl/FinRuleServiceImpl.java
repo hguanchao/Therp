@@ -17,6 +17,7 @@ import com.th.erp.biz.finance.mapper.FinAccountMapper;
 import com.th.erp.biz.finance.mapper.FinRuleMapper;
 import com.th.erp.biz.finance.service.IFinRuleService;
 import com.th.erp.biz.finance.wrapper.FinRuleWrapper;
+import com.th.erp.biz.platform.service.DataScopeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,9 +32,11 @@ import java.util.List;
 public class FinRuleServiceImpl extends ServiceImpl<FinRuleMapper, FinRule> implements IFinRuleService {
 
     private final FinAccountMapper accountMapper;
+    private final DataScopeService dataScopeService;
 
     @Override
     public IPage<FinRuleVO> pageList(FinRuleQuery query) {
+        dataScopeService.applyCompanyScope(query);
         FinRuleWrapper wrapper = FinRuleWrapper.build();
         return wrapper.pageVo(page(Page.create(query), wrapper.lambda(query)));
     }
@@ -41,6 +44,7 @@ public class FinRuleServiceImpl extends ServiceImpl<FinRuleMapper, FinRule> impl
     @Override
     @Transactional(rollbackFor = Exception.class)
     public FinRuleVO save(FinRuleDTO body) {
+        dataScopeService.requireCompany(body.getCompanyId());
         if (body.getDebitAccountId().equals(body.getCreditAccountId())) {
             throw new ServiceException("借方科目和贷方科目不能相同");
         }
@@ -75,6 +79,7 @@ public class FinRuleServiceImpl extends ServiceImpl<FinRuleMapper, FinRule> impl
         if (CollUtil.isEmpty(ids)) {
             throw new ServiceException("请选择要删除的记账规则");
         }
+        listByIds(ids).forEach(rule -> dataScopeService.requireCompany(rule.getCompanyId()));
         return removeByIds(ids);
     }
 }

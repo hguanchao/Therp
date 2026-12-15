@@ -22,4 +22,5 @@ public class AiReportQueryVO {
     private List<Map<String, Object>> rows = new ArrayList<>();
     private String summary;
     private Boolean truncated;
+    private String scopeNote;
 }

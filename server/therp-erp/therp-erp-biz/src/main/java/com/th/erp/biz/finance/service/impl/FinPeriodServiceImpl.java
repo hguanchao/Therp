@@ -1,6 +1,7 @@
 package com.th.erp.biz.finance.service.impl;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.th.common.core.exception.ServiceException;
 import com.th.common.core.utils.BeanUtil;
@@ -17,8 +18,8 @@ import com.th.erp.biz.finance.mapper.FinPeriodMapper;
 import com.th.erp.biz.finance.mapper.FinVoucherMapper;
 import com.th.erp.biz.finance.service.IFinPeriodService;
 import com.th.erp.biz.finance.wrapper.FinPeriodWrapper;
+import com.th.erp.biz.platform.service.DataScopeService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,9 +33,11 @@ import java.util.Date;
 public class FinPeriodServiceImpl extends ServiceImpl<FinPeriodMapper, FinPeriod> implements IFinPeriodService {
 
     private final FinVoucherMapper voucherMapper;
+    private final DataScopeService dataScopeService;
 
     @Override
     public IPage<FinPeriodVO> pageList(FinPeriodQuery query) {
+        dataScopeService.applyCompanyScope(query);
         FinPeriodWrapper wrapper = FinPeriodWrapper.build();
         return wrapper.pageVo(page(Page.create(query), wrapper.lambda(query)));
     }
@@ -42,17 +45,21 @@ public class FinPeriodServiceImpl extends ServiceImpl<FinPeriodMapper, FinPeriod
     @Override
     @Transactional(rollbackFor = Exception.class)
     public FinPeriodVO open(Long companyId, String period) {
+        dataScopeService.requireCompany(companyId);
         validatePeriod(period);
         FinPeriod entity = find(companyId, period);
         if (entity == null) {
             entity = new FinPeriod();
+            entity.setId(IdWorker.getId());
             entity.setCompanyId(companyId);
             entity.setPeriod(period);
             entity.setStatus(ErpStatus.FinancePeriod.OPEN);
-            try {
-                save(entity);
-            } catch (DuplicateKeyException e) {
-                entity = find(companyId, period);
+            entity.setCreateUser(AuthUtil.getUserId());
+            entity.setUpdateUser(AuthUtil.getUserId());
+            getBaseMapper().insertIfAbsent(entity);
+            entity = find(companyId, period);
+            if (entity == null) {
+                throw new ServiceException("会计期间创建失败");
             }
         } else if (entity.getStatus() == ErpStatus.FinancePeriod.CLOSED) {
             throw new ServiceException("会计期间已关闭，不能重复打开");
@@ -63,6 +70,7 @@ public class FinPeriodServiceImpl extends ServiceImpl<FinPeriodMapper, FinPeriod
     @Override
     @Transactional(rollbackFor = Exception.class)
     public FinPeriodVO close(Long companyId, String period) {
+        dataScopeService.requireCompany(companyId);
         validatePeriod(period);
         FinPeriod entity = find(companyId, period);
         if (entity == null) {

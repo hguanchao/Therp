@@ -5,8 +5,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.slf4j.MDC;
 
 import java.io.Serializable;
+import java.util.UUID;
 
 /**
  * 统一API响应结果封装
@@ -16,6 +18,8 @@ import java.io.Serializable;
 @Tag(name = "返回信息")
 public class R<T> implements Serializable {
     public static final String NO_DATA = "暂无数据";
+    public static final String TRACE_ID_HEADER = "X-Request-Id";
+    public static final String TRACE_ID_MDC_KEY = "traceId";
 
     @Schema(description = "状态码")
     private int code;
@@ -25,6 +29,9 @@ public class R<T> implements Serializable {
 
     @Schema(description = "返回消息")
     private String msg;
+
+    @Schema(description = "链路追踪ID")
+    private String traceId;
 
     private R(HttpStatus httpStatus) {
         this(httpStatus, null, httpStatus.getMessage());
@@ -46,6 +53,14 @@ public class R<T> implements Serializable {
         this.code = code;
         this.data = data;
         this.msg = msg;
+        this.traceId = currentTraceId();
+    }
+
+    private static String currentTraceId() {
+        String traceId = MDC.get(TRACE_ID_MDC_KEY);
+        return traceId == null || traceId.isBlank()
+                ? UUID.randomUUID().toString().replace("-", "")
+                : traceId;
     }
 
     /**

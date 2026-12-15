@@ -7,6 +7,7 @@ import com.th.common.core.exception.ServiceException;
 import com.th.common.core.utils.CryptoUtil;
 import com.th.common.core.utils.JsonUtil;
 import com.th.common.core.utils.StrUtil;
+import com.th.common.web.utils.WebUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -84,7 +85,7 @@ public class IdempotentAspect {
     }
 
     /**
-     * 当前客户端身份：优先令牌，其次代理链首个地址
+     * 当前客户端身份：不信任客户端可伪造的代理头，直接使用远端地址
      *
      * @return 可用于幂等键隔离的客户端标识
      */
@@ -94,15 +95,7 @@ public class IdempotentAspect {
             return "unknown";
         }
         HttpServletRequest request = servletAttributes.getRequest();
-        String token = request.getHeader("Authorization");
-        if (StrUtil.isNotBlank(token)) {
-            return token;
-        }
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (StrUtil.isNotBlank(forwarded)) {
-            return forwarded.split(",")[0].trim();
-        }
-        return StrUtil.toStr(request.getRemoteAddr());
+        return StrUtil.toStr(WebUtil.getIp(request));
     }
 
     /**

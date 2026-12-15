@@ -11,4 +11,6 @@ public class AiReceiptExtractDTO {
 
     @NotNull(message = "采购订单不能为空")
     private Long purchaseOrderId;
+
+    private String documentName;
 }

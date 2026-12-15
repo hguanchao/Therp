@@ -28,10 +28,9 @@ import com.th.erp.biz.masterdata.service.IStoreService;
 import com.th.erp.biz.masterdata.service.IWarehouseService;
 import com.th.erp.biz.masterdata.wrapper.WarehouseWrapper;
 import com.th.erp.biz.platform.service.AuditLogService;
+import com.th.erp.biz.platform.service.DataScopeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -46,23 +45,24 @@ public class WarehouseServiceImpl extends ServiceImpl<WarehouseMapper, Warehouse
     private final ICompanyService companyService;
     private final IStoreService storeService;
     private final AuditLogService auditLogService;
+    private final DataScopeService dataScopeService;
     private final InventoryBalanceMapper inventoryBalanceMapper;
     private final PurchaseOrderMapper purchaseOrderMapper;
     private final PurchaseReceiptMapper purchaseReceiptMapper;
     private final InventoryTransferMapper inventoryTransferMapper;
 
     @Override
-    @Cacheable(cacheNames = "erp:masterdata:warehouse:page", key = "T(com.th.common.security.utils.AuthUtil).getUserId() + ':' + #body.toString()")
     public IPage<WarehouseVO> pageList(WarehouseQuery body) {
+        dataScopeService.applyCompanyScope(body);
         WarehouseWrapper wrapper = WarehouseWrapper.build();
         IPage<Warehouse> pages = page(Page.create(body), wrapper.lambda(body));
         return wrapper.pageVo(pages);
     }
 
     @Override
-    @CacheEvict(cacheNames = "erp:masterdata:warehouse:page", allEntries = true)
     @Transactional(rollbackFor = Exception.class)
     public boolean save(WarehouseDTO body) {
+        dataScopeService.requireCompany(body.getCompanyId());
         if (companyService.getById(body.getCompanyId()) == null) {
             throw new ServiceException("所属公司不存在");
         }
@@ -108,12 +108,12 @@ public class WarehouseServiceImpl extends ServiceImpl<WarehouseMapper, Warehouse
     }
 
     @Override
-    @CacheEvict(cacheNames = "erp:masterdata:warehouse:page", allEntries = true)
     @Transactional(rollbackFor = Exception.class)
     public boolean deleted(List<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             throw new ServiceException("请选择要删除的仓库");
         }
+        listByIds(ids).forEach(warehouse -> dataScopeService.requireCompany(warehouse.getCompanyId()));
         for (Long id : ids) {
             if (inventoryBalanceMapper.countByWarehouseId(id) > IntConst.ZERO) {
                 throw new ServiceException("仓库存在库存记录，不能删除");

@@ -7,6 +7,8 @@ import com.th.common.core.exception.ServiceException;
 import com.th.common.core.utils.BeanUtil;
 import com.th.common.core.utils.CollUtil;
 import com.th.common.core.utils.ObjUtil;
+import com.th.common.security.model.AuthUser;
+import com.th.common.security.utils.AuthUtil;
 import com.th.common.jdbc.base.ServiceImpl;
 import com.th.common.jdbc.provider.Page;
 import com.th.erp.api.common.constant.ErpStatus;
@@ -23,13 +25,13 @@ import com.th.erp.biz.masterdata.mapper.WarehouseMapper;
 import com.th.erp.biz.masterdata.service.ICompanyService;
 import com.th.erp.biz.masterdata.wrapper.CompanyWrapper;
 import com.th.erp.biz.platform.service.AuditLogService;
+import com.th.erp.biz.platform.service.DataScopeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * 公司管理服务实现
@@ -40,21 +42,31 @@ public class CompanyServiceImpl extends ServiceImpl<CompanyMapper, Company> impl
 
     private final IFinAccountService finAccountService;
     private final AuditLogService auditLogService;
+    private final DataScopeService dataScopeService;
     private final StoreMapper storeMapper;
     private final WarehouseMapper warehouseMapper;
 
     @Override
-    @Cacheable(cacheNames = "erp:masterdata:company:page", key = "T(com.th.common.security.utils.AuthUtil).getUserId() + ':' + #body.toString()")
     public IPage<CompanyVO> pageList(CompanyQuery body) {
+        AuthUser user = AuthUtil.getUser();
+        if (!dataScopeService.isUnrestricted(user)) {
+            Set<Long> companyIds = dataScopeService.accessibleCompanyIds(user);
+            if (companyIds.isEmpty()) {
+                return Page.of(body.getCurrent(), body.getSize());
+            }
+            body.setAllowedCompanyIds(companyIds);
+        }
         CompanyWrapper wrapper = CompanyWrapper.build();
         IPage<Company> pages = page(Page.create(body), wrapper.lambda(body));
         return wrapper.pageVo(pages);
     }
 
     @Override
-    @CacheEvict(cacheNames = "erp:masterdata:company:page", allEntries = true)
     @Transactional(rollbackFor = Exception.class)
     public boolean save(CompanyDTO body) {
+        if (ObjUtil.isNotEmpty(body.getId())) {
+            dataScopeService.requireCompany(body.getId());
+        }
         Company company = BeanUtil.copy(body, Company.class);
         long count = count(Wrappers.<Company>lambdaQuery()
                 .eq(Company::getCode, company.getCode())
@@ -77,13 +89,13 @@ public class CompanyServiceImpl extends ServiceImpl<CompanyMapper, Company> impl
     }
 
     @Override
-    @CacheEvict(cacheNames = "erp:masterdata:company:page", allEntries = true)
     @Transactional(rollbackFor = Exception.class)
     public boolean deleted(List<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             throw new ServiceException("请选择要删除的公司");
         }
         for (Long id : ids) {
+            dataScopeService.requireCompany(id);
             if (storeMapper.selectCount(Wrappers.<Store>lambdaQuery()
                     .eq(Store::getCompanyId, id)) > IntConst.ZERO) {
                 throw new ServiceException("公司下存在门店，不能删除");

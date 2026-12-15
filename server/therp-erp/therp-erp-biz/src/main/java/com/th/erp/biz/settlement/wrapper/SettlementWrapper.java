@@ -3,6 +3,7 @@ package com.th.erp.biz.settlement.wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.th.common.core.utils.BeanUtil;
+import com.th.common.core.utils.CollUtil;
 import com.th.common.core.utils.ObjUtil;
 import com.th.common.jdbc.base.BaseEntityWrapper;
 import com.th.erp.api.settlement.dto.query.SettlementQuery;
@@ -25,6 +26,8 @@ public class SettlementWrapper extends BaseEntityWrapper<DailySettlement, DailyS
 
     public LambdaQueryWrapper<DailySettlement> lambda(SettlementQuery query) {
         return Wrappers.<DailySettlement>lambdaQuery()
+                .in(CollUtil.isNotEmpty(query.getAllowedStoreIds()),
+                        DailySettlement::getStoreId, query.getAllowedStoreIds())
                 .eq(ObjUtil.isNotEmpty(query.getCompanyId()), DailySettlement::getCompanyId, query.getCompanyId())
                 .eq(ObjUtil.isNotEmpty(query.getStoreId()), DailySettlement::getStoreId, query.getStoreId())
                 .eq(ObjUtil.isNotEmpty(query.getStatus()), DailySettlement::getStatus, query.getStatus())

@@ -3,6 +3,7 @@ package com.th.erp.biz.masterdata.wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.th.common.core.utils.BeanUtil;
+import com.th.common.core.utils.CollUtil;
 import com.th.common.core.utils.ObjUtil;
 import com.th.common.jdbc.base.BaseEntityWrapper;
 import com.th.erp.api.masterdata.dto.query.PriceChangeQuery;
@@ -25,6 +26,8 @@ public class PriceChangeWrapper extends BaseEntityWrapper<PriceChange, PriceChan
 
     public LambdaQueryWrapper<PriceChange> lambda(PriceChangeQuery query) {
         return Wrappers.<PriceChange>lambdaQuery()
+                .in(CollUtil.isNotEmpty(query.getAllowedStoreIds()),
+                        PriceChange::getStoreId, query.getAllowedStoreIds())
                 .eq(ObjUtil.isNotEmpty(query.getCompanyId()), PriceChange::getCompanyId, query.getCompanyId())
                 .eq(ObjUtil.isNotEmpty(query.getStoreId()), PriceChange::getStoreId, query.getStoreId())
                 .eq(ObjUtil.isNotEmpty(query.getProductId()), PriceChange::getProductId, query.getProductId())

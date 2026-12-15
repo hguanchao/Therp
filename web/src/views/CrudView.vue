@@ -3,6 +3,7 @@ import { computed, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { erpApi } from '@/api/erp'
+import { request } from '@/api/http'
 import { saveBlob } from '@/utils/download'
 import type { PageResult } from '@/types/api'
 
@@ -10,6 +11,11 @@ type Row = Record<string, unknown> & { id?: number }
 const route = useRoute()
 const resource = computed(() => String(route.meta.resource ?? ''))
 const exportable = computed(() => ['purchase-orders', 'purchase-receipts', 'store-receipts'].includes(resource.value))
+const importable = computed(() => ({
+  products: 'products',
+  suppliers: 'suppliers',
+  'store-products': 'store-products',
+}[resource.value]))
 const rows = ref<Row[]>([])
 const total = ref(0)
 const query = reactive({ current: 1, size: 20, keyword: '' })
@@ -61,6 +67,30 @@ async function exportExcel() {
   saveBlob(blob, `${resource.value}.xlsx`)
 }
 
+async function importExcel(options: { raw: File }) {
+  if (!options.raw.name.toLowerCase().endsWith('.xlsx')) {
+    ElMessage.warning('请选择 xlsx 模板文件')
+    return
+  }
+  const form = new FormData()
+  form.append('file', options.raw)
+  try {
+    const result = await request({
+      url: `/therp-erp/masterdata/import/${importable.value}`,
+      method: 'post',
+      data: form,
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }) as { success: number; failed: number; errors: { row: number; message: string }[] }
+    ElMessage.success(`导入成功 ${result.success} 行，失败 ${result.failed} 行`)
+    if (result.errors?.length) {
+      console.warn('导入错误行', result.errors)
+    }
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '导入失败')
+  }
+  await load()
+}
+
 void load()
 </script>
 
@@ -69,6 +99,9 @@ void load()
     <div class="page-header">
       <h3>{{ route.meta.title }}</h3>
       <el-button v-if="exportable" @click="exportExcel">导出 xlsx</el-button>
+      <el-upload v-if="importable" :auto-upload="false" :limit="1" accept=".xlsx" :show-file-list="false" @change="importExcel">
+        <el-button v-permission="String(route.meta.permission ?? '') + ':save'">导入 xlsx</el-button>
+      </el-upload>
       <el-button v-permission="String(route.meta.permission ?? '') + ':save'" type="primary" @click="openCreate">新增</el-button>
     </div>
     <div class="toolbar">

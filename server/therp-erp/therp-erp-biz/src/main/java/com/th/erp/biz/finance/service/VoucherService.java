@@ -1,6 +1,7 @@
 package com.th.erp.biz.finance.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.th.common.core.exception.ServiceException;
 import com.th.common.core.utils.DateUtil;
 import com.th.common.security.utils.AuthUtil;
@@ -17,7 +18,6 @@ import com.th.erp.biz.finance.mapper.FinVoucherMapper;
 import com.th.erp.biz.finance.model.VoucherLineSpec;
 import com.th.erp.biz.platform.service.SequenceService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -186,17 +186,20 @@ public class VoucherService {
             return finPeriod;
         }
         FinPeriod created = new FinPeriod();
+        created.setId(IdWorker.getId());
         created.setCompanyId(companyId);
         created.setPeriod(period);
         created.setStatus(ErpStatus.FinancePeriod.OPEN);
-        try {
-            periodMapper.insert(created);
-            return created;
-        } catch (DuplicateKeyException e) {
-            return periodMapper.selectOne(Wrappers.<FinPeriod>lambdaQuery()
-                    .eq(FinPeriod::getCompanyId, companyId)
-                    .eq(FinPeriod::getPeriod, period)
-                    .last("LIMIT 1"));
+        created.setCreateUser(AuthUtil.getUserId());
+        created.setUpdateUser(AuthUtil.getUserId());
+        periodMapper.insertIfAbsent(created);
+        FinPeriod saved = periodMapper.selectOne(Wrappers.<FinPeriod>lambdaQuery()
+                .eq(FinPeriod::getCompanyId, companyId)
+                .eq(FinPeriod::getPeriod, period)
+                .last("LIMIT 1"));
+        if (saved == null) {
+            throw new ServiceException("会计期间创建失败");
         }
+        return saved;
     }
 }

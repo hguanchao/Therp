@@ -3,6 +3,7 @@ package com.th.erp.biz.finance.wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.th.common.core.utils.BeanUtil;
+import com.th.common.core.utils.CollUtil;
 import com.th.common.core.utils.ObjUtil;
 import com.th.common.jdbc.base.BaseEntityWrapper;
 import com.th.erp.api.finance.dto.query.FinRuleQuery;
@@ -25,6 +26,8 @@ public class FinRuleWrapper extends BaseEntityWrapper<FinRule, FinRuleVO> {
 
     public LambdaQueryWrapper<FinRule> lambda(FinRuleQuery query) {
         return Wrappers.<FinRule>lambdaQuery()
+                .in(CollUtil.isNotEmpty(query.getAllowedCompanyIds()),
+                        FinRule::getCompanyId, query.getAllowedCompanyIds())
                 .eq(ObjUtil.isNotEmpty(query.getCompanyId()), FinRule::getCompanyId, query.getCompanyId())
                 .eq(ObjUtil.isNotEmpty(query.getBizType()), FinRule::getBizType, query.getBizType())
                 .eq(ObjUtil.isNotEmpty(query.getStatus()), FinRule::getStatus, query.getStatus())

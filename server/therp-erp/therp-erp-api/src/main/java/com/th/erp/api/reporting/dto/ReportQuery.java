@@ -16,6 +16,8 @@ import java.util.Set;
 @Data
 public class ReportQuery {
 
+    private Integer reportType;
+
     @JsonIgnore
     private Set<Long> allowedCompanyIds;
 

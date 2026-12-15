@@ -36,6 +36,8 @@ export const useAuthStore = defineStore('auth', () => {
   async function logout() {
     try {
       await authApi.logout()
+    } catch {
+      // 本地会话必须清理，服务端失败不阻断退出
     } finally {
       session.value = null
       localStorage.removeItem(AUTH_STORAGE_KEY)
@@ -54,5 +56,20 @@ export const useAuthStore = defineStore('auth', () => {
     })
   }
 
-  return { session, permissions, isLogin, isSuper, login, logout, can }
+  async function refresh(): Promise<boolean> {
+    if (!session.value?.refreshToken) {
+      return false
+    }
+    try {
+      const info = await authApi.refresh<AuthInfo>(session.value.refreshToken)
+      const next: AuthSession = { ...info, savedAt: Date.now() }
+      session.value = next
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(next))
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  return { session, permissions, isLogin, isSuper, login, logout, refresh, can }
 })

@@ -3,11 +3,11 @@ package com.th.erp.biz.finance.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.th.common.core.exception.ServiceException;
 import com.th.common.core.utils.BeanUtil;
 import com.th.common.core.utils.StrUtil;
 import com.th.common.jdbc.base.ServiceImpl;
+import com.th.common.jdbc.provider.Page;
 import com.th.erp.api.finance.dto.query.FinVoucherQuery;
 import com.th.erp.api.finance.entity.FinAccount;
 import com.th.erp.api.finance.entity.FinVoucher;
@@ -19,6 +19,7 @@ import com.th.erp.biz.finance.mapper.FinVoucherMapper;
 import com.th.erp.biz.finance.service.IFinVoucherService;
 import com.th.erp.biz.finance.service.VoucherService;
 import com.th.erp.biz.finance.wrapper.FinVoucherWrapper;
+import com.th.erp.biz.platform.service.DataScopeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,15 +41,17 @@ public class FinVoucherServiceImpl extends ServiceImpl<FinVoucherMapper, FinVouc
     private final FinVoucherLineMapper lineMapper;
     private final FinAccountMapper accountMapper;
     private final VoucherService voucherService;
+    private final DataScopeService dataScopeService;
 
     @Override
     public IPage<FinVoucherVO> pageList(FinVoucherQuery query) {
+        dataScopeService.applyCompanyScope(query);
         FinVoucherWrapper wrapper = FinVoucherWrapper.build();
         LambdaQueryWrapper<FinVoucher> lambda = wrapper.lambda(query);
         if (query.getAccountId() != null) {
             List<Long> voucherIds = lineMapper.listVoucherIdsByAccountId(query.getAccountId());
             if (voucherIds.isEmpty()) {
-                return new Page<>(query.getCurrent(), query.getSize(), 0);
+                return Page.of(query.getCurrent(), query.getSize());
             }
             lambda.in(FinVoucher::getId, voucherIds);
         }
@@ -61,6 +64,7 @@ public class FinVoucherServiceImpl extends ServiceImpl<FinVoucherMapper, FinVouc
         if (voucher == null) {
             throw new ServiceException("会计凭证不存在");
         }
+        dataScopeService.requireCompany(voucher.getCompanyId());
         FinVoucherVO vo = BeanUtil.copy(voucher, FinVoucherVO.class);
         List<FinVoucherLine> lines = lineMapper.listByVoucherId(id);
         Map<Long, FinAccount> accounts = accountMapper.selectByIds(lines.stream()

@@ -3,6 +3,7 @@ package com.th.erp.biz.retail.wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.th.common.core.utils.BeanUtil;
+import com.th.common.core.utils.CollUtil;
 import com.th.common.core.utils.ObjUtil;
 import com.th.common.core.utils.StrUtil;
 import com.th.common.jdbc.base.BaseEntityWrapper;
@@ -28,6 +29,8 @@ public class PosSaleWrapper extends BaseEntityWrapper<PosSale, PosSaleVO> {
 
     public LambdaQueryWrapper<PosSale> lambda(PosSaleQuery query) {
         return Wrappers.<PosSale>lambdaQuery()
+                .in(CollUtil.isNotEmpty(query.getAllowedStoreIds()),
+                        PosSale::getStoreId, query.getAllowedStoreIds())
                 .eq(ObjUtil.isNotEmpty(query.getCompanyId()), PosSale::getCompanyId, query.getCompanyId())
                 .eq(ObjUtil.isNotEmpty(query.getStoreId()), PosSale::getStoreId, query.getStoreId())
                 .eq(ObjUtil.isNotEmpty(query.getShiftId()), PosSale::getShiftId, query.getShiftId())

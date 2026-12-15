@@ -2,6 +2,7 @@ package com.th.erp.biz.procurement.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.th.common.core.http.R;
+import com.th.common.cache.annotation.Idempotent;
 import com.th.common.security.annotation.PreAuthorize;
 import com.th.erp.api.procurement.dto.PurchaseReceiptDTO;
 import com.th.erp.api.procurement.dto.PurchaseReceiptReverseDTO;
@@ -63,6 +64,7 @@ public class PurchaseReceiptController {
 
     @PostMapping("/{id}/post")
     @PreAuthorize("purchase:receipt:post")
+    @Idempotent(key = "#id", ttl = 300, message = "该采购收货单正在过账或已提交")
     @Operation(summary = "采购收货-入库过账")
     public R<PurchaseReceiptPostVO> post(@PathVariable Long id) {
         return R.data(service.post(id));
@@ -77,6 +79,7 @@ public class PurchaseReceiptController {
 
     @PostMapping("/{id}/reverse")
     @PreAuthorize("purchase:receipt:reverse")
+    @Idempotent(key = "#id", ttl = 300, message = "该采购收货单正在红冲或已提交")
     @Operation(summary = "采购收货-已过账红冲")
     public R<PurchaseReceiptVO> reverse(@PathVariable Long id,
                                         @RequestBody @Valid PurchaseReceiptReverseDTO body) {

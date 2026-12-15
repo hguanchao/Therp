@@ -23,4 +23,6 @@ public interface PaymentStatementMapper extends BaseMapper<PaymentStatement> {
     long countByMethodTransactionNo(@Param("query") StatementQuery query);
 
     List<PaymentStatement> listByStoreDate(@Param("query") StatementQuery query);
+
+    int insertIfAbsent(@Param("statement") PaymentStatement statement);
 }

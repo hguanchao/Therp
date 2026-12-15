@@ -10,7 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Collection;
 import java.util.function.Function;
 
-public class ServiceImpl<M extends BaseMapper<T>, T> extends com.baomidou.mybatisplus.spring.service.impl.ServiceImpl<M, T> implements IService<T> {
+public class ServiceImpl<M extends BaseMapper<T>, T> extends MpServiceImpl<M, T> implements IService<T> {
 
     /**
      * 根据字段批量更新

@@ -18,4 +18,18 @@
         ORDER BY id
     </select>
 
+    <insert id="insertIfAbsent">
+        INSERT INTO set_payment_statement (
+            id, company_id, store_id, biz_date, payment_method,
+            transaction_no, amount, source_file, imported_at,
+            create_user, create_time, update_user, update_time, is_deleted
+        ) VALUES (
+            #{statement.id}, #{statement.companyId}, #{statement.storeId}, #{statement.bizDate},
+            #{statement.paymentMethod}, #{statement.transactionNo}, #{statement.amount},
+            #{statement.sourceFile}, #{statement.importedAt},
+            #{statement.createUser}, now(), #{statement.updateUser}, now(), 0
+        )
+        ON CONFLICT (payment_method, transaction_no) DO NOTHING
+    </insert>
+
 </mapper>

@@ -21,10 +21,6 @@ public class RateLimitConfiguration {
     @Bean
     public KeyResolver ipKeyResolver() {
         return exchange -> {
-            String forwarded = exchange.getRequest().getHeaders().getFirst("X-Forwarded-For");
-            if (forwarded != null && !forwarded.isBlank()) {
-                return Mono.just(forwarded.split(",")[0].trim());
-            }
             InetSocketAddress remote = exchange.getRequest().getRemoteAddress();
             if (remote == null || remote.getAddress() == null) {
                 return Mono.just("unknown");

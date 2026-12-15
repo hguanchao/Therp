@@ -20,11 +20,10 @@ import com.th.erp.biz.masterdata.service.IStoreProductService;
 import com.th.erp.biz.masterdata.service.IStoreService;
 import com.th.erp.biz.masterdata.wrapper.StoreProductWrapper;
 import com.th.erp.biz.platform.service.AuditLogService;
+import com.th.erp.biz.platform.service.DataScopeService;
 import com.th.erp.api.common.constant.ErpStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -40,19 +39,20 @@ public class StoreProductServiceImpl extends ServiceImpl<StoreProductMapper, Sto
     private final IStoreService storeService;
     private final IProductService productService;
     private final AuditLogService auditLogService;
+    private final DataScopeService dataScopeService;
 
     @Override
-    @Cacheable(cacheNames = "erp:masterdata:store-product:page", key = "T(com.th.common.security.utils.AuthUtil).getUserId() + ':' + #body.toString()")
     public IPage<StoreProductVO> pageList(StoreProductQuery body) {
+        dataScopeService.applyStoreScope(body);
         StoreProductWrapper wrapper = StoreProductWrapper.build();
         IPage<StoreProduct> pages = page(Page.create(body), wrapper.lambda(body));
         return wrapper.pageVo(pages);
     }
 
     @Override
-    @CacheEvict(cacheNames = "erp:masterdata:store-product:page", allEntries = true)
     @Transactional(rollbackFor = Exception.class)
     public boolean save(StoreProductDTO body) {
+        dataScopeService.requireStore(body.getStoreId());
         Store store = storeService.getById(body.getStoreId());
         if (store == null) {
             throw new ServiceException("门店不存在");
@@ -85,12 +85,12 @@ public class StoreProductServiceImpl extends ServiceImpl<StoreProductMapper, Sto
     }
 
     @Override
-    @CacheEvict(cacheNames = "erp:masterdata:store-product:page", allEntries = true)
     @Transactional(rollbackFor = Exception.class)
     public boolean deleted(List<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             throw new ServiceException("请选择要删除的门店商品");
         }
+        listByIds(ids).forEach(item -> dataScopeService.requireStore(item.getStoreId()));
         boolean success = removeByIds(ids);
         if (success) {
             for (Long id : ids) {

@@ -2,7 +2,6 @@ package com.th.common.core.utils;
 
 import com.th.common.core.exception.UtilException;
 import lombok.extern.slf4j.Slf4j;
-import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -21,6 +20,9 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Slf4j
 public class JsonUtil {
+
+    public abstract static class TypeReference<T> extends tools.jackson.core.type.TypeReference<T> {
+    }
 
     private static ObjectMapper objectMapper;
 

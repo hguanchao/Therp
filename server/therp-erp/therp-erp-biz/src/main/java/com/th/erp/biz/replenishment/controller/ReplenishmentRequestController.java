@@ -2,6 +2,7 @@ package com.th.erp.biz.replenishment.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.th.common.core.http.R;
+import com.th.common.cache.annotation.Idempotent;
 import com.th.common.security.annotation.PreAuthorize;
 import com.th.erp.api.replenishment.dto.ReplenishmentApproveDTO;
 import com.th.erp.api.replenishment.dto.ReplenishmentRequestDTO;
@@ -61,6 +62,7 @@ public class ReplenishmentRequestController {
 
     @PostMapping("/{id}/approve")
     @PreAuthorize("replenishment:request:approve")
+    @Idempotent(key = "#id + ':approve'", ttl = 300, message = "该补货申请正在审批或已提交")
     @Operation(summary = "补货申请-审批")
     public R<ReplenishmentRequestVO> approve(@PathVariable Long id,
                                              @RequestBody(required = false) ReplenishmentApproveDTO body) {
@@ -69,6 +71,7 @@ public class ReplenishmentRequestController {
 
     @PostMapping("/{id}/ship")
     @PreAuthorize("replenishment:request:ship")
+    @Idempotent(key = "#id + ':ship'", ttl = 300, message = "该补货申请正在出库或已提交")
     @Operation(summary = "补货申请-分配并调拨出库")
     public R<InventoryTransferVO> ship(@PathVariable Long id,
                                        @RequestBody(required = false) ReplenishmentShipDTO body) {

@@ -16,8 +16,6 @@ import com.th.system.biz.mapper.MenuMapper;
 import com.th.system.biz.service.IMenuService;
 import com.th.system.biz.wrapper.MenuWrapper;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,8 +32,6 @@ import static com.th.common.core.constant.SysConst.TOP_PARENT_ID;
 public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements IMenuService {
 
     @Override
-    @Cacheable(cacheNames = "menuTree",
-            key = "#body == null ? 'all' : T(com.th.common.core.utils.JsonUtil).toJson(#body)")
     public List<MenuTree> treeList(MenuQuery body) {
         List<Menu> list = list(MenuWrapper.build().lambda(body));
         List<MenuTree> menuList = BeanUtil.copy(list, MenuTree.class);
@@ -45,7 +41,6 @@ public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements IM
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    @CacheEvict(cacheNames = "menuTree", allEntries = true)
     public boolean save(MenuDTO body) {
         // 校验菜单类型是已定义的枚举值，否则脏值会进菜单树
         if (!MenuTypeEnum.contains(body.getType())) {
@@ -87,7 +82,6 @@ public class MenuServiceImpl extends ServiceImpl<MenuMapper, Menu> implements IM
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    @CacheEvict(cacheNames = "menuTree", allEntries = true)
     public boolean deleted(List<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
             throw new ServiceException("请选择要删除的菜单");

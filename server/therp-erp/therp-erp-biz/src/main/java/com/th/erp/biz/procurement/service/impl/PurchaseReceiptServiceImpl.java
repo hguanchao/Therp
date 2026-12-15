@@ -31,6 +31,7 @@ import com.th.erp.biz.inventory.service.InventoryService;
 import com.th.erp.biz.masterdata.service.IProductService;
 import com.th.erp.biz.masterdata.service.IWarehouseService;
 import com.th.erp.biz.platform.service.AuditLogService;
+import com.th.erp.biz.platform.service.DataScopeService;
 import com.th.erp.biz.platform.service.SequenceService;
 import com.th.erp.biz.procurement.mapper.PurchaseOrderLineMapper;
 import com.th.erp.biz.procurement.mapper.PurchaseOrderMapper;
@@ -71,15 +72,18 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
     private final VoucherService voucherService;
     private final SequenceService sequenceService;
     private final AuditLogService auditLogService;
+    private final DataScopeService dataScopeService;
 
     @Override
     public IPage<PurchaseReceiptVO> pageList(PurchaseReceiptQuery query) {
+        dataScopeService.applyCompanyScope(query);
         PurchaseReceiptWrapper wrapper = PurchaseReceiptWrapper.build();
         return wrapper.pageVo(page(Page.create(query), wrapper.lambda(query)));
     }
 
     @Override
     public void export(PurchaseReceiptQuery query, HttpServletResponse response) throws IOException {
+        dataScopeService.applyCompanyScope(query);
         PurchaseReceiptWrapper wrapper = PurchaseReceiptWrapper.build();
         query.setSize(10_000);
         ExportUtil.exports("采购收货", wrapper.pageVo(page(Page.create(query), wrapper.lambda(query))).getRecords(),
@@ -92,6 +96,7 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
         if (receipt == null) {
             throw new ServiceException("采购收货单不存在");
         }
+        dataScopeService.requireCompany(receipt.getCompanyId());
         PurchaseReceiptVO vo = BeanUtil.copy(receipt, PurchaseReceiptVO.class);
         List<PurchaseReceiptLine> lines = lineMapper.listByReceiptId(id);
         vo.setLines(BeanUtil.copy(lines, PurchaseReceiptVO.Line.class));
@@ -101,6 +106,7 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PurchaseReceiptVO save(PurchaseReceiptDTO body) {
+        dataScopeService.requireCompany(body.getCompanyId());
         PurchaseOrder order = orderMapper.selectById(body.getOrderId());
         if (order == null) {
             throw new ServiceException("采购订单不存在");
@@ -215,6 +221,7 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
         if (receipt == null) {
             throw new ServiceException("采购收货单不存在");
         }
+        dataScopeService.requireCompany(receipt.getCompanyId());
         if (receipt.getStatus() == ErpStatus.PurchaseReceipt.POSTED) {
             return postedResult(receipt);
         }
@@ -322,6 +329,7 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
         if (receipt == null) {
             throw new ServiceException("采购收货单不存在");
         }
+        dataScopeService.requireCompany(receipt.getCompanyId());
         if (receipt.getStatus() != ErpStatus.PurchaseReceipt.DRAFT) {
             throw new ServiceException("仅草稿收货单可以取消，已过账收货单请走红冲");
         }
@@ -340,6 +348,7 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
         if (receipt == null) {
             throw new ServiceException("采购收货单不存在");
         }
+        dataScopeService.requireCompany(receipt.getCompanyId());
         if (receipt.getStatus() == ErpStatus.PurchaseReceipt.REVERSED) {
             return detail(id);
         }

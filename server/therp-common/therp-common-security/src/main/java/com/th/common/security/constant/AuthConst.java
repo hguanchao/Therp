@@ -28,6 +28,7 @@ public interface AuthConst {
      */
     Set<String> DEFAULT_EXCLUDE_PATH = CollUtil.asSet(
             "/login",
+            "/refresh",
             "/**/captcha",
             "/api/jenkins/**",
             "/internal/**",

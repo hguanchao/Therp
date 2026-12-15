@@ -64,6 +64,10 @@ public final class DateUtil {
         return new Date(date);
     }
 
+    public static Date date(LocalDate date) {
+        return date == null ? null : Date.from(date.atStartOfDay(ZoneId.systemDefault()).toInstant());
+    }
+
     /**
      * 格式化日期，默认 yyyy-MM-dd HH:mm:ss
      *

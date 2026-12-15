@@ -1,6 +1,7 @@
 package com.th.erp.biz.settlement.service.impl;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.th.common.core.exception.ServiceException;
 import com.th.common.core.utils.BeanUtil;
@@ -30,6 +31,7 @@ import com.th.erp.biz.finance.model.VoucherLineSpec;
 import com.th.erp.biz.finance.service.VoucherService;
 import com.th.erp.biz.masterdata.service.IStoreService;
 import com.th.erp.biz.platform.service.AuditLogService;
+import com.th.erp.biz.platform.service.DataScopeService;
 import com.th.erp.biz.retail.mapper.PosPaymentMapper;
 import com.th.erp.biz.retail.mapper.PosSaleMapper;
 import com.th.erp.biz.retail.mapper.PosShiftMapper;
@@ -42,7 +44,6 @@ import com.th.erp.biz.settlement.model.SaleSummary;
 import com.th.erp.biz.settlement.service.IDailySettlementService;
 import com.th.erp.biz.settlement.wrapper.SettlementWrapper;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -79,10 +80,12 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
     private final IStoreService storeService;
     private final VoucherService voucherService;
     private final AuditLogService auditLogService;
+    private final DataScopeService dataScopeService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public DailySettlementVO createOrGet(SettlementCreateDTO body) {
+        dataScopeService.requireStore(body.getStoreId());
         Store store = requireStore(body.getStoreId());
         Date bizDate = startOfDay(body.getBizDate());
         DailySettlementMapper.DailyQuery dailyQuery = new DailySettlementMapper.DailyQuery();
@@ -136,6 +139,7 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
         if (daily == null) {
             throw new ServiceException("日结单不存在");
         }
+        dataScopeService.requireStore(daily.getStoreId());
         if (daily.getStatus() == ErpStatus.Settlement.POSTED
                 || daily.getStatus() == ErpStatus.Settlement.CONFIRMED) {
             throw new ServiceException(40912, "日结已确认，不能重复对账");
@@ -232,6 +236,7 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
         if (daily == null) {
             throw new ServiceException("日结单不存在");
         }
+        dataScopeService.requireStore(daily.getStoreId());
         List<DailySettlementDiff> diffs = diffMapper.listPendingByDailyId(id);
         if (diffs.isEmpty()) {
             return detail(id);
@@ -260,6 +265,7 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
         if (daily == null) {
             throw new ServiceException("日结单不存在");
         }
+        dataScopeService.requireStore(daily.getStoreId());
         if (daily.getStatus() == ErpStatus.Settlement.POSTED
                 || daily.getStatus() == ErpStatus.Settlement.CONFIRMED) {
             return detail(id);
@@ -308,6 +314,7 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
         if (daily == null) {
             throw new ServiceException("日结单不存在");
         }
+        dataScopeService.requireStore(daily.getStoreId());
         if (daily.getStatus() == ErpStatus.Settlement.REVERSED) {
             return detail(id);
         }
@@ -333,6 +340,7 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
 
     @Override
     public IPage<DailySettlementVO> pageList(SettlementQuery query) {
+        dataScopeService.applyStoreScope(query);
         SettlementWrapper wrapper = SettlementWrapper.build();
         return wrapper.pageVo(page(Page.create(query), wrapper.lambda(query)));
     }
@@ -343,6 +351,7 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
         if (daily == null) {
             throw new ServiceException("日结单不存在");
         }
+        dataScopeService.requireStore(daily.getStoreId());
         DailySettlementVO vo = BeanUtil.copy(daily, DailySettlementVO.class);
         vo.setPayments(paymentMapper.listByDailyId(id)
                 .stream()
@@ -368,6 +377,7 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
         if (daily == null) {
             throw new ServiceException("日结单不存在");
         }
+        dataScopeService.requireStore(daily.getStoreId());
         if (daily.getStatus() == ErpStatus.Settlement.POSTED
                 || daily.getStatus() == ErpStatus.Settlement.CONFIRMED
                 || daily.getStatus() == ErpStatus.Settlement.REVERSED) {
@@ -413,6 +423,7 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
                     continue;
                 }
                 PaymentStatement statement = new PaymentStatement();
+                statement.setId(IdWorker.getId());
                 statement.setCompanyId(daily.getCompanyId());
                 statement.setStoreId(daily.getStoreId());
                 statement.setBizDate(daily.getBizDate());
@@ -421,10 +432,11 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
                 statement.setAmount(amount);
                 statement.setSourceFile(filename);
                 statement.setImportedAt(new Date());
-                try {
-                    statementMapper.insert(statement);
+                statement.setCreateUser(AuthUtil.getUserId());
+                statement.setUpdateUser(AuthUtil.getUserId());
+                if (statementMapper.insertIfAbsent(statement) > 0) {
                     imported++;
-                } catch (DuplicateKeyException e) {
+                } else {
                     duplicated++;
                 }
             }
@@ -457,6 +469,7 @@ public class DailySettlementServiceImpl extends ServiceImpl<DailySettlementMappe
         if (daily == null) {
             throw new ServiceException("日结单不存在");
         }
+        dataScopeService.requireStore(daily.getStoreId());
         return statementMapper.listByStoreDate(statementQuery(daily.getStoreId(), daily.getBizDate()))
                 .stream()
                 .map(statement -> BeanUtil.copy(statement, PaymentStatementVO.class))

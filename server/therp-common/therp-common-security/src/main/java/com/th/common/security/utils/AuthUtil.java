@@ -7,9 +7,13 @@ import com.th.common.core.exception.AuthException;
 import com.th.common.core.utils.BeanUtil;
 import com.th.common.core.utils.CollUtil;
 import com.th.common.core.utils.CryptoUtil;
+import com.th.common.core.utils.JsonUtil;
+import com.th.common.core.utils.NumUtil;
 import com.th.common.core.utils.ObjUtil;
 import com.th.common.core.utils.StrUtil;
 import com.th.common.security.config.props.SecurityProperties;
+import com.th.common.security.enums.AuthModeEnum;
+import com.th.common.security.model.AuthPerm;
 import com.th.common.security.model.AuthInfo;
 import com.th.common.security.model.AuthUser;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,8 +24,13 @@ import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -40,6 +49,11 @@ public class AuthUtil {
     private static final String LOGIN_FAIL_CACHE_KEY = SysConst.AUTH_CACHE_PREFIX + "login:fail:";
     private static final String LOGIN_TOKEN_CACHE_KEY = SysConst.AUTH_CACHE_PREFIX + "login:token:";
     private static final String LOGIN_SESSION_CACHE_KEY = SysConst.AUTH_CACHE_PREFIX + "login:session:";
+    private static final String LOGIN_REFRESH_CACHE_KEY = SysConst.AUTH_CACHE_PREFIX + "login:refresh:";
+    private static final String LOGIN_REFRESH_SESSION_CACHE_KEY = SysConst.AUTH_CACHE_PREFIX + "login:refresh:session:";
+    private static final String LOGIN_REFRESH_SID_CACHE_KEY = SysConst.AUTH_CACHE_PREFIX + "login:refresh:sid:";
+    private static final String JWT_REVOKED_CACHE_KEY = SysConst.AUTH_CACHE_PREFIX + "jwt:revoked:";
+    private static final String JWT_USER_REVOKED_CACHE_KEY = SysConst.AUTH_CACHE_PREFIX + "jwt:user:revoked:";
     /**
      * 请求级会话缓存：鉴权过滤器解析一次，切面与业务层在同一次请求内复用
      */
@@ -69,13 +83,19 @@ public class AuthUtil {
      * @return 认证信息，含访问令牌
      */
     public static AuthInfo login(AuthUser authUser) {
+        return properties.getMode().isJwt() ? loginJwt(authUser) : loginUuid(authUser);
+    }
+
+    private static AuthInfo loginUuid(AuthUser authUser) {
         AuthInfo authInfo = BeanUtil.copy(authUser, AuthInfo.class);
         authInfo.setUserId(authUser.getId());
         authUser.setPassword(null);
         authInfo.setPermissions(authUser.getPermissions());
+        authInfo.setDataDeptIds(authUser.getDataDeptIds());
         // 密码只在登录校验时使用，不随会话写入缓存，避免哈希在缓存中长期留存
         authInfo.setTokenHeader(properties.getTokenHeader());
         authInfo.setTokenPrefix(properties.getTokenPrefix());
+        authInfo.setTokenType(AuthModeEnum.UUID.name());
         String token = authUser.getAccount() + ":" + UUID.randomUUID();
         authInfo.setAccessToken(CryptoUtil.aesEncrypt(token, properties.getSecretKey()));
         String key = LOGIN_TOKEN_CACHE_KEY + token;
@@ -85,6 +105,65 @@ public class AuthUtil {
         }
         bindSession(authUser.getId(), token);
         return authInfo;
+    }
+
+    private static AuthInfo loginJwt(AuthUser authUser) {
+        authUser.setPassword(null);
+        AuthInfo authInfo = BeanUtil.copy(authUser, AuthInfo.class);
+        authInfo.setUserId(authUser.getId());
+        authInfo.setPermissions(authUser.getPermissions());
+        authInfo.setDataDeptIds(authUser.getDataDeptIds());
+        authInfo.setTokenHeader(properties.getTokenHeader());
+        authInfo.setTokenPrefix(properties.getTokenPrefix());
+        authInfo.setTokenType(AuthModeEnum.JWT.name());
+
+        Map<String, Object> claims = new LinkedHashMap<>();
+        claims.put("userId", authUser.getId());
+        claims.put("tenantId", authUser.getTenantId());
+        claims.put("account", authUser.getAccount());
+        claims.put("isSuper", authUser.getIsSuper());
+        claims.put("roleId", authUser.getRoleId());
+        claims.put("status", authUser.getStatus());
+        claims.put("permissions", JsonUtil.toBean(JsonUtil.toJson(authUser.getPermissions()),
+                new JsonUtil.TypeReference<List<Map<String, Object>>>() {
+                }));
+        claims.put("dataAll", authUser.getDataAll());
+        claims.put("dataSelf", authUser.getDataSelf());
+        claims.put("dataDeptIds", authUser.getDataDeptIds());
+        String sid = UUID.randomUUID().toString();
+        claims.put("sid", sid);
+        authInfo.setAccessToken(JwtUtil.issue(claims, properties.getTokenTimeout(), properties.getSecretKey()));
+
+        String refreshToken = sid + ":" + authUser.getId();
+        authInfo.setRefreshToken(CryptoUtil.aesEncrypt(refreshToken, properties.getSecretKey()));
+        RedisUtil.set(LOGIN_REFRESH_CACHE_KEY + refreshToken, authUser, properties.getRefreshTimeout());
+        RedisUtil.set(LOGIN_REFRESH_SID_CACHE_KEY + sid, refreshToken, properties.getRefreshTimeout());
+        bindRefreshSession(authUser.getId(), refreshToken);
+        return authInfo;
+    }
+
+    public static AuthInfo refresh(String refreshToken) {
+        if (!properties.getMode().isJwt()) {
+            throw new AuthException("当前认证模式不支持刷新令牌");
+        }
+        String token;
+        try {
+            token = CryptoUtil.aesDecrypt(refreshToken, properties.getSecretKey());
+        } catch (Exception e) {
+            throw new AuthException("刷新令牌无效，请重新登录");
+        }
+        AuthUser authUser = RedisUtil.get(LOGIN_REFRESH_CACHE_KEY + token);
+        if (authUser == null || IntConst.ZERO.equals(authUser.getStatus())
+                || isUserRevoked(authUser.getId())) {
+            throw new AuthException("刷新令牌已失效，请重新登录");
+        }
+        RedisUtil.del(LOGIN_REFRESH_CACHE_KEY + token);
+        String sid = sidOf(token);
+        if (StrUtil.isNotBlank(sid)) {
+            RedisUtil.del(LOGIN_REFRESH_SID_CACHE_KEY + sid);
+        }
+        unbindRefreshSession(authUser.getId(), token);
+        return loginJwt(authUser);
     }
 
     /**
@@ -106,6 +185,23 @@ public class AuthUtil {
         String token = parseToken(request);
         if (StrUtil.isBlank(token)) {
             return false;
+        }
+        if (properties.getMode().isJwt()) {
+            try {
+                Map<String, Object> claims = JwtUtil.verify(token, properties.getSecretKey());
+                String jti = JwtUtil.jti(claims);
+                if (StrUtil.isNotBlank(jti) && RedisUtil.get(JWT_REVOKED_CACHE_KEY + jti) != null) {
+                    return false;
+                }
+                if (isUserRevoked(claims)) {
+                    return false;
+                }
+                AuthUser authUser = getUserFromClaims(claims);
+                request.setAttribute(AUTH_USER_ATTRIBUTE, authUser);
+                return !IntConst.ZERO.equals(authUser.getStatus());
+            } catch (AuthException e) {
+                return false;
+            }
         }
         // 会话里存的是登录时的状态快照，禁用由 revokeAll 主动清理，这里的判断只作兜底
         AuthUser authUser = RedisUtil.get(LOGIN_TOKEN_CACHE_KEY + token);
@@ -130,6 +226,23 @@ public class AuthUtil {
         if (StrUtil.isBlank(token)) {
             return true;
         }
+        if (properties.getMode().isJwt()) {
+            Map<String, Object> claims = JwtUtil.verify(token, properties.getSecretKey());
+            revokeJwtAccess(claims);
+            String sid = StrUtil.toStr(claims.get("sid"));
+            Long userId = NumUtil.toLong(claims.get("userId"));
+            if (StrUtil.isNotBlank(sid)) {
+                String refreshToken = RedisUtil.get(LOGIN_REFRESH_SID_CACHE_KEY + sid);
+                if (StrUtil.isNotBlank(refreshToken)) {
+                    RedisUtil.del(LOGIN_REFRESH_CACHE_KEY + refreshToken);
+                    RedisUtil.del(LOGIN_REFRESH_SID_CACHE_KEY + sid);
+                    unbindRefreshSession(userId, refreshToken);
+                }
+            } else if (userId != null) {
+                revokeAll(userId);
+            }
+            return true;
+        }
         String key = LOGIN_TOKEN_CACHE_KEY + token;
         // 先取用户再删：删除之后就无法再从令牌反查归属了
         AuthUser authUser = RedisUtil.get(key);
@@ -152,16 +265,31 @@ public class AuthUtil {
         if (userId == null) {
             return;
         }
+        RedisUtil.set(JWT_USER_REVOKED_CACHE_KEY + userId,
+                System.currentTimeMillis() / 1000,
+                Math.max(properties.getTokenTimeout(), 1L));
         Set<Object> sessions = redisTemplate.opsForSet().members(LOGIN_SESSION_CACHE_KEY + userId);
         if (CollUtil.isNotEmpty(sessions)) {
             String[] keys = sessions.stream()
                     .map(item -> LOGIN_TOKEN_CACHE_KEY + StrUtil.toStr(item)).toArray(String[]::new);
             // 删除失败时保留索引：令牌还在，索引没了就再也无法定位并撤销
-            if (!RedisUtil.del(keys)) {
-                return;
+            if (RedisUtil.del(keys)) {
+                redisTemplate.delete(LOGIN_SESSION_CACHE_KEY + userId);
             }
         }
-        redisTemplate.delete(LOGIN_SESSION_CACHE_KEY + userId);
+        Set<Object> refreshSessions = redisTemplate.opsForSet()
+                .members(LOGIN_REFRESH_SESSION_CACHE_KEY + userId);
+        if (CollUtil.isNotEmpty(refreshSessions)) {
+            for (Object item : refreshSessions) {
+                String refreshToken = StrUtil.toStr(item);
+                RedisUtil.del(LOGIN_REFRESH_CACHE_KEY + refreshToken);
+                String sid = sidOf(refreshToken);
+                if (StrUtil.isNotBlank(sid)) {
+                    RedisUtil.del(LOGIN_REFRESH_SID_CACHE_KEY + sid);
+                }
+            }
+            redisTemplate.delete(LOGIN_REFRESH_SESSION_CACHE_KEY + userId);
+        }
     }
 
     // ==================== 登录失败限制 ====================
@@ -242,6 +370,19 @@ public class AuthUtil {
         String token = parseToken(request);
         if (StrUtil.isBlank(token)) {
             return null;
+        }
+        if (properties.getMode().isJwt()) {
+            Map<String, Object> claims = JwtUtil.verify(token, properties.getSecretKey());
+            String jti = JwtUtil.jti(claims);
+            if (StrUtil.isNotBlank(jti) && RedisUtil.get(JWT_REVOKED_CACHE_KEY + jti) != null) {
+                return null;
+            }
+            if (isUserRevoked(claims)) {
+                return null;
+            }
+            AuthUser authUser = getUserFromClaims(claims);
+            request.setAttribute(AUTH_USER_ATTRIBUTE, authUser);
+            return authUser;
         }
         return RedisUtil.get(LOGIN_TOKEN_CACHE_KEY + token);
     }
@@ -336,6 +477,9 @@ public class AuthUtil {
         if (StrUtil.startWithIgnoreCase(token, tokenPrefix)) {
             token = token.substring(tokenPrefix.length());
         }
+        if (properties.getMode().isJwt()) {
+            return token.trim();
+        }
         return CryptoUtil.aesDecrypt(token.trim(), properties.getSecretKey());
     }
 
@@ -347,6 +491,86 @@ public class AuthUtil {
      */
     private static String parseToken(HttpServletRequest request) {
         return parseToken(request.getHeader(properties.getTokenHeader()));
+    }
+
+    private static AuthUser getUserFromClaims(Map<String, Object> claims) {
+        AuthUser authUser = new AuthUser();
+        authUser.setId(NumUtil.toLong(claims.get("userId")));
+        authUser.setTenantId(StrUtil.toStr(claims.get("tenantId")));
+        authUser.setAccount(StrUtil.toStr(claims.get("account")));
+        authUser.setNickname(StrUtil.toStr(claims.get("nickname")));
+        authUser.setAvatar(StrUtil.toStr(claims.get("avatar")));
+        authUser.setStatus(NumUtil.toInt(claims.get("status")));
+        authUser.setIsSuper(NumUtil.toInt(claims.get("isSuper")));
+        authUser.setRoleId(StrUtil.toStr(claims.get("roleId")));
+        Object permissions = claims.get("permissions");
+        if (permissions instanceof List<?> list) {
+            List<AuthPerm> parsed = list.stream()
+                    .map(item -> JsonUtil.toBean(JsonUtil.toJson(item), AuthPerm.class))
+                    .toList();
+            authUser.setPermissions(parsed);
+        }
+        authUser.setDataAll(Boolean.TRUE.equals(claims.get("dataAll")));
+        authUser.setDataSelf(Boolean.TRUE.equals(claims.get("dataSelf")));
+        Object deptIds = claims.get("dataDeptIds");
+        if (deptIds instanceof List<?> list) {
+            authUser.setDataDeptIds(list.stream().map(NumUtil::toLong).collect(Collectors.toSet()));
+        }
+        return authUser;
+    }
+
+    private static void revokeJwtAccess(Map<String, Object> claims) {
+        String jti = JwtUtil.jti(claims);
+        if (StrUtil.isNotBlank(jti)) {
+            long ttl = Math.max(JwtUtil.expiresInSeconds(claims), 1);
+            RedisUtil.set(JWT_REVOKED_CACHE_KEY + jti, "1", ttl);
+        }
+    }
+
+    private static boolean isUserRevoked(Long userId) {
+        return userId != null && RedisUtil.get(JWT_USER_REVOKED_CACHE_KEY + userId) != null;
+    }
+
+    private static boolean isUserRevoked(Map<String, Object> claims) {
+        Long userId = NumUtil.toLong(claims.get("userId"));
+        Object iat = claims.get("iat");
+        if (userId == null || !(iat instanceof Number issueAt)) {
+            return false;
+        }
+        Long revokedAt = NumUtil.toLong(RedisUtil.get(JWT_USER_REVOKED_CACHE_KEY + userId));
+        return revokedAt != null && issueAt.longValue() <= revokedAt;
+    }
+
+    private static String sidOf(String refreshToken) {
+        if (StrUtil.isBlank(refreshToken)) {
+            return null;
+        }
+        int index = refreshToken.indexOf(':');
+        return index > 0 ? refreshToken.substring(0, index) : null;
+    }
+
+    private static void bindRefreshSession(Long userId, String refreshToken) {
+        if (userId == null || refreshToken == null) {
+            return;
+        }
+        try {
+            String key = LOGIN_REFRESH_SESSION_CACHE_KEY + userId;
+            redisTemplate.opsForSet().add(key, refreshToken);
+            redisTemplate.expire(key, properties.getRefreshTimeout(), TimeUnit.SECONDS);
+        } catch (Exception e) {
+            log.error("Failed to bind refresh session index, userId={}", userId, e);
+        }
+    }
+
+    private static void unbindRefreshSession(Long userId, String refreshToken) {
+        if (userId == null || refreshToken == null) {
+            return;
+        }
+        try {
+            redisTemplate.opsForSet().remove(LOGIN_REFRESH_SESSION_CACHE_KEY + userId, refreshToken);
+        } catch (Exception e) {
+            log.error("Failed to unbind refresh session index, userId={}", userId, e);
+        }
     }
 
     /**

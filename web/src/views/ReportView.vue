@@ -3,6 +3,7 @@ import * as echarts from 'echarts'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { erpApi } from '@/api/erp'
+import { download } from '@/api/http'
 import { saveBlob } from '@/utils/download'
 
 const types = [
@@ -82,7 +83,10 @@ async function refreshTask() {
 
 async function downloadAsync() {
   if (!asyncTaskId.value) return
-  const blob = await erpApi.export(`reports/export/tasks/${asyncTaskId.value}/download`, {})
+  const blob = await download({
+    url: `/therp-erp/reports/export/tasks/${asyncTaskId.value}/download`,
+    method: 'get',
+  })
   saveBlob(blob, `report-${asyncTaskId.value}.xlsx`)
 }
 

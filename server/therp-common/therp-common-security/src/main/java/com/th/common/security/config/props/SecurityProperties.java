@@ -1,6 +1,7 @@
 package com.th.common.security.config.props;
 
 import com.th.common.security.constant.AuthConst;
+import com.th.common.security.enums.AuthModeEnum;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -13,6 +14,11 @@ import java.util.Set;
 @Data
 @ConfigurationProperties(prefix = "therp.security")
 public class SecurityProperties {
+
+    /**
+     * 认证模式
+     */
+    private AuthModeEnum mode = AuthModeEnum.UUID;
 
     /**
      * 认证请求头名称

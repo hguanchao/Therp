@@ -3,6 +3,7 @@ package com.th.erp.biz.finance.wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.th.common.core.utils.BeanUtil;
+import com.th.common.core.utils.CollUtil;
 import com.th.common.core.utils.ObjUtil;
 import com.th.common.core.utils.StrUtil;
 import com.th.common.jdbc.base.BaseEntityWrapper;
@@ -26,6 +27,8 @@ public class FinVoucherWrapper extends BaseEntityWrapper<FinVoucher, FinVoucherV
 
     public LambdaQueryWrapper<FinVoucher> lambda(FinVoucherQuery query) {
         return Wrappers.<FinVoucher>lambdaQuery()
+                .in(CollUtil.isNotEmpty(query.getAllowedCompanyIds()),
+                        FinVoucher::getCompanyId, query.getAllowedCompanyIds())
                 .eq(ObjUtil.isNotEmpty(query.getCompanyId()), FinVoucher::getCompanyId, query.getCompanyId())
                 .like(StrUtil.isNotBlank(query.getVoucherNo()), FinVoucher::getVoucherNo, query.getVoucherNo())
                 .eq(StrUtil.isNotBlank(query.getPeriod()), FinVoucher::getPeriod, query.getPeriod())

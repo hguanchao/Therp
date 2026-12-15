@@ -4,9 +4,13 @@ import com.th.common.core.constant.IntConst;
 import com.th.common.core.exception.ServiceException;
 import com.th.common.core.utils.CollUtil;
 import com.th.common.core.utils.ObjUtil;
+import com.th.common.core.utils.StrUtil;
 import com.th.common.security.model.AuthUser;
 import com.th.common.security.utils.AuthUtil;
+import com.th.common.jdbc.provider.Query;
+import com.th.erp.api.masterdata.entity.Company;
 import com.th.erp.api.masterdata.entity.Store;
+import com.th.erp.biz.masterdata.mapper.CompanyMapper;
 import com.th.erp.biz.masterdata.mapper.StoreMapper;
 import com.th.erp.api.platform.vo.OrgDeptVO;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +21,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.Arrays;
+import java.util.Objects;
+import java.util.stream.Collectors;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 
 /**
@@ -29,10 +35,12 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 public class DataScopeService {
 
     private final StoreMapper storeMapper;
+    private final CompanyMapper companyMapper;
     private final IOrgDeptService orgDeptService;
 
     public boolean isUnrestricted(AuthUser user) {
-        return user == null || IntConst.ONE.equals(user.getIsSuper()) || Boolean.TRUE.equals(user.getDataAll());
+        return user != null
+                && (IntConst.ONE.equals(user.getIsSuper()) || Boolean.TRUE.equals(user.getDataAll()));
     }
 
     public Set<Long> deptIds(AuthUser user) {
@@ -40,17 +48,104 @@ public class DataScopeService {
                 ? Collections.emptySet() : user.getDataDeptIds();
     }
 
-    public Set<Long> accessibleCompanyIds(AuthUser user) {
-        Set<Long> deptIds = deptIds(user);
+    public Set<Long> accessibleCompanyIds() {
+        return accessibleCompanyIds(AuthUtil.getUser());
+    }
+
+    public Set<Long> accessibleStoreIds() {
+        return accessibleStoreIds(AuthUtil.getUser());
+    }
+
+    public Set<Long> accessibleStoreIds(AuthUser user) {
+        if (isUnrestricted(user)) {
+            return Collections.emptySet();
+        }
+        Set<Long> deptIds = expandByAncestors(deptIds(user));
         if (deptIds.isEmpty()) {
             return Collections.emptySet();
         }
-        deptIds = expandByAncestors(deptIds);
-        Set<Long> companyIds = new HashSet<>(deptIds);
-        List<Store> stores = storeMapper.selectList(Wrappers
-                .<Store>lambdaQuery().in(Store::getId, deptIds).eq(Store::getIsDeleted, 0));
-        stores.stream().map(Store::getCompanyId).filter(ObjUtil::isNotEmpty).forEach(companyIds::add);
+        Set<String> deptCodes = orgDeptService.listByIds(deptIds).stream()
+                .map(OrgDeptVO::getCode)
+                .filter(StrUtil::isNotBlank)
+                .collect(Collectors.toSet());
+        Set<Long> result = deptIds.stream()
+                .filter(deptId -> storeMapper.selectCount(Wrappers.<Store>lambdaQuery()
+                        .eq(Store::getId, deptId).eq(Store::getIsDeleted, 0)) > 0)
+                .collect(Collectors.toSet());
+        if (!deptCodes.isEmpty()) {
+            storeMapper.selectList(Wrappers.<Store>lambdaQuery()
+                            .select(Store::getId)
+                            .in(Store::getCode, deptCodes)
+                            .eq(Store::getIsDeleted, 0))
+                    .stream()
+                    .map(Store::getId)
+                    .filter(Objects::nonNull)
+                    .forEach(result::add);
+        }
+        return result;
+    }
+
+    public Set<Long> accessibleCompanyIds(AuthUser user) {
+        if (isUnrestricted(user)) {
+            return Collections.emptySet();
+        }
+        Set<Long> deptIds = expandByAncestors(deptIds(user));
+        if (deptIds.isEmpty()) {
+            return Collections.emptySet();
+        }
+        Set<String> deptCodes = orgDeptService.listByIds(deptIds).stream()
+                .map(OrgDeptVO::getCode)
+                .filter(StrUtil::isNotBlank)
+                .collect(Collectors.toSet());
+        Set<Long> result = deptIds.stream()
+                .filter(deptId -> companyMapper.selectCount(Wrappers.<Company>lambdaQuery()
+                        .eq(Company::getId, deptId).eq(Company::getIsDeleted, 0)) > 0)
+                .collect(Collectors.toSet());
+        if (!deptCodes.isEmpty()) {
+            companyMapper.selectList(Wrappers.<Company>lambdaQuery()
+                            .select(Company::getId)
+                            .in(Company::getCode, deptCodes)
+                            .eq(Company::getIsDeleted, 0))
+                    .stream()
+                    .map(Company::getId)
+                    .filter(Objects::nonNull)
+                    .forEach(result::add);
+        }
+        return result;
+    }
+
+    public Set<Long> accessibleCompanyContextIds(AuthUser user) {
+        Set<Long> companyIds = new HashSet<>(accessibleCompanyIds(user));
+        Set<Long> storeIds = accessibleStoreIds(user);
+        if (!storeIds.isEmpty()) {
+            storeMapper.selectList(Wrappers.<Store>lambdaQuery()
+                            .select(Store::getCompanyId)
+                            .in(Store::getId, storeIds)
+                            .eq(Store::getIsDeleted, 0))
+                    .stream()
+                    .map(Store::getCompanyId)
+                    .filter(ObjUtil::isNotEmpty)
+                    .forEach(companyIds::add);
+        }
         return companyIds;
+    }
+
+    public Set<Long> accessibleCompanyContextIds() {
+        return accessibleCompanyContextIds(AuthUtil.getUser());
+    }
+
+    public void applyCompanyScope(Query query) {
+        AuthUser user = AuthUtil.getUser();
+        if (!isUnrestricted(user)) {
+            query.setAllowedCompanyIds(accessibleCompanyIds(user));
+        }
+    }
+
+    public void applyStoreScope(Query query) {
+        AuthUser user = AuthUtil.getUser();
+        if (!isUnrestricted(user)) {
+            query.setAllowedStoreIds(accessibleStoreIds(user));
+        }
     }
 
     public void requireCompany(Long companyId) {
@@ -69,6 +164,22 @@ public class DataScopeService {
         }
     }
 
+    public void requireCompanyContext(Long companyId) {
+        if (companyId == null) {
+            throw new ServiceException("所属公司不能为空");
+        }
+        AuthUser user = AuthUtil.getUser();
+        if (isUnrestricted(user)) {
+            return;
+        }
+        if (deptIds(user).isEmpty()) {
+            throw new ServiceException("当前账号未配置组织数据范围");
+        }
+        if (!accessibleCompanyContextIds(user).contains(companyId)) {
+            throw new ServiceException("无权访问该公司数据");
+        }
+    }
+
     public void requireStore(Long storeId) {
         if (storeId == null) {
             throw new ServiceException("门店不能为空");
@@ -82,14 +193,13 @@ public class DataScopeService {
             throw new ServiceException("当前账号未配置组织数据范围");
         }
         Set<Long> deptIds = expandByAncestors(rawDeptIds);
-        if (deptIds.contains(storeId)) {
+        if (allowsStore(user, storeId, null)) {
             return;
         }
         Store store = storeMapper.selectById(storeId);
         if (store == null || store.getIsDeleted() != null && store.getIsDeleted() == 1) {
             throw new ServiceException("门店不存在");
         }
-        requireCompany(store.getCompanyId());
         throw new ServiceException("无权访问该门店数据");
     }
 
@@ -111,11 +221,24 @@ public class DataScopeService {
             return true;
         }
         Set<Long> deptIds = expandByAncestors(deptIds(user));
-        if (storeId != null && deptIds.contains(storeId)) {
-            return true;
-        }
         if (deptIds(user).isEmpty()) {
             return false;
+        }
+        Set<String> deptCodes = orgDeptService.listByIds(deptIds).stream()
+                .map(OrgDeptVO::getCode)
+                .filter(StrUtil::isNotBlank)
+                .collect(Collectors.toSet());
+        if (storeId != null) {
+            if (deptIds.contains(storeId)) {
+                return true;
+            }
+            Store store = storeMapper.selectById(storeId);
+            if (store == null || store.getIsDeleted() != null && store.getIsDeleted() == 1) {
+                return false;
+            }
+            if (deptCodes.contains(store.getCode()) || accessibleCompanyIds(user).contains(store.getCompanyId())) {
+                return true;
+            }
         }
         return companyId != null && allowsCompany(user, companyId);
     }

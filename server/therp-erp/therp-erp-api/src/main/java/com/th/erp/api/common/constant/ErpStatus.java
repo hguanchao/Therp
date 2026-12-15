@@ -129,6 +129,8 @@ public interface ErpStatus {
         int TRANSFER_IN = 4;
         int SALE_OUT = 5;
         int SALE_RETURN = 6;
+        int ADJUST_IN = 7;
+        int INITIAL_STOCK = 8;
     }
 
     interface AuditAction {

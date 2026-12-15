@@ -15,6 +15,7 @@ import com.th.erp.api.retail.vo.PosShiftVO;
 import com.th.erp.biz.common.util.AmountUtil;
 import com.th.erp.biz.masterdata.service.IStoreService;
 import com.th.erp.biz.platform.service.AuditLogService;
+import com.th.erp.biz.platform.service.DataScopeService;
 import com.th.erp.biz.platform.service.SequenceService;
 import com.th.erp.biz.retail.mapper.PosPaymentMapper;
 import com.th.erp.biz.retail.mapper.PosShiftMapper;
@@ -37,15 +38,17 @@ public class PosShiftServiceImpl extends ServiceImpl<PosShiftMapper, PosShift> i
     private final PosPaymentMapper paymentMapper;
     private final SequenceService sequenceService;
     private final AuditLogService auditLogService;
+    private final DataScopeService dataScopeService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PosShiftVO open(PosShiftOpenDTO body) {
+        dataScopeService.requireStore(body.getStoreId());
         Store store = storeService.getById(body.getStoreId());
         if (store == null || !Integer.valueOf(1).equals(store.getStatus())) {
             throw new ServiceException("门店不存在或已停用");
         }
-        if (!body.getCompanyId().equals(store.getCompanyId())) {
+        if (body.getCompanyId() != null && !body.getCompanyId().equals(store.getCompanyId())) {
             throw new ServiceException("门店不属于所选公司");
         }
         Long userId = AuthUtil.getUserId();
@@ -81,6 +84,7 @@ public class PosShiftServiceImpl extends ServiceImpl<PosShiftMapper, PosShift> i
         if (shift == null) {
             throw new ServiceException("班次不存在");
         }
+        dataScopeService.requireStore(shift.getStoreId());
         if (shift.getStatus() == ErpStatus.PosShift.CLOSED || shift.getStatus() == ErpStatus.PosShift.SETTLED) {
             return BeanUtil.copy(shift, PosShiftVO.class);
         }
@@ -107,11 +111,13 @@ public class PosShiftServiceImpl extends ServiceImpl<PosShiftMapper, PosShift> i
         if (shift == null) {
             throw new ServiceException("班次不存在");
         }
+        dataScopeService.requireStore(shift.getStoreId());
         return BeanUtil.copy(shift, PosShiftVO.class);
     }
 
     @Override
     public PosShiftVO current(Long storeId) {
+        dataScopeService.requireStore(storeId);
         PosShift shift = getOne(Wrappers.<PosShift>lambdaQuery()
                 .eq(PosShift::getStoreId, storeId)
                 .eq(PosShift::getUserId, AuthUtil.getUserId())

@@ -1,6 +1,7 @@
 package com.th.common.web.config;
 
 import com.th.common.web.aspect.RequestLogAspect;
+import com.th.common.web.filter.TraceIdFilter;
 import com.th.common.web.handler.ExceptionAdviceHandler;
 import com.th.common.web.utils.WebUtil;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -15,6 +16,6 @@ import org.springframework.context.annotation.Import;
  */
 @AutoConfiguration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-@Import({ExceptionAdviceHandler.class, WebUtil.class, RequestLogAspect.class})
+@Import({ExceptionAdviceHandler.class, WebUtil.class, RequestLogAspect.class, TraceIdFilter.class})
 public class WebAutoConfiguration {
 }

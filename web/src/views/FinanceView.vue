@@ -21,7 +21,7 @@ async function load() {
 
 async function openDetail(row: Row) {
   if (!row.id) return
-  detail.value = await erpApi.post<Row>(`${resource.value}/detail`, { id: row.id })
+  detail.value = await erpApi.post<Row>(`${resource.value}/detail`, row.id)
 }
 
 async function runAction(row: Row, action: string) {
@@ -29,7 +29,7 @@ async function runAction(row: Row, action: string) {
   if (action === 'init') {
     const companyId = Number(window.prompt('公司 ID', '1'))
     if (!companyId) return
-    await erpApi.post(`${resource.value}/init`, { companyId })
+    await erpApi.post(`${resource.value}/init`, companyId)
   } else if (action === 'open' || action === 'close') {
     const companyId = Number(window.prompt('公司 ID', '1'))
     const period = window.prompt('会计期间（YYYY-MM）', new Date().toISOString().slice(0, 7))

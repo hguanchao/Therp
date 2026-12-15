@@ -41,7 +41,7 @@
                 #{id}
             </foreach>
             <foreach collection="ids" item="id">
-                OR FIND_IN_SET(#{id}, ancestors)
+                OR (',' || ancestors || ',') LIKE concat('%,', #{id}, ',%')
             </foreach>
           )
     </select>

@@ -2,6 +2,7 @@ package com.th.erp.api.retail.dto;
 
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -12,7 +13,7 @@ import java.math.BigDecimal;
 @Data
 public class PosShiftOpenDTO {
 
-    @NotNull(message = "所属公司不能为空")
+    @Schema(description = "所属公司id，可按门店自动推导")
     private Long companyId;
 
     @NotNull(message = "门店不能为空")

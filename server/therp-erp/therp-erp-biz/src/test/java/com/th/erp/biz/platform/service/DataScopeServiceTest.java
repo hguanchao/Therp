@@ -1,8 +1,13 @@
 package com.th.erp.biz.platform.service;
 
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.th.common.core.exception.ServiceException;
 import com.th.common.security.utils.AuthUtil;
 import com.th.common.security.model.AuthUser;
+import com.th.erp.api.masterdata.entity.Store;
+import com.th.erp.api.platform.vo.OrgDeptVO;
+import com.th.erp.biz.masterdata.mapper.CompanyMapper;
 import com.th.erp.biz.masterdata.mapper.StoreMapper;
 import org.mockito.Mockito;
 import org.junit.jupiter.api.Test;
@@ -15,12 +20,16 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 @ExtendWith(MockitoExtension.class)
 class DataScopeServiceTest {
 
     @Mock
     private StoreMapper storeMapper;
+
+    @Mock
+    private CompanyMapper companyMapper;
 
     @Mock
     private IOrgDeptService orgDeptService;
@@ -45,6 +54,35 @@ class DataScopeServiceTest {
             mocked.when(AuthUtil::getUser).thenReturn(user);
             assertDoesNotThrow(() -> service.requireStore(30L));
         }
+    }
+
+    @Test
+    void storeIsMatchedByOrgDeptCode() {
+        org.apache.ibatis.session.Configuration configuration = new org.apache.ibatis.session.Configuration();
+        org.apache.ibatis.builder.MapperBuilderAssistant assistant =
+                new org.apache.ibatis.builder.MapperBuilderAssistant(configuration, Store.class.getName());
+        TableInfoHelper.initTableInfo(assistant, Store.class);
+        AuthUser user = user(Set.of(30L));
+        Store store = new Store();
+        store.setId(77L);
+        store.setCode("STORE-A");
+        Mockito.when(orgDeptService.listAll()).thenReturn(List.of());
+        Mockito.when(orgDeptService.listByIds(Set.of(30L)))
+                .thenReturn(List.of(orgDept(30L, "STORE-A")));
+        Mockito.when(storeMapper.selectList(Mockito.<Wrapper<Store>>any())).thenReturn(List.of(store));
+        Mockito.when(storeMapper.selectById(77L)).thenReturn(store);
+        try (var mocked = Mockito.mockStatic(AuthUtil.class)) {
+            mocked.when(AuthUtil::getUser).thenReturn(user);
+            assertEquals(Set.of(77L), service.accessibleStoreIds(user));
+            assertDoesNotThrow(() -> service.requireStore(77L));
+        }
+    }
+
+    private OrgDeptVO orgDept(Long id, String code) {
+        OrgDeptVO dept = new OrgDeptVO();
+        dept.setId(id);
+        dept.setCode(code);
+        return dept;
     }
 
     private AuthUser user(Set<Long> deptIds) {

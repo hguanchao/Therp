@@ -17,6 +17,7 @@ import com.th.erp.api.ai.vo.AiReportQueryVO;
 import com.th.erp.api.ai.vo.AiSettlementAnomalyVO;
 import com.th.erp.api.ai.vo.AiSuggestionVO;
 import com.th.erp.api.ai.vo.AiVoucherSuggestVO;
+import com.th.erp.api.ai.vo.AiFeedbackStatsVO;
 import com.th.erp.biz.ai.service.AiService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,7 +30,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * AI 辅助接口
@@ -47,6 +50,15 @@ public class AiController {
     @Operation(summary = "AI-采购收货单识别")
     public R<AiReceiptExtractVO> extractReceipt(@RequestBody @Valid AiReceiptExtractDTO body) {
         return R.data(service.extractReceipt(body));
+    }
+
+    @PostMapping(value = "/receipts/extract/file", consumes = "multipart/form-data")
+    @PreAuthorize("ai:receipt:extract")
+    @Operation(summary = "AI-采购收货单识别（上传文件）")
+    public R<AiReceiptExtractVO> extractReceiptFile(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam("purchaseOrderId") Long purchaseOrderId) {
+        return R.data(service.extractReceipt(file, purchaseOrderId));
     }
 
     @PostMapping("/replenishments/suggest")
@@ -106,5 +118,12 @@ public class AiController {
     @Operation(summary = "AI-调用日志")
     public R<IPage<AiCallLog>> callLogs(@ModelAttribute AiCallLogQuery query) {
         return R.data(service.callLogs(query));
+    }
+
+    @GetMapping("/feedback/stats")
+    @PreAuthorize("ai:call-log:pageList")
+    @Operation(summary = "AI-反馈统计")
+    public R<AiFeedbackStatsVO> feedbackStats() {
+        return R.data(service.feedbackStats());
     }
 }

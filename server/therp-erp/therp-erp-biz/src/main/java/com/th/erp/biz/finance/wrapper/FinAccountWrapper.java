@@ -3,6 +3,7 @@ package com.th.erp.biz.finance.wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.th.common.core.utils.BeanUtil;
+import com.th.common.core.utils.CollUtil;
 import com.th.common.core.utils.ObjUtil;
 import com.th.common.core.utils.StrUtil;
 import com.th.common.jdbc.base.BaseEntityWrapper;
@@ -26,6 +27,8 @@ public class FinAccountWrapper extends BaseEntityWrapper<FinAccount, FinAccountV
 
     public LambdaQueryWrapper<FinAccount> lambda(FinAccountQuery query) {
         return Wrappers.<FinAccount>lambdaQuery()
+                .in(CollUtil.isNotEmpty(query.getAllowedCompanyIds()),
+                        FinAccount::getCompanyId, query.getAllowedCompanyIds())
                 .eq(ObjUtil.isNotEmpty(query.getCompanyId()), FinAccount::getCompanyId, query.getCompanyId())
                 .like(StrUtil.isNotBlank(query.getCode()), FinAccount::getCode, query.getCode())
                 .like(StrUtil.isNotBlank(query.getName()), FinAccount::getName, query.getName())

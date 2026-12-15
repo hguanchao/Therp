@@ -35,6 +35,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * MVC请求日志AOP打印
@@ -45,8 +46,11 @@ import java.util.Objects;
 @Aspect
 @Profile({SysConst.DEV, SysConst.TEST})
 public class RequestLogAspect {
-    private static final List<String> HEADERS = CollUtil.asList("Tenant-Id", HttpHeaders.AUTHORIZATION,
+    private static final List<String> HEADERS = CollUtil.asList("Tenant-Id",
             HttpHeaders.CONTENT_TYPE, HttpHeaders.USER_AGENT);
+    private static final Pattern SENSITIVE_JSON = Pattern.compile(
+            "(\"(?:accessToken|refreshToken|password|secret|apiKey)\"\\s*:\\s*\")[^\"]*(\")",
+            Pattern.CASE_INSENSITIVE);
 
     /**
      * 切点
@@ -79,7 +83,7 @@ public class RequestLogAspect {
             String queryString = request.getQueryString();
             requestArgs.add(StrUtil.isNotBlank(queryString) ? queryString : StrConst.EMPTY);
         } else {
-            requestArgs.add(parseArgs(point));
+            requestArgs.add(maskSensitive(parseArgs(point)));
         }
         requestLog.append("===   IP  ===  {}\n");
         requestArgs.add(WebUtil.getIp(request));
@@ -103,7 +107,7 @@ public class RequestLogAspect {
         try {
             proceed = point.proceed();
             stopWatch.stop();
-            String result = JsonUtil.toJson(proceed);
+            String result = maskSensitive(JsonUtil.toJson(proceed));
             responseLog.append("<=== {} {} ({} ms)\n");
             responseArgs.add(requestMethod);
             responseArgs.add(requestUri);
@@ -116,13 +120,17 @@ public class RequestLogAspect {
             responseArgs.add(requestUri);
             responseArgs.add(stopWatch.getTotalTimeMillis());
             responseLog.append("===Exception===  {}\n");
-            responseArgs.add(e.getMessage());
+            responseArgs.add(maskSensitive(e.getMessage()));
             throw e;
         } finally {
             responseLog.append("================  Response End   ================\n");
             log.info(responseLog.toString(), responseArgs.toArray());
         }
         return proceed;
+    }
+
+    private String maskSensitive(String text) {
+        return text == null ? null : SENSITIVE_JSON.matcher(text).replaceAll("$1***$2");
     }
 
     /**

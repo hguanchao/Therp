@@ -4,10 +4,13 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.th.common.core.exception.ServiceException;
 import com.th.common.core.utils.BeanUtil;
+import com.th.common.core.utils.DateUtil;
 import com.th.common.core.utils.JsonUtil;
 import com.th.common.core.utils.ObjUtil;
+import com.th.common.core.utils.StrUtil;
 import com.th.common.jdbc.provider.Page;
 import com.th.common.security.utils.AuthUtil;
+import com.th.common.security.model.AuthUser;
 import com.th.erp.api.ai.dto.AiFeedbackDTO;
 import com.th.erp.api.ai.dto.AiReceiptExtractDTO;
 import com.th.erp.api.ai.dto.AiReportQueryDTO;
@@ -23,12 +26,16 @@ import com.th.erp.api.ai.vo.AiReplenishmentSuggestVO;
 import com.th.erp.api.ai.vo.AiSettlementAnomalyVO;
 import com.th.erp.api.ai.vo.AiSuggestionVO;
 import com.th.erp.api.ai.vo.AiVoucherSuggestVO;
+import com.th.erp.api.ai.vo.AiFeedbackStatsVO;
 import com.th.erp.api.common.constant.ErpStatus;
 import com.th.erp.api.masterdata.entity.Product;
 import com.th.erp.api.masterdata.entity.Store;
 import com.th.erp.api.masterdata.entity.StoreProduct;
 import com.th.erp.api.masterdata.entity.Warehouse;
 import com.th.erp.api.settlement.entity.DailySettlement;
+import com.th.erp.biz.platform.service.DataScopeService;
+import com.th.erp.biz.reporting.service.ReportService;
+import com.th.erp.api.reporting.dto.ReportQuery;
 import com.th.erp.biz.ai.mapper.AiCallLogMapper;
 import com.th.erp.biz.ai.mapper.AiFeedbackMapper;
 import com.th.erp.biz.ai.mapper.AiSuggestionMapper;
@@ -44,8 +51,10 @@ import com.th.erp.biz.retail.mapper.PosSaleLineMapper;
 import com.th.erp.biz.settlement.mapper.DailySettlementMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -56,6 +65,7 @@ import java.util.LinkedHashMap;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -83,16 +93,24 @@ public class AiService {
     private final InventoryTransferLineMapper transferLineMapper;
     private final PosSaleLineMapper saleLineMapper;
     private final DailySettlementMapper settlementMapper;
+    private final DataScopeService dataScopeService;
+    private final ReportService reportService;
 
     @Value("${spring.ai.openai.chat.model:}")
     private String modelCode;
 
     public AiReceiptExtractVO extractReceipt(AiReceiptExtractDTO body) {
+        return extractReceipt(body, null, null, null);
+    }
+
+    private AiReceiptExtractVO extractReceipt(AiReceiptExtractDTO body, byte[] fileData,
+                                              String contentType, String fileName) {
         long start = System.currentTimeMillis();
         requireAiConfigured();
         Map<String, Object> output = aiGateway.call(
                 "从采购收货单中抽取供应商、送货单号、商品行、批号和效期，仅返回 JSON 对象。",
-                JsonUtil.toJson(body), List.of("supplierName", "deliveryNoteNo", "lines"));
+                JsonUtil.toJson(body), List.of("supplierName", "deliveryNoteNo", "lines"),
+                fileData, contentType, fileName);
         AiReceiptExtractVO result = JsonUtil.toBean(JsonUtil.toJson(output), AiReceiptExtractVO.class);
         result.setScene(ErpStatus.AiScene.RECEIPT_EXTRACT);
         result.setConfidence(BigDecimal.valueOf(0.90));
@@ -105,23 +123,49 @@ public class AiService {
         return result;
     }
 
+    public AiReceiptExtractVO extractReceipt(MultipartFile file, Long purchaseOrderId) {
+        if (file == null || file.isEmpty()) {
+            throw new ServiceException("请上传收货单图片或PDF");
+        }
+        String filename = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase();
+        if (!filename.endsWith(".png") && !filename.endsWith(".jpg") && !filename.endsWith(".jpeg")
+                && !filename.endsWith(".pdf")) {
+            throw new ServiceException(42201, "仅支持 PNG、JPG 或 PDF 文件");
+        }
+        AiReceiptExtractDTO body = new AiReceiptExtractDTO();
+        body.setPurchaseOrderId(purchaseOrderId);
+        body.setDocumentName(filename);
+        try {
+            return extractReceipt(body, file.getBytes(), resolveContentType(filename, file.getContentType()), filename);
+        } catch (Exception e) {
+            if (e instanceof ServiceException serviceException) {
+                throw serviceException;
+            }
+            throw new ServiceException(42201, "读取收货单文件失败");
+        }
+    }
+
     public AiReportQueryVO reportQuery(AiReportQueryDTO body) {
         long start = System.currentTimeMillis();
         requireAiConfigured();
         Map<String, Object> output = aiGateway.call(
-                "把用户问题转成报表查询意图，仅返回 JSON 对象：metric、dimension、timeRange、filters、limit。",
-                JsonUtil.toJson(body), List.of("metric", "dimension", "timeRange", "filters", "limit"));
+                "把用户问题转成报表查询意图，仅返回 JSON 对象：reportType、companyId、startDate、endDate。reportType只允许1门店销售、2商品销售、6门店毛利。",
+                JsonUtil.toJson(body), List.of("reportType", "companyId", "startDate", "endDate"));
         AiReportQueryVO result = new AiReportQueryVO();
         result.setScene(ErpStatus.AiScene.REPORT_QUERY);
         result.setQueryPlan(output);
         result.setConfidence(BigDecimal.valueOf(0.85));
         result.setTruncated(false);
-        result.setColumns(List.of("metric", "value"));
-        Map<String, Object> row = new LinkedHashMap<>();
-        row.put("metric", String.valueOf(output.getOrDefault("metric", "")));
-        row.put("value", 0);
-        result.setRows(List.of(row));
-        result.setSummary("模型已生成查询意图，请按查询结果核对。");
+        ReportQuery query = buildReportQuery(output);
+        List<Map<String, Object>> rows = queryRows(query);
+        if (rows.size() > 100) {
+            rows = rows.subList(0, 100);
+            result.setTruncated(true);
+        }
+        result.setColumns(List.of("key", "name", "value"));
+        result.setRows(rows);
+        result.setSummary("已在授权数据范围内返回只读查询结果。");
+        result.setScopeNote("强制注入数据范围：" + query.getAllowedStoreIds() + "，最多返回100行");
         AiSuggestion suggestion = recordSuggestion(result.getScene(),
                 ErpStatus.AuditBizType.REPORT_QUERY, null, result, result.getConfidence());
         result.setQueryId(suggestion.getId());
@@ -138,6 +182,7 @@ public class AiService {
                 "根据业务单据生成会计分录建议，仅返回 JSON 对象：lines、warnings。",
                 JsonUtil.toJson(body), List.of("lines", "warnings"));
         AiVoucherSuggestVO result = JsonUtil.toBean(JsonUtil.toJson(output), AiVoucherSuggestVO.class);
+        validateVoucherLines(result);
         result.setScene(ErpStatus.AiScene.VOUCHER_SUGGEST);
         result.setConfidence(BigDecimal.valueOf(0.85));
         AiSuggestion suggestion = recordSuggestion(result.getScene(),
@@ -151,6 +196,7 @@ public class AiService {
 
     public AiReplenishmentSuggestVO replenishmentSuggest(AiReplenishmentSuggestDTO body) {
         long start = System.currentTimeMillis();
+        dataScopeService.requireStore(body.getStoreId());
         Store store = requireStore(body.getStoreId());
         Warehouse warehouse = storeWarehouse(store.getId());
         int safetyDays = body.getSafetyDays() == null ? 15 : Math.max(body.getSafetyDays(), 1);
@@ -219,6 +265,7 @@ public class AiService {
         if (daily == null) {
             throw new ServiceException("日结单不存在");
         }
+        dataScopeService.requireStore(daily.getStoreId());
         List<AiSettlementAnomalyVO.Risk> risks = new ArrayList<>();
         if (AmountUtil.nvl(daily.getCashDiff()).signum() != 0) {
             risks.add(risk("CASH_DIFF", "HIGH", "现金差异 "
@@ -310,6 +357,16 @@ public class AiService {
                 .orderByDesc(AiCallLog::getCreateTime));
     }
 
+    public AiFeedbackStatsVO feedbackStats() {
+        return new AiFeedbackStatsVO(
+                suggestionMapper.selectCount(Wrappers.<AiSuggestion>lambdaQuery()
+                        .eq(AiSuggestion::getStatus, ErpStatus.AiSuggestionStatus.PENDING)),
+                suggestionMapper.selectCount(Wrappers.<AiSuggestion>lambdaQuery()
+                        .eq(AiSuggestion::getStatus, ErpStatus.AiSuggestionStatus.ACCEPTED)),
+                suggestionMapper.selectCount(Wrappers.<AiSuggestion>lambdaQuery()
+                        .eq(AiSuggestion::getStatus, ErpStatus.AiSuggestionStatus.REJECTED)));
+    }
+
     public void unavailable() {
         throw new ServiceException(50301, "AI 模型未配置，请手工完成当前操作");
     }
@@ -318,6 +375,66 @@ public class AiService {
         if (!aiGateway.isConfigured()) {
             unavailable();
         }
+    }
+
+    private ReportQuery buildReportQuery(Map<String, Object> output) {
+        ReportQuery query = new ReportQuery();
+        int reportType;
+        Long companyId;
+        try {
+            reportType = output.get("reportType") instanceof Number number
+                    ? number.intValue() : Integer.parseInt(String.valueOf(output.get("reportType")));
+            companyId = output.get("companyId") instanceof Number number
+                    ? number.longValue() : Long.parseLong(String.valueOf(output.get("companyId")));
+        } catch (Exception e) {
+            throw new ServiceException(42201, "AI 问数结果格式不合法");
+        }
+        if (reportType != ErpStatus.ReportType.STORE_SALES
+                && reportType != ErpStatus.ReportType.PRODUCT_SALES
+                && reportType != ErpStatus.ReportType.STORE_PROFIT) {
+            throw new ServiceException(42202, "当前问数维度不在只读查询白名单内");
+        }
+        dataScopeService.requireCompanyContext(companyId);
+        query.setReportType(reportType);
+        query.setCompanyId(companyId);
+        try {
+            if (output.get("startDate") != null) {
+                query.setStartDate(DateUtil.date(LocalDate.parse(String.valueOf(output.get("startDate")))));
+            }
+            if (output.get("endDate") != null) {
+                query.setEndDate(DateUtil.date(LocalDate.parse(String.valueOf(output.get("endDate")))));
+            }
+        } catch (Exception e) {
+            throw new ServiceException(42201, "问数时间范围格式不合法");
+        }
+        AuthUser user = AuthUtil.getUser();
+        query.setAllowedCompanyIds(Set.of(companyId));
+        query.setAllowedStoreIds(dataScopeService.isUnrestricted(user)
+                ? Set.of() : dataScopeService.accessibleStoreIds(user));
+        return query;
+    }
+
+    private List<Map<String, Object>> queryRows(ReportQuery query) {
+        return switch (query.getReportType()) {
+            case ErpStatus.ReportType.STORE_SALES -> reportService.storeSales(query).stream()
+                    .map(row -> row(row.getStoreId(), row.getStoreName(), row.getNetSales()))
+                    .toList();
+            case ErpStatus.ReportType.PRODUCT_SALES -> reportService.productSales(query).stream()
+                    .map(row -> row(row.getProductId(), row.getProductName(), row.getNetSales()))
+                    .toList();
+            case ErpStatus.ReportType.STORE_PROFIT -> reportService.storeProfit(query).stream()
+                    .map(row -> row(row.getStoreId(), row.getStoreName(), row.getGrossProfit()))
+                    .toList();
+            default -> throw new ServiceException(42202, "当前问数维度不在只读查询白名单内");
+        };
+    }
+
+    private Map<String, Object> row(Object key, Object name, Object value) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("key", key);
+        row.put("name", name);
+        row.put("value", value);
+        return row;
     }
 
     private AiSuggestion recordSuggestion(int scene, int bizType, Long bizId,
@@ -363,7 +480,44 @@ public class AiService {
         log.setTokenIn(0);
         log.setTokenOut(0);
         log.setErrorCode(errorCode);
+        log.setTraceId(MDC.get("traceId"));
         callLogMapper.insert(log);
+    }
+
+    private void validateVoucherLines(AiVoucherSuggestVO result) {
+        if (result.getLines() == null || result.getLines().isEmpty()) {
+            throw new ServiceException(42201, "AI 凭证建议格式不合法");
+        }
+        BigDecimal debit = BigDecimal.ZERO;
+        BigDecimal credit = BigDecimal.ZERO;
+        for (AiVoucherSuggestVO.Line line : result.getLines()) {
+            if (line.getDirection() == null || line.getAmount() == null || line.getAmount().signum() < 0) {
+                throw new ServiceException(42201, "AI 凭证建议格式不合法");
+            }
+            if (line.getDirection() == ErpStatus.AccountDirection.DEBIT) {
+                debit = debit.add(line.getAmount());
+            } else if (line.getDirection() == ErpStatus.AccountDirection.CREDIT) {
+                credit = credit.add(line.getAmount());
+            } else {
+                throw new ServiceException(42201, "AI 凭证建议格式不合法");
+            }
+        }
+        if (debit.compareTo(credit) != 0) {
+            throw new ServiceException(42201, "AI 凭证建议借贷不平衡");
+        }
+    }
+
+    private String resolveContentType(String filename, String contentType) {
+        if (StrUtil.isNotBlank(contentType)) {
+            return contentType;
+        }
+        if (filename.endsWith(".pdf")) {
+            return "application/pdf";
+        }
+        if (filename.endsWith(".png")) {
+            return "image/png";
+        }
+        return "image/jpeg";
     }
 
     private void feedback(Long suggestionId, int action, String reason, Integer score) {

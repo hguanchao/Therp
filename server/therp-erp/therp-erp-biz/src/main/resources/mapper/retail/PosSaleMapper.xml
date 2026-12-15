@@ -60,4 +60,22 @@
         WHERE daily_id = #{dailyId} AND is_deleted = 0
     </update>
 
+    <insert id="insertIgnoreDuplicate">
+        INSERT INTO pos_sale (
+            id, company_id, store_id, shift_id, sale_no, client_sale_id,
+            sale_type, original_sale_id, biz_date, status,
+            gross_amount, discount_amount, net_amount, tax_amount, cost_amount,
+            offline_flag, sync_status, daily_id, version,
+            create_user, create_time, update_user, update_time, is_deleted
+        ) VALUES (
+            #{sale.id}, #{sale.companyId}, #{sale.storeId}, #{sale.shiftId}, #{sale.saleNo},
+            #{sale.clientSaleId}, #{sale.saleType}, #{sale.originalSaleId}, #{sale.bizDate},
+            #{sale.status}, #{sale.grossAmount}, #{sale.discountAmount}, #{sale.netAmount},
+            #{sale.taxAmount}, #{sale.costAmount}, #{sale.offlineFlag}, #{sale.syncStatus},
+            #{sale.dailyId}, #{sale.version},
+            #{sale.createUser}, now(), #{sale.updateUser}, now(), 0
+        )
+        ON CONFLICT (store_id, client_sale_id) WHERE is_deleted = 0 DO NOTHING
+    </insert>
+
 </mapper>

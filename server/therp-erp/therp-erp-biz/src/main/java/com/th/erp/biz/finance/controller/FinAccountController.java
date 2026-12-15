@@ -7,6 +7,7 @@ import com.th.erp.api.finance.dto.FinAccountDTO;
 import com.th.erp.api.finance.dto.query.FinAccountQuery;
 import com.th.erp.api.finance.vo.FinAccountVO;
 import com.th.erp.biz.finance.service.IFinAccountService;
+import com.th.erp.biz.platform.service.DataScopeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -25,6 +26,7 @@ import java.util.List;
 public class FinAccountController {
 
     private final IFinAccountService service;
+    private final DataScopeService dataScopeService;
 
     @PostMapping("/pageList")
     @PreAuthorize("finance:account:pageList")
@@ -58,6 +60,7 @@ public class FinAccountController {
     @PreAuthorize("finance:account:save")
     @Operation(summary = "会计科目-初始化默认科目与记账规则")
     public R<String> init(@RequestBody Long companyId) {
+        dataScopeService.requireCompanyContext(companyId);
         service.initDefaults(companyId);
         return R.success("初始化成功");
     }

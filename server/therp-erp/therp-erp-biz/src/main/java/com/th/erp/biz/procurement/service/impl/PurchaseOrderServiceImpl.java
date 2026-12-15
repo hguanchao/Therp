@@ -27,6 +27,7 @@ import com.th.erp.biz.masterdata.service.ISupplierService;
 import com.th.erp.biz.masterdata.service.IWarehouseService;
 import com.th.erp.biz.platform.service.AuditLogService;
 import com.th.erp.biz.platform.service.SequenceService;
+import com.th.erp.biz.platform.service.DataScopeService;
 import com.th.erp.biz.procurement.mapper.PurchaseOrderLineMapper;
 import com.th.erp.biz.procurement.mapper.PurchaseOrderMapper;
 import com.th.erp.biz.procurement.service.IPurchaseOrderService;
@@ -57,15 +58,18 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
     private final IProductService productService;
     private final SequenceService sequenceService;
     private final AuditLogService auditLogService;
+    private final DataScopeService dataScopeService;
 
     @Override
     public IPage<PurchaseOrderVO> pageList(PurchaseOrderQuery query) {
+        dataScopeService.applyCompanyScope(query);
         PurchaseOrderWrapper wrapper = PurchaseOrderWrapper.build();
         return wrapper.pageVo(page(Page.create(query), wrapper.lambda(query)));
     }
 
     @Override
     public void export(PurchaseOrderQuery query, HttpServletResponse response) throws IOException {
+        dataScopeService.applyCompanyScope(query);
         PurchaseOrderWrapper wrapper = PurchaseOrderWrapper.build();
         query.setSize(10_000);
         ExportUtil.exports("采购订单", wrapper.pageVo(page(Page.create(query), wrapper.lambda(query))).getRecords(),
@@ -78,6 +82,7 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
         if (order == null) {
             throw new ServiceException("采购订单不存在");
         }
+        dataScopeService.requireCompany(order.getCompanyId());
         PurchaseOrderVO vo = BeanUtil.copy(order, PurchaseOrderVO.class);
         List<PurchaseOrderLine> lines = lineMapper.listByOrderId(id);
         vo.setLines(BeanUtil.copy(lines, PurchaseOrderVO.Line.class));
@@ -142,6 +147,7 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
         if (order == null) {
             throw new ServiceException("采购订单不存在");
         }
+        dataScopeService.requireCompany(order.getCompanyId());
         if (order.getStatus() != ErpStatus.PurchaseOrder.DRAFT) {
             throw new ServiceException("仅草稿采购订单可以提交");
         }
@@ -162,6 +168,7 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
         if (order == null) {
             throw new ServiceException("采购订单不存在");
         }
+        dataScopeService.requireCompany(order.getCompanyId());
         if (order.getStatus() != ErpStatus.PurchaseOrder.SUBMITTED) {
             throw new ServiceException("仅已提交采购订单可以审批");
         }
@@ -182,6 +189,7 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
         if (order == null) {
             throw new ServiceException("采购订单不存在");
         }
+        dataScopeService.requireCompany(order.getCompanyId());
         if (order.getStatus() != ErpStatus.PurchaseOrder.DRAFT
                 && order.getStatus() != ErpStatus.PurchaseOrder.APPROVED) {
             throw new ServiceException("当前采购订单状态不允许作废");
@@ -204,6 +212,7 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
     }
 
     private void validateHeader(PurchaseOrderDTO body) {
+        dataScopeService.requireCompany(body.getCompanyId());
         Company company = companyService.getById(body.getCompanyId());
         if (company == null || !Integer.valueOf(1).equals(company.getStatus())) {
             throw new ServiceException("所属公司不存在或已停用");

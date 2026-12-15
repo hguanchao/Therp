@@ -7,6 +7,8 @@ import com.th.common.core.exception.ServiceException;
 import com.th.common.core.utils.BeanUtil;
 import com.th.common.core.utils.CollUtil;
 import com.th.common.core.utils.ObjUtil;
+import com.th.common.security.model.AuthUser;
+import com.th.common.security.utils.AuthUtil;
 import com.th.common.jdbc.base.ServiceImpl;
 import com.th.common.jdbc.provider.Page;
 import com.th.erp.api.masterdata.dto.StoreDTO;
@@ -29,14 +31,14 @@ import com.th.erp.biz.masterdata.service.ICompanyService;
 import com.th.erp.biz.masterdata.service.IStoreService;
 import com.th.erp.biz.masterdata.wrapper.StoreWrapper;
 import com.th.erp.biz.platform.service.AuditLogService;
+import com.th.erp.biz.platform.service.DataScopeService;
 import com.th.erp.api.common.constant.ErpStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * 门店管理服务实现
@@ -47,6 +49,7 @@ public class StoreServiceImpl extends ServiceImpl<StoreMapper, Store> implements
 
     private final ICompanyService companyService;
     private final AuditLogService auditLogService;
+    private final DataScopeService dataScopeService;
     private final WarehouseMapper warehouseMapper;
     private final StoreProductMapper storeProductMapper;
     private final PosSaleMapper posSaleMapper;
@@ -54,20 +57,35 @@ public class StoreServiceImpl extends ServiceImpl<StoreMapper, Store> implements
     private final ReplenishmentRequestMapper replenishmentRequestMapper;
 
     @Override
-    @Cacheable(cacheNames = "erp:masterdata:store:page", key = "T(com.th.common.security.utils.AuthUtil).getUserId() + ':' + #body.toString()")
     public IPage<StoreVO> pageList(StoreQuery body) {
+        AuthUser user = AuthUtil.getUser();
+        if (!dataScopeService.isUnrestricted(user)) {
+            Set<Long> storeIds = dataScopeService.accessibleStoreIds();
+            if (storeIds.isEmpty()) {
+                return Page.of(body.getCurrent(), body.getSize());
+            }
+            body.setAllowedStoreIds(storeIds);
+            Set<Long> companyIds = dataScopeService.accessibleCompanyContextIds(user);
+            if (body.getCompanyId() != null && !companyIds.contains(body.getCompanyId())) {
+                return Page.of(body.getCurrent(), body.getSize());
+            }
+        }
         StoreWrapper wrapper = StoreWrapper.build();
         IPage<Store> pages = page(Page.create(body), wrapper.lambda(body));
         return wrapper.pageVo(pages);
     }
 
     @Override
-    @CacheEvict(cacheNames = "erp:masterdata:store:page", allEntries = true)
     @Transactional(rollbackFor = Exception.class)
     public boolean save(StoreDTO body) {
         Company company = companyService.getById(body.getCompanyId());
         if (company == null) {
             throw new ServiceException("所属公司不存在");
+        }
+        if (ObjUtil.isNotEmpty(body.getId())) {
+            dataScopeService.requireStore(body.getId());
+        } else {
+            dataScopeService.requireCompany(body.getCompanyId());
         }
         Store store = BeanUtil.copy(body, Store.class);
         long count = count(Wrappers.<Store>lambdaQuery()
@@ -99,7 +117,6 @@ public class StoreServiceImpl extends ServiceImpl<StoreMapper, Store> implements
     }
 
     @Override
-    @CacheEvict(cacheNames = "erp:masterdata:store:page", allEntries = true)
     @Transactional(rollbackFor = Exception.class)
     public boolean deleted(List<Long> ids) {
         if (CollUtil.isEmpty(ids)) {
@@ -107,6 +124,7 @@ public class StoreServiceImpl extends ServiceImpl<StoreMapper, Store> implements
         }
         List<Store> stores = listByIds(ids);
         for (Long id : ids) {
+            dataScopeService.requireStore(id);
             if (warehouseMapper.selectCount(Wrappers.<Warehouse>lambdaQuery()
                     .eq(Warehouse::getStoreId, id)) > IntConst.ZERO) {
                 throw new ServiceException("门店下存在仓库，不能删除");

@@ -16,7 +16,10 @@
             status = 1
               AND is_deleted = 0
             <if test="roleIds != null and roleIds != ''">
-                AND FIND_IN_SET(id, #{roleIds})
+                AND id IN
+                <foreach collection="roleIds.split(',')" item="roleId" open="(" separator="," close=")">
+                    #{roleId}
+                </foreach>
             </if>
         </where>
     </select>
@@ -28,7 +31,10 @@
             status = 1
               AND is_deleted = 0
             <if test="userIds != null and userIds != ''">
-                AND id IN (SELECT DISTINCT role_id FROM sys_user_role WHERE FIND_IN_SET(user_id, #{userIds}))
+                AND id IN (SELECT DISTINCT role_id FROM sys_user_role WHERE user_id IN
+                <foreach collection="userIds.split(',')" item="userId" open="(" separator="," close=")">
+                    #{userId}
+                </foreach>)
             </if>
         </where>
     </select>

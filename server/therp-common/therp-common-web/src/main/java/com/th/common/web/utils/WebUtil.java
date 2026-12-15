@@ -82,25 +82,7 @@ public class WebUtil extends WebUtils {
      * @return IP
      */
     public static String getIp(HttpServletRequest request) {
-        String ip = request.getHeader("X-Requested-For");
-        if (StrUtil.isBlank(ip) || UN_KNOWN.equalsIgnoreCase(ip)) {
-            ip = request.getHeader("X-Forwarded-For");
-        }
-        if (StrUtil.isBlank(ip) || UN_KNOWN.equalsIgnoreCase(ip)) {
-            ip = request.getHeader("Proxy-Client-IP");
-        }
-        if (StrUtil.isBlank(ip) || UN_KNOWN.equalsIgnoreCase(ip)) {
-            ip = request.getHeader("WL-Proxy-Client-IP");
-        }
-        if (StrUtil.isBlank(ip) || UN_KNOWN.equalsIgnoreCase(ip)) {
-            ip = request.getHeader("HTTP_CLIENT_IP");
-        }
-        if (StrUtil.isBlank(ip) || UN_KNOWN.equalsIgnoreCase(ip)) {
-            ip = request.getHeader("HTTP_X_FORWARDED_FOR");
-        }
-        if (StrUtil.isBlank(ip) || UN_KNOWN.equalsIgnoreCase(ip)) {
-            ip = request.getRemoteAddr();
-        }
-        return StrUtil.isBlank(ip) ? null : ip.split(",")[0];
+        String ip = request.getRemoteAddr();
+        return StrUtil.isBlank(ip) || UN_KNOWN.equalsIgnoreCase(ip) ? null : ip.trim();
     }
 }

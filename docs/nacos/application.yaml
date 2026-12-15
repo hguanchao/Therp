@@ -50,6 +50,8 @@ therp:
       enabled: false
   # 安全配置
   security:
+    # 认证模式：uuid 或 jwt
+    mode: uuid
     token-header: Authorization
     token-prefix: Bearer
     token-timeout: 3600

@@ -16,6 +16,7 @@ import com.th.erp.biz.replenishment.mapper.InventoryTransferLineMapper;
 import com.th.erp.biz.replenishment.mapper.InventoryTransferMapper;
 import com.th.erp.biz.replenishment.service.IInventoryTransferService;
 import com.th.erp.biz.replenishment.wrapper.InventoryTransferWrapper;
+import com.th.erp.biz.platform.service.DataScopeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -28,9 +29,11 @@ public class InventoryTransferServiceImpl extends ServiceImpl<InventoryTransferM
         implements IInventoryTransferService {
 
     private final InventoryTransferLineMapper lineMapper;
+    private final DataScopeService dataScopeService;
 
     @Override
     public IPage<InventoryTransferVO> pageList(InventoryTransferQuery query) {
+        dataScopeService.applyStoreScope(query);
         InventoryTransferWrapper wrapper = InventoryTransferWrapper.build();
         return wrapper.pageVo(page(Page.create(query), wrapper.lambda(query)));
     }
@@ -41,6 +44,7 @@ public class InventoryTransferServiceImpl extends ServiceImpl<InventoryTransferM
         if (transfer == null) {
             throw new ServiceException("调拨单不存在");
         }
+        dataScopeService.requireStore(transfer.getToStoreId());
         InventoryTransferVO vo = BeanUtil.copy(transfer, InventoryTransferVO.class);
         vo.setLines(BeanUtil.copy(lineMapper.listByTransferId(id), InventoryTransferVO.Line.class));
         return vo;
@@ -48,6 +52,7 @@ public class InventoryTransferServiceImpl extends ServiceImpl<InventoryTransferM
 
     @Override
     public IPage<InTransitVO> pageInTransit(InTransitQuery query) {
+        dataScopeService.applyStoreScope(query);
         InventoryTransferLineMapper.TransferLineQuery lineQuery = new InventoryTransferLineMapper.TransferLineQuery();
         lineQuery.setStoreId(query.getStoreId());
         lineQuery.setRequestId(query.getRequestId());

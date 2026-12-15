@@ -5,7 +5,7 @@ import com.th.common.core.exception.ServiceException;
 import com.th.common.core.http.HttpStatus;
 import com.th.common.core.utils.CryptoUtil;
 import com.th.common.core.utils.StrUtil;
-import jakarta.servlet.http.HttpServletRequest;
+import com.th.common.web.utils.WebUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -20,9 +20,6 @@ import org.springframework.core.ParameterNameDiscoverer;
 import org.springframework.expression.ExpressionParser;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
-import org.springframework.web.context.request.RequestAttributes;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.lang.reflect.Method;
 import java.time.Duration;
@@ -37,8 +34,6 @@ public class RateLimitAspect {
     private static final String CACHE_PREFIX = "therp:rate:";
     private static final ExpressionParser EXPRESSION_PARSER = new SpelExpressionParser();
     private static final ParameterNameDiscoverer PARAMETER_NAME_DISCOVERER = new DefaultParameterNameDiscoverer();
-    private static final String UNKNOWN_KEY = "unknown";
-
     private final RedissonClient redissonClient;
 
     @Around("@annotation(rateLimit)")
@@ -63,25 +58,12 @@ public class RateLimitAspect {
         Method method = ((MethodSignature) joinPoint.getSignature()).getMethod();
         String raw = evaluate(rateLimit.key(), method, joinPoint.getArgs());
         if (StrUtil.isBlank(raw)) {
-            raw = clientIp();
+            String ip = WebUtil.getIp(WebUtil.getRequest());
+            raw = StrUtil.isBlank(ip) ? "unknown" : ip;
         }
         String logical = method.getDeclaringClass().getSimpleName() + "." + method.getName()
                 + ":" + rateLimit.permits() + ":" + rateLimit.interval() + ":" + StrUtil.toStr(raw);
         return CACHE_PREFIX + CryptoUtil.sha256Hex(logical);
-    }
-
-    private String clientIp() {
-        RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
-        if (!(attributes instanceof ServletRequestAttributes servletAttributes)) {
-            return UNKNOWN_KEY;
-        }
-        HttpServletRequest request = servletAttributes.getRequest();
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (StrUtil.isNotBlank(forwarded)) {
-            return forwarded.split(",")[0].trim();
-        }
-        String remote = request.getRemoteAddr();
-        return StrUtil.isBlank(remote) ? UNKNOWN_KEY : remote;
     }
 
     private String evaluate(String expression, Method method, Object[] args) {

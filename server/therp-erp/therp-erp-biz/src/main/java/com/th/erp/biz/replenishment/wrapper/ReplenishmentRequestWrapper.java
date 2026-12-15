@@ -3,6 +3,7 @@ package com.th.erp.biz.replenishment.wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.th.common.core.utils.BeanUtil;
+import com.th.common.core.utils.CollUtil;
 import com.th.common.core.utils.ObjUtil;
 import com.th.common.core.utils.StrUtil;
 import com.th.common.jdbc.base.BaseEntityWrapper;
@@ -24,6 +25,8 @@ public class ReplenishmentRequestWrapper
 
     public LambdaQueryWrapper<ReplenishmentRequest> lambda(ReplenishmentRequestQuery query) {
         return Wrappers.<ReplenishmentRequest>lambdaQuery()
+                .in(CollUtil.isNotEmpty(query.getAllowedStoreIds()),
+                        ReplenishmentRequest::getStoreId, query.getAllowedStoreIds())
                 .eq(ObjUtil.isNotEmpty(query.getCompanyId()), ReplenishmentRequest::getCompanyId, query.getCompanyId())
                 .eq(ObjUtil.isNotEmpty(query.getStoreId()), ReplenishmentRequest::getStoreId, query.getStoreId())
                 .like(StrUtil.isNotBlank(query.getRequestNo()), ReplenishmentRequest::getRequestNo, query.getRequestNo())

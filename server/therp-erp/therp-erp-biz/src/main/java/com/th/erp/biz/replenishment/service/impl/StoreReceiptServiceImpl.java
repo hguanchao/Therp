@@ -25,6 +25,7 @@ import com.th.erp.biz.common.util.ExportUtil;
 import com.th.erp.biz.inventory.service.InventoryService;
 import com.th.erp.biz.masterdata.service.IStoreService;
 import com.th.erp.biz.platform.service.AuditLogService;
+import com.th.erp.biz.platform.service.DataScopeService;
 import com.th.erp.biz.platform.service.SequenceService;
 import com.th.erp.biz.replenishment.mapper.InventoryTransferLineMapper;
 import com.th.erp.biz.replenishment.mapper.InventoryTransferMapper;
@@ -61,15 +62,18 @@ public class StoreReceiptServiceImpl extends ServiceImpl<StoreReceiptMapper, Sto
     private final InventoryService inventoryService;
     private final SequenceService sequenceService;
     private final AuditLogService auditLogService;
+    private final DataScopeService dataScopeService;
 
     @Override
     public IPage<StoreReceiptVO> pageList(StoreReceiptQuery query) {
+        dataScopeService.applyStoreScope(query);
         StoreReceiptWrapper wrapper = StoreReceiptWrapper.build();
         return wrapper.pageVo(page(Page.create(query), wrapper.lambda(query)));
     }
 
     @Override
     public void export(StoreReceiptQuery query, HttpServletResponse response) throws IOException {
+        dataScopeService.applyStoreScope(query);
         StoreReceiptWrapper wrapper = StoreReceiptWrapper.build();
         query.setSize(10_000);
         ExportUtil.exports("门店收货", wrapper.pageVo(page(Page.create(query), wrapper.lambda(query))).getRecords(),
@@ -82,6 +86,7 @@ public class StoreReceiptServiceImpl extends ServiceImpl<StoreReceiptMapper, Sto
         if (receipt == null) {
             throw new ServiceException("门店收货单不存在");
         }
+        dataScopeService.requireStore(receipt.getStoreId());
         StoreReceiptVO vo = BeanUtil.copy(receipt, StoreReceiptVO.class);
         vo.setLines(BeanUtil.copy(lineMapper.listByReceiptId(id), StoreReceiptVO.Line.class));
         return vo;
@@ -94,6 +99,7 @@ public class StoreReceiptServiceImpl extends ServiceImpl<StoreReceiptMapper, Sto
         if (transfer == null) {
             throw new ServiceException("调拨单不存在");
         }
+        dataScopeService.requireStore(transfer.getToStoreId());
         if (transfer.getStatus() != ErpStatus.Transfer.SHIPPED
                 && transfer.getStatus() != ErpStatus.Transfer.PARTIALLY_RECEIVED) {
             throw new ServiceException("调拨单状态不允许收货");
@@ -179,6 +185,7 @@ public class StoreReceiptServiceImpl extends ServiceImpl<StoreReceiptMapper, Sto
         if (receipt == null) {
             throw new ServiceException("门店收货单不存在");
         }
+        dataScopeService.requireStore(receipt.getStoreId());
         if (receipt.getStatus() == ErpStatus.StoreReceipt.CONFIRMED) {
             return detail(id);
         }

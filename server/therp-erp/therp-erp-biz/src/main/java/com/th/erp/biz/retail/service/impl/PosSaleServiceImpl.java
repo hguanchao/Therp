@@ -1,6 +1,7 @@
 package com.th.erp.biz.retail.service.impl;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.th.common.core.exception.ServiceException;
 import com.th.common.core.utils.BeanUtil;
@@ -37,6 +38,7 @@ import com.th.erp.biz.masterdata.service.IStoreProductService;
 import com.th.erp.biz.masterdata.service.IStoreService;
 import com.th.erp.biz.masterdata.service.IWarehouseService;
 import com.th.erp.biz.platform.service.AuditLogService;
+import com.th.erp.biz.platform.service.DataScopeService;
 import com.th.erp.biz.platform.service.SequenceService;
 import com.th.erp.biz.retail.mapper.PosCatalogMapper;
 import com.th.erp.biz.retail.mapper.PosPaymentMapper;
@@ -47,7 +49,6 @@ import com.th.erp.biz.retail.service.IPosSaleService;
 import com.th.erp.biz.retail.wrapper.PosSaleWrapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -84,9 +85,11 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
     private final InventoryService inventoryService;
     private final SequenceService sequenceService;
     private final AuditLogService auditLogService;
+    private final DataScopeService dataScopeService;
 
     @Override
     public List<PosProductVO> products(PosProductQuery query) {
+        dataScopeService.requireStore(query.getStoreId());
         Store store = requireStore(query.getStoreId());
         Warehouse warehouse = storeWarehouse(store.getId());
         PosCatalogMapper.CatalogQuery catalogQuery = new PosCatalogMapper.CatalogQuery();
@@ -121,6 +124,7 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
 
     @Override
     public List<PosStockVO> stock(PosStockQuery query) {
+        dataScopeService.requireStore(query.getStoreId());
         Store store = requireStore(query.getStoreId());
         Warehouse warehouse = storeWarehouse(store.getId());
         PosCatalogMapper.CatalogQuery stockQuery = new PosCatalogMapper.CatalogQuery();
@@ -143,6 +147,7 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PosSalePostVO createSale(PosSaleDTO body, boolean offlineSync) {
+        dataScopeService.requireStore(body.getStoreId());
         return createSaleInternal(body, offlineSync, false);
     }
 
@@ -191,18 +196,9 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
         sale.setOfflineFlag(offline ? 1 : 0);
         sale.setSyncStatus(ErpStatus.SyncStatus.SYNCED);
         sale.setVersion(0);
-        try {
-            save(sale);
-        } catch (DataIntegrityViolationException e) {
-            PosSale conflicted = getBaseMapper().selectByClientSaleId(clientSaleQuery(store.getId(), body.getClientSaleId()));
-            if (conflicted != null) {
-                return toPost(conflicted);
-            }
-            String message = e.getMostSpecificCause().getMessage();
-            if (message != null && (message.contains("duplicate key") || message.contains("23505"))) {
-                throw new ServiceException("销售单已存在，请勿重复提交");
-            }
-            throw e;
+        PosSale conflicted = insertSale(sale, store.getId(), body.getClientSaleId());
+        if (conflicted != null) {
+            return toPost(conflicted);
         }
 
         BigDecimal costAmount = BigDecimal.ZERO;
@@ -240,6 +236,7 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PosSalePostVO createReturn(PosReturnDTO body, boolean offlineSync) {
+        dataScopeService.requireStore(body.getStoreId());
         PosSale existing = getBaseMapper().selectByClientSaleId(clientSaleQuery(body.getStoreId(), body.getClientSaleId()));
         if (existing != null) {
             if (Integer.valueOf(ErpStatus.SyncStatus.CONFLICT).equals(existing.getSyncStatus())) {
@@ -340,18 +337,9 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
         sale.setOfflineFlag(offlineSync ? 1 : 0);
         sale.setSyncStatus(ErpStatus.SyncStatus.SYNCED);
         sale.setVersion(0);
-        try {
-            save(sale);
-        } catch (DataIntegrityViolationException e) {
-            PosSale conflicted = getBaseMapper().selectByClientSaleId(clientSaleQuery(store.getId(), body.getClientSaleId()));
-            if (conflicted != null) {
-                return toPost(conflicted);
-            }
-            String message = e.getMostSpecificCause().getMessage();
-            if (message != null && (message.contains("duplicate key") || message.contains("23505"))) {
-                throw new ServiceException("退货单已存在，请勿重复提交");
-            }
-            throw e;
+        PosSale conflicted = insertSale(sale, store.getId(), body.getClientSaleId());
+        if (conflicted != null) {
+            return toPost(conflicted);
         }
 
         BigDecimal netAmount = BigDecimal.ZERO;
@@ -403,6 +391,7 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
 
     @Override
     public IPage<PosSaleVO> pageList(PosSaleQuery query) {
+        dataScopeService.applyStoreScope(query);
         PosSaleWrapper wrapper = PosSaleWrapper.build();
         return wrapper.pageVo(page(Page.create(query), wrapper.lambda(query)));
     }
@@ -413,6 +402,7 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
         if (sale == null) {
             throw new ServiceException("POS 销售单不存在");
         }
+        dataScopeService.requireStore(sale.getStoreId());
         PosSaleVO vo = PosSaleWrapper.build().vo(sale);
         List<PosSaleLine> lines = lineMapper.listBySaleId(id);
         Map<Long, Product> products = productService.listByIds(lines.stream()
@@ -451,6 +441,7 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void recordConflict(PosSaleDTO body) {
+        dataScopeService.requireStore(body.getStoreId());
         PosSale existing = getBaseMapper().selectByClientSaleId(clientSaleQuery(body.getStoreId(), body.getClientSaleId()));
         if (existing != null) {
             return;
@@ -490,6 +481,7 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
         if (sale == null) {
             throw new ServiceException("POS 销售单不存在");
         }
+        dataScopeService.requireStore(sale.getStoreId());
         if (!Integer.valueOf(ErpStatus.SyncStatus.CONFLICT).equals(sale.getSyncStatus())) {
             throw new ServiceException("仅离线同步冲突记录可以处理");
         }
@@ -521,9 +513,6 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
             if (item.getRetailPrice() != null) {
                 if (!offline && item.getRetailPrice().compareTo(retailPrice) != 0) {
                     throw new ServiceException("商品[" + product.getCode() + "]价格已变更，请刷新后重试");
-                }
-                if (offline && item.getRetailPrice().signum() > 0) {
-                    retailPrice = item.getRetailPrice();
                 }
             }
             List<InventoryBalance> balances = inventoryService.listBalance(store.getCompanyId(),
@@ -718,6 +707,20 @@ public class PosSaleServiceImpl extends ServiceImpl<PosSaleMapper, PosSale> impl
         query.setStoreId(storeId);
         query.setClientSaleId(clientSaleId);
         return query;
+    }
+
+    private PosSale insertSale(PosSale sale, Long storeId, String clientSaleId) {
+        sale.setId(IdWorker.getId());
+        sale.setCreateUser(AuthUtil.getUserId());
+        sale.setUpdateUser(AuthUtil.getUserId());
+        if (getBaseMapper().insertIgnoreDuplicate(sale) > 0) {
+            return null;
+        }
+        PosSale existing = getBaseMapper().selectByClientSaleId(clientSaleQuery(storeId, clientSaleId));
+        if (existing == null) {
+            throw new ServiceException("单据已存在，请勿重复提交");
+        }
+        return existing;
     }
 
     private PosSaleLineMapper.SaleLineQuery returnedBatchQuery(Long originalSaleId,

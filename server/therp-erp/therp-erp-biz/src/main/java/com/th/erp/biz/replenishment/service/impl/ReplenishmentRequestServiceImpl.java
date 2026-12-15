@@ -34,6 +34,7 @@ import com.th.erp.biz.masterdata.service.IProductService;
 import com.th.erp.biz.masterdata.service.IStoreService;
 import com.th.erp.biz.masterdata.service.IWarehouseService;
 import com.th.erp.biz.platform.service.AuditLogService;
+import com.th.erp.biz.platform.service.DataScopeService;
 import com.th.erp.biz.platform.service.SequenceService;
 import com.th.erp.biz.replenishment.mapper.InventoryTransferLineMapper;
 import com.th.erp.biz.replenishment.mapper.InventoryTransferMapper;
@@ -79,9 +80,11 @@ public class ReplenishmentRequestServiceImpl
     private final IInventoryTransferService inventoryTransferService;
     private final SequenceService sequenceService;
     private final AuditLogService auditLogService;
+    private final DataScopeService dataScopeService;
 
     @Override
     public IPage<ReplenishmentRequestVO> pageList(ReplenishmentRequestQuery query) {
+        dataScopeService.applyStoreScope(query);
         ReplenishmentRequestWrapper wrapper = ReplenishmentRequestWrapper.build();
         return wrapper.pageVo(page(Page.create(query), wrapper.lambda(query)));
     }
@@ -92,6 +95,7 @@ public class ReplenishmentRequestServiceImpl
         if (request == null) {
             throw new ServiceException("补货申请不存在");
         }
+        dataScopeService.requireStore(request.getStoreId());
         ReplenishmentRequestVO vo = BeanUtil.copy(request, ReplenishmentRequestVO.class);
         vo.setLines(BeanUtil.copy(lineMapper.listByRequestId(id), ReplenishmentRequestVO.Line.class));
         return vo;
@@ -100,6 +104,7 @@ public class ReplenishmentRequestServiceImpl
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ReplenishmentRequestVO save(ReplenishmentRequestDTO body) {
+        dataScopeService.requireStore(body.getStoreId());
         Company company = companyService.getById(body.getCompanyId());
         if (company == null || !Integer.valueOf(1).equals(company.getStatus())) {
             throw new ServiceException("所属公司不存在或已停用");
@@ -181,6 +186,7 @@ public class ReplenishmentRequestServiceImpl
         if (request == null) {
             throw new ServiceException("补货申请不存在");
         }
+        dataScopeService.requireStore(request.getStoreId());
         if (request.getStatus() != ErpStatus.Replenishment.DRAFT) {
             throw new ServiceException("仅草稿补货申请可以提交");
         }
@@ -201,6 +207,7 @@ public class ReplenishmentRequestServiceImpl
         if (request == null) {
             throw new ServiceException("补货申请不存在");
         }
+        dataScopeService.requireStore(request.getStoreId());
         if (request.getStatus() != ErpStatus.Replenishment.SUBMITTED) {
             throw new ServiceException("仅已提交补货申请可以审批");
         }
@@ -246,6 +253,7 @@ public class ReplenishmentRequestServiceImpl
         if (request == null) {
             throw new ServiceException("补货申请不存在");
         }
+        dataScopeService.requireStore(request.getStoreId());
         if (request.getStatus() != ErpStatus.Replenishment.APPROVED) {
             throw new ServiceException("仅已审批补货申请可以调拨出库");
         }

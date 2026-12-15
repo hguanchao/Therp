@@ -17,6 +17,7 @@ interface SettlementRow {
 const rows = ref<SettlementRow[]>([])
 const total = ref(0)
 const detail = ref<Record<string, unknown> | null>(null)
+const detailVisible = ref(false)
 const query = reactive({ current: 1, size: 20, storeId: undefined as number | undefined })
 const reconcileForm = reactive({ id: 0, actualCash: 0, differenceReason: '' })
 const importFile = ref<File | null>(null)
@@ -36,7 +37,8 @@ async function createSettlement() {
     ElMessage.warning('请先选择门店')
     return
   }
-  const today = new Date().toISOString().slice(0, 10)
+  const now = new Date()
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
   const value = await erpApi.post<SettlementRow>('settlements', { storeId: query.storeId, bizDate: today })
   await openDetail(value.id)
   await load()
@@ -44,6 +46,7 @@ async function createSettlement() {
 
 async function openDetail(id: number) {
   detail.value = await erpApi.detail<Record<string, unknown>>('settlements', id)
+  detailVisible.value = true
   reconcileForm.id = id
 }
 
@@ -99,7 +102,7 @@ void load()
       </el-table-column>
     </el-table>
     <el-pagination class="pagination" layout="total, prev, pager, next" :total="total" :page-size="query.size" :current-page="query.current" @current-change="query.current = $event; load()" />
-    <el-dialog v-model="detail" title="日结详情与对账" width="900px">
+    <el-dialog v-model="detailVisible" title="日结详情与对账" width="900px">
       <pre>{{ JSON.stringify(detail, null, 2) }}</pre>
       <div class="form-grid">
         <el-form-item label="实际现金"><el-input-number v-model="reconcileForm.actualCash" :min="0" :precision="2" /></el-form-item>

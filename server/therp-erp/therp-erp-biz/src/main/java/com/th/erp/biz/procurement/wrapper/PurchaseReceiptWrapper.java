@@ -3,6 +3,7 @@ package com.th.erp.biz.procurement.wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.th.common.core.utils.BeanUtil;
+import com.th.common.core.utils.CollUtil;
 import com.th.common.core.utils.ObjUtil;
 import com.th.common.core.utils.StrUtil;
 import com.th.common.jdbc.base.BaseEntityWrapper;
@@ -26,6 +27,8 @@ public class PurchaseReceiptWrapper extends BaseEntityWrapper<PurchaseReceipt, P
 
     public LambdaQueryWrapper<PurchaseReceipt> lambda(PurchaseReceiptQuery query) {
         return Wrappers.<PurchaseReceipt>lambdaQuery()
+                .in(CollUtil.isNotEmpty(query.getAllowedCompanyIds()),
+                        PurchaseReceipt::getCompanyId, query.getAllowedCompanyIds())
                 .eq(ObjUtil.isNotEmpty(query.getCompanyId()), PurchaseReceipt::getCompanyId, query.getCompanyId())
                 .eq(ObjUtil.isNotEmpty(query.getOrderId()), PurchaseReceipt::getOrderId, query.getOrderId())
                 .eq(ObjUtil.isNotEmpty(query.getWarehouseId()), PurchaseReceipt::getWarehouseId, query.getWarehouseId())

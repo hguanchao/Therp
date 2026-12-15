@@ -11,14 +11,15 @@ import com.th.erp.api.inventory.entity.InventoryBalance;
 import com.th.erp.api.inventory.entity.InventoryBatch;
 import com.th.erp.api.inventory.entity.InventoryTxn;
 import com.th.erp.api.masterdata.entity.Product;
+import com.th.erp.api.masterdata.entity.Warehouse;
 import com.th.erp.biz.common.util.AmountUtil;
 import com.th.erp.biz.inventory.mapper.InventoryBalanceMapper;
 import com.th.erp.biz.inventory.mapper.InventoryBatchMapper;
 import com.th.erp.biz.inventory.mapper.InventoryTxnMapper;
 import com.th.erp.biz.masterdata.service.IProductService;
+import com.th.erp.biz.masterdata.service.IWarehouseService;
 import com.th.erp.biz.platform.service.SequenceService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,6 +41,7 @@ public class InventoryService {
     private final InventoryBalanceMapper balanceMapper;
     private final InventoryTxnMapper txnMapper;
     private final IProductService productService;
+    private final IWarehouseService warehouseService;
     private final SequenceService sequenceService;
 
     @Transactional(rollbackFor = Exception.class)
@@ -66,6 +68,7 @@ public class InventoryService {
             return existing;
         }
         InventoryBatch batch = new InventoryBatch();
+        batch.setId(IdWorker.getId());
         batch.setCompanyId(companyId);
         batch.setWarehouseId(warehouseId);
         batch.setProductId(productId);
@@ -73,18 +76,21 @@ public class InventoryService {
         batch.setProductionDate(productionDate);
         batch.setExpiryDate(expiryDate);
         batch.setStatus(1);
-        try {
-            batchMapper.insert(batch);
-            return batch;
-        } catch (DuplicateKeyException e) {
-            return batchMapper.findOne(batchQuery(warehouseId, productId, batchNo));
+        batch.setCreateUser(AuthUtil.getUserId());
+        batch.setUpdateUser(AuthUtil.getUserId());
+        batchMapper.insertIfAbsent(batch);
+        InventoryBatch saved = batchMapper.findOne(batchQuery(warehouseId, productId, batchNo));
+        if (saved == null) {
+            throw new ServiceException("批次创建失败");
         }
+        return saved;
     }
 
     @Transactional(rollbackFor = Exception.class)
     public Long increase(Long companyId, Long warehouseId, Long productId, Long batchId,
                          BigDecimal qty, BigDecimal unitCost, BigDecimal amount,
                          Integer bizType, Long bizId, Long bizLineId, Date occurredAt) {
+        requireWarehouseCompany(companyId, warehouseId);
         Long userId = AuthUtil.getUserId();
         InventoryBalanceMapper.BalanceDTO dto = InventoryBalanceMapper.BalanceDTO.builder()
                 .id(IdWorker.getId())
@@ -105,6 +111,7 @@ public class InventoryService {
     @Transactional(rollbackFor = Exception.class)
     public DecreaseResult decrease(Long companyId, Long warehouseId, Long productId, Long batchId,
                                    BigDecimal qty, Integer bizType, Long bizId, Long bizLineId, Date occurredAt) {
+        requireWarehouseCompany(companyId, warehouseId);
         Long userId = AuthUtil.getUserId();
         InventoryBalanceMapper.BalanceDTO dto = InventoryBalanceMapper.BalanceDTO.builder()
                 .companyId(companyId)
@@ -130,6 +137,7 @@ public class InventoryService {
     public void reverseIncrease(Long companyId, Long warehouseId, Long productId, Long batchId,
                                 BigDecimal qty, BigDecimal amount, Long bizId, Long bizLineId,
                                 Date occurredAt) {
+        requireWarehouseCompany(companyId, warehouseId);
         Long userId = AuthUtil.getUserId();
         InventoryBalanceMapper.BalanceDTO dto = InventoryBalanceMapper.BalanceDTO.builder()
                 .companyId(companyId)
@@ -202,6 +210,16 @@ public class InventoryService {
         query.setBizType(bizType);
         query.setBizId(bizId);
         return query;
+    }
+
+    private void requireWarehouseCompany(Long companyId, Long warehouseId) {
+        Warehouse warehouse = warehouseService.getById(warehouseId);
+        if (warehouse == null || !Integer.valueOf(1).equals(warehouse.getStatus())) {
+            throw new ServiceException("仓库不存在或已停用");
+        }
+        if (!companyId.equals(warehouse.getCompanyId())) {
+            throw new ServiceException("仓库不属于所选公司");
+        }
     }
 
     private Long writeTxn(Long companyId, Integer txnType, Integer bizType, Long bizId, Long bizLineId,

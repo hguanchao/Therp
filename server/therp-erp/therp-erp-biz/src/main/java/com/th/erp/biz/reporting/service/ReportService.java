@@ -4,12 +4,14 @@ import com.th.common.core.exception.ServiceException;
 import com.th.common.core.utils.DateUtil;
 import com.th.common.core.utils.JsonUtil;
 import com.th.common.core.utils.ObjUtil;
+import com.th.common.core.utils.StrUtil;
 import com.th.common.core.utils.PoiUtil;
 import com.th.common.security.utils.AuthUtil;
 import com.th.common.security.model.AuthUser;
 import com.th.erp.api.common.constant.ErpStatus;
 import com.th.erp.api.reporting.dto.AsyncExportResultDTO;
 import com.th.erp.api.reporting.dto.ReportExportDTO;
+import com.th.erp.api.reporting.dto.ReportExportTaskPayload;
 import com.th.erp.api.reporting.dto.ReportQuery;
 import com.th.erp.api.reporting.entity.RptExportTask;
 import com.th.erp.api.reporting.vo.DailySettlementReportVO;
@@ -27,6 +29,7 @@ import com.alibaba.excel.ExcelWriter;
 import com.alibaba.excel.write.metadata.WriteSheet;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import org.springframework.scheduling.annotation.Scheduled;
 
@@ -153,10 +156,14 @@ public class ReportService {
         if (started == null) {
             return;
         }
+        String traceId = MDC.get("traceId");
         started.setStatus(ErpStatus.ReportExportStatus.RUNNING);
         started.setStartedAt(new Date());
         exportTaskMapper.updateById(started);
         try {
+            if (StrUtil.isNotBlank(traceId)) {
+                MDC.put("traceId", traceId);
+            }
             normalize(query);
             String filePath = storage.save(taskId, output -> writeExcel(query, output));
             RptExportTask task = new RptExportTask();
@@ -176,6 +183,11 @@ public class ReportService {
             task.setFinishedAt(new Date());
             exportTaskMapper.updateById(task);
         } finally {
+            if (StrUtil.isBlank(traceId)) {
+                MDC.remove("traceId");
+            } else {
+                MDC.put("traceId", traceId);
+            }
             exportRowCount.remove();
         }
     }
@@ -195,7 +207,11 @@ public class ReportService {
         persisted.setExpiryWarnOnly(query.getExpiryWarnOnly());
         persisted.setDiffOnly(query.getDiffOnly());
         persisted.setReportType(query.getReportType());
-        task.setQueryParams(JsonUtil.toJson(persisted));
+        ReportExportTaskPayload payload = new ReportExportTaskPayload();
+        payload.setQuery(persisted);
+        payload.setAllowedCompanyIds(query.getAllowedCompanyIds());
+        payload.setAllowedStoreIds(query.getAllowedStoreIds());
+        task.setQueryParams(JsonUtil.toJson(payload));
         task.setStatus(ErpStatus.ReportExportStatus.PENDING);
         exportTaskMapper.insert(task);
         AsyncExportResultDTO result = new AsyncExportResultDTO();
@@ -216,14 +232,17 @@ public class ReportService {
                         .lt(RptExportTask::getCreateTime,
                                 new Date(System.currentTimeMillis() - 60000L)));
         for (RptExportTask task : pending) {
-            ReportExportDTO query = JsonUtil.toBean(task.getQueryParams(), ReportExportDTO.class);
+            ReportExportTaskPayload payload = JsonUtil.toBean(task.getQueryParams(), ReportExportTaskPayload.class);
+            ReportExportDTO query = payload == null ? null : payload.getQuery();
             if (query == null) {
                 task.setStatus(ErpStatus.ReportExportStatus.FAILED);
-                task.setErrorMsg("导出参数缺失");
+                task.setErrorMsg("导出参数或数据范围缺失");
                 task.setFinishedAt(new Date());
                 exportTaskMapper.updateById(task);
                 continue;
             }
+            query.setAllowedCompanyIds(payload.getAllowedCompanyIds());
+            query.setAllowedStoreIds(payload.getAllowedStoreIds());
             if (!recovered.add(task.getId())) {
                 continue;
             }
@@ -299,15 +318,19 @@ public class ReportService {
             throw new ServiceException("所属公司不能为空");
         }
         AuthUser user = AuthUtil.getUser();
-        dataScopeService.requireCompany(query.getCompanyId());
-        if (query.getStoreId() != null) {
-            dataScopeService.requireStore(query.getStoreId());
+        if (user == null) {
+            if (query.getAllowedCompanyIds() == null || query.getAllowedCompanyIds().isEmpty()) {
+                throw new ServiceException("报表数据范围缺失，请重新提交导出");
+            }
+        } else {
+            dataScopeService.requireCompanyContext(query.getCompanyId());
+            if (query.getStoreId() != null) {
+                dataScopeService.requireStore(query.getStoreId());
+            }
+            query.setAllowedCompanyIds(Set.of(query.getCompanyId()));
+            query.setAllowedStoreIds(dataScopeService.isUnrestricted(user)
+                    ? Set.of() : dataScopeService.accessibleStoreIds(user));
         }
-        Set<Long> companyIds = Set.of(query.getCompanyId());
-        Set<Long> storeIds = dataScopeService.isUnrestricted(user)
-                ? Set.of() : dataScopeService.deptIds(user);
-        query.setAllowedCompanyIds(companyIds);
-        query.setAllowedStoreIds(storeIds);
         LocalDate end = query.getEndDate() == null ? LocalDate.now() : toLocalDate(query.getEndDate());
         LocalDate start = query.getStartDate() == null ? end.minusDays(29) : toLocalDate(query.getStartDate());
         if (start.isAfter(end)) {

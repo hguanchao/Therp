@@ -12,4 +12,17 @@
         LIMIT 1
     </select>
 
+    <insert id="insertIfAbsent">
+        INSERT INTO inv_batch (
+            id, company_id, warehouse_id, product_id, batch_no,
+            production_date, expiry_date, status,
+            create_user, create_time, update_user, update_time, is_deleted
+        ) VALUES (
+            #{batch.id}, #{batch.companyId}, #{batch.warehouseId}, #{batch.productId}, #{batch.batchNo},
+            #{batch.productionDate}, #{batch.expiryDate}, #{batch.status},
+            #{batch.createUser}, now(), #{batch.updateUser}, now(), 0
+        )
+        ON CONFLICT (warehouse_id, product_id, batch_no) DO NOTHING
+    </insert>
+
 </mapper>

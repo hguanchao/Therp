@@ -20,4 +20,6 @@ public interface InventoryBatchMapper extends BaseMapper<InventoryBatch> {
     }
 
     InventoryBatch findOne(@Param("query") BatchQuery query);
+
+    int insertIfAbsent(@Param("batch") InventoryBatch batch);
 }

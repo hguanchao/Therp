@@ -28,7 +28,10 @@
         <where>
             status = 1 AND is_deleted = 0
             <if test="roleIds != null and roleIds != ''">
-                AND id IN (SELECT DISTINCT menu_id FROM sys_role_menu WHERE FIND_IN_SET(role_id, #{roleIds}))
+                AND id IN (SELECT DISTINCT menu_id FROM sys_role_menu WHERE role_id IN
+                <foreach collection="roleIds.split(',')" item="roleId" open="(" separator="," close=")">
+                    #{roleId}
+                </foreach>)
             </if>
         </where>
     </select>

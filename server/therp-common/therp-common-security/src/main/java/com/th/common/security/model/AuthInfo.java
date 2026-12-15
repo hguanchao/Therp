@@ -5,6 +5,7 @@ import lombok.Data;
 
 import java.io.Serializable;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 认证信息类
@@ -30,6 +31,12 @@ public class AuthInfo implements Serializable {
     @Schema(description = "超级管理员 0：否 1：是")
     private Integer isSuper;
 
+    @Schema(description = "用户角色id，逗号分隔")
+    private String roleId;
+
+    @Schema(description = "令牌类型：UUID 或 JWT")
+    private String tokenType;
+
     @Schema(description = "认证请求头名称")
     private String tokenHeader;
 
@@ -38,6 +45,12 @@ public class AuthInfo implements Serializable {
 
     @Schema(description = "访问令牌")
     private String accessToken;
+
+    @Schema(description = "刷新令牌，仅 JWT 模式非空")
+    private String refreshToken;
+
+    @Schema(description = "可见门店组织节点id")
+    private Set<Long> dataDeptIds;
 
     @Schema(description = "用户角色权限列表")
     private List<AuthPerm> permissions;

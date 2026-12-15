@@ -27,8 +27,6 @@ import com.th.erp.biz.platform.service.AuditLogService;
 import com.th.erp.api.common.constant.ErpStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -47,7 +45,6 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
     private final InventoryBalanceMapper inventoryBalanceMapper;
 
     @Override
-    @Cacheable(cacheNames = "erp:masterdata:product:page", key = "T(com.th.common.security.utils.AuthUtil).getUserId() + ':' + #body.toString()")
     public IPage<ProductVO> pageList(ProductQuery body) {
         ProductWrapper wrapper = ProductWrapper.build();
         IPage<Product> pages = page(Page.create(body), wrapper.lambda(body));
@@ -55,7 +52,6 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
     }
 
     @Override
-    @CacheEvict(cacheNames = "erp:masterdata:product:page", allEntries = true)
     @Transactional(rollbackFor = Exception.class)
     public boolean save(ProductDTO body) {
         Product product = BeanUtil.copy(body, Product.class);
@@ -75,7 +71,6 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
     }
 
     @Override
-    @CacheEvict(cacheNames = "erp:masterdata:product:page", allEntries = true)
     @Transactional(rollbackFor = Exception.class)
     public boolean deleted(List<Long> ids) {
         if (CollUtil.isEmpty(ids)) {

@@ -3,6 +3,7 @@ package com.th.erp.biz.replenishment.wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.th.common.core.utils.BeanUtil;
+import com.th.common.core.utils.CollUtil;
 import com.th.common.core.utils.ObjUtil;
 import com.th.common.core.utils.StrUtil;
 import com.th.common.jdbc.base.BaseEntityWrapper;
@@ -23,6 +24,8 @@ public class InventoryTransferWrapper extends BaseEntityWrapper<InventoryTransfe
 
     public LambdaQueryWrapper<InventoryTransfer> lambda(InventoryTransferQuery query) {
         return Wrappers.<InventoryTransfer>lambdaQuery()
+                .in(CollUtil.isNotEmpty(query.getAllowedStoreIds()),
+                        InventoryTransfer::getToStoreId, query.getAllowedStoreIds())
                 .eq(ObjUtil.isNotEmpty(query.getCompanyId()), InventoryTransfer::getCompanyId, query.getCompanyId())
                 .eq(ObjUtil.isNotEmpty(query.getStoreId()), InventoryTransfer::getToStoreId, query.getStoreId())
                 .eq(ObjUtil.isNotEmpty(query.getRequestId()), InventoryTransfer::getRequestId, query.getRequestId())
