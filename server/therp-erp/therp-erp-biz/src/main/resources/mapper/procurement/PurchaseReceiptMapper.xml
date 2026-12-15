@@ -7,4 +7,59 @@
         SELECT * FROM pur_receipt WHERE id = #{id} AND is_deleted = 0 FOR UPDATE
     </select>
 
+    <select id="selectPageList" resultType="com.th.erp.api.procurement.vo.PurchaseReceiptVO">
+        SELECT *
+          FROM pur_receipt
+         WHERE is_deleted = 0
+        <if test="query.allowedCompanyIds != null or query.selfUserId != null">
+           AND (
+            <trim prefixOverrides="AND |OR ">
+                <if test="query.allowedCompanyIds != null and !query.allowedCompanyIds.isEmpty()">
+                    company_id IN
+                    <foreach collection="query.allowedCompanyIds" item="companyId" open="(" separator="," close=")">
+                        #{companyId}
+                    </foreach>
+                </if>
+                <if test="query.selfUserId != null">
+                    OR create_user = #{query.selfUserId}
+                </if>
+            </trim>
+           )
+        </if>
+        <if test="query.companyId != null">
+            AND company_id = #{query.companyId}
+        </if>
+        <if test="query.orderId != null">
+            AND order_id = #{query.orderId}
+        </if>
+        <if test="query.supplierId != null">
+            AND supplier_id = #{query.supplierId}
+        </if>
+        <if test="query.warehouseId != null">
+            AND warehouse_id = #{query.warehouseId}
+        </if>
+        <if test="query.productId != null">
+            AND EXISTS (
+                SELECT 1
+                  FROM pur_receipt_line l
+                 WHERE l.receipt_id = pur_receipt.id
+                   AND l.product_id = #{query.productId}
+                   AND l.is_deleted = 0
+            )
+        </if>
+        <if test="query.receiptNo != null and query.receiptNo.trim() != ''">
+            AND receipt_no LIKE CONCAT('%', #{query.receiptNo}, '%')
+        </if>
+        <if test="query.status != null">
+            AND status = #{query.status}
+        </if>
+        <if test="query.startDate != null">
+            AND receipt_date &gt;= #{query.startDate}
+        </if>
+        <if test="query.endDate != null">
+            AND receipt_date &lt;= #{query.endDate}
+        </if>
+         ORDER BY create_time DESC, id DESC
+    </select>
+
 </mapper>

@@ -39,7 +39,6 @@ import com.th.erp.biz.procurement.mapper.PurchaseOrderMapper;
 import com.th.erp.biz.procurement.mapper.PurchaseReceiptLineMapper;
 import com.th.erp.biz.procurement.mapper.PurchaseReceiptMapper;
 import com.th.erp.biz.procurement.service.IPurchaseReceiptService;
-import com.th.erp.biz.procurement.wrapper.PurchaseReceiptWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -79,16 +78,14 @@ public class PurchaseReceiptServiceImpl extends ServiceImpl<PurchaseReceiptMappe
     @Override
     public IPage<PurchaseReceiptVO> pageList(PurchaseReceiptQuery query) {
         dataScopeService.applyCompanyScope(query);
-        PurchaseReceiptWrapper wrapper = PurchaseReceiptWrapper.build();
-        return wrapper.pageVo(page(Page.create(query), wrapper.lambda(query)));
+        return getBaseMapper().selectPageList(Page.create(query), query);
     }
 
     @Override
     public void export(PurchaseReceiptQuery query, HttpServletResponse response) throws IOException {
         dataScopeService.applyCompanyScope(query);
-        PurchaseReceiptWrapper wrapper = PurchaseReceiptWrapper.build();
         query.setSize(10_000);
-        ExportUtil.exports("采购收货", wrapper.pageVo(page(Page.create(query), wrapper.lambda(query))).getRecords(),
+        ExportUtil.exports("采购收货", getBaseMapper().selectPageList(Page.create(query), query).getRecords(),
                 PurchaseReceiptVO.class, response);
     }
 

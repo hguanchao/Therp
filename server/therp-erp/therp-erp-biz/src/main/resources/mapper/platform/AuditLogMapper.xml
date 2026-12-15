@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.th.erp.biz.platform.mapper.AuditLogMapper">
+
+    <select id="selectPageList" resultType="com.th.erp.api.platform.vo.AuditLogVO">
+        SELECT id,
+               company_id,
+               store_id,
+               user_id,
+               biz_type,
+               biz_id,
+               action,
+               before_json::text AS before_json,
+               after_json::text AS after_json,
+               ip,
+               user_agent,
+               request_id,
+               trace_id,
+               create_time
+          FROM ep_audit_log
+         WHERE is_deleted = 0
+        <if test="query.allowedCompanyIds != null or query.allowedStoreIds != null or query.selfUserId != null">
+           AND (
+            <trim prefixOverrides="AND |OR ">
+                <if test="query.allowedCompanyIds != null and !query.allowedCompanyIds.isEmpty()">
+                    company_id IN
+                    <foreach collection="query.allowedCompanyIds" item="companyId" open="(" separator="," close=")">
+                        #{companyId}
+                    </foreach>
+                </if>
+                <if test="query.allowedStoreIds != null and !query.allowedStoreIds.isEmpty()">
+                    AND store_id IN
+                    <foreach collection="query.allowedStoreIds" item="storeId" open="(" separator="," close=")">
+                        #{storeId}
+                    </foreach>
+                </if>
+                <if test="query.selfUserId != null">
+                    OR create_user = #{query.selfUserId}
+                </if>
+            </trim>
+           )
+        </if>
+        <if test="query.companyId != null">
+            AND company_id = #{query.companyId}
+        </if>
+        <if test="query.storeId != null">
+            AND store_id = #{query.storeId}
+        </if>
+        <if test="query.userId != null">
+            AND user_id = #{query.userId}
+        </if>
+        <if test="query.bizType != null">
+            AND biz_type = #{query.bizType}
+        </if>
+        <if test="query.bizId != null">
+            AND biz_id = #{query.bizId}
+        </if>
+        <if test="query.bizNo != null and query.bizNo.trim() != ''">
+            AND (
+                CASE biz_type
+                    WHEN 7 THEN (SELECT order_no FROM pur_order WHERE id = ep_audit_log.biz_id)
+                    WHEN 8 THEN (SELECT receipt_no FROM pur_receipt WHERE id = ep_audit_log.biz_id)
+                    WHEN 9 THEN (SELECT request_no FROM rpl_request WHERE id = ep_audit_log.biz_id)
+                    WHEN 10 THEN (SELECT transfer_no FROM inv_transfer WHERE id = ep_audit_log.biz_id)
+                    WHEN 11 THEN (SELECT receipt_no FROM rpl_receipt WHERE id = ep_audit_log.biz_id)
+                    WHEN 12 THEN (SELECT shift_no FROM pos_shift WHERE id = ep_audit_log.biz_id)
+                    WHEN 13 THEN (SELECT sale_no FROM pos_sale WHERE id = ep_audit_log.biz_id)
+                    WHEN 15 THEN (SELECT voucher_no FROM fin_voucher WHERE id = ep_audit_log.biz_id)
+                    WHEN 19 THEN (SELECT adjust_no FROM inv_adjust WHERE id = ep_audit_log.biz_id)
+                END
+            ) ILIKE CONCAT('%', #{query.bizNo}, '%')
+        </if>
+        <if test="query.action != null">
+            AND action = #{query.action}
+        </if>
+        <if test="query.startTime != null">
+            AND create_time &gt;= #{query.startTime}
+        </if>
+        <if test="query.endTime != null">
+            AND create_time &lt;= #{query.endTime}
+        </if>
+         ORDER BY id DESC
+    </select>
+
+</mapper>

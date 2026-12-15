@@ -31,7 +31,6 @@ import com.th.erp.biz.platform.service.DataScopeService;
 import com.th.erp.biz.procurement.mapper.PurchaseOrderLineMapper;
 import com.th.erp.biz.procurement.mapper.PurchaseOrderMapper;
 import com.th.erp.biz.procurement.service.IPurchaseOrderService;
-import com.th.erp.biz.procurement.wrapper.PurchaseOrderWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -63,16 +62,14 @@ public class PurchaseOrderServiceImpl extends ServiceImpl<PurchaseOrderMapper, P
     @Override
     public IPage<PurchaseOrderVO> pageList(PurchaseOrderQuery query) {
         dataScopeService.applyCompanyScope(query);
-        PurchaseOrderWrapper wrapper = PurchaseOrderWrapper.build();
-        return wrapper.pageVo(page(Page.create(query), wrapper.lambda(query)));
+        return getBaseMapper().selectPageList(Page.create(query), query);
     }
 
     @Override
     public void export(PurchaseOrderQuery query, HttpServletResponse response) throws IOException {
         dataScopeService.applyCompanyScope(query);
-        PurchaseOrderWrapper wrapper = PurchaseOrderWrapper.build();
         query.setSize(10_000);
-        ExportUtil.exports("采购订单", wrapper.pageVo(page(Page.create(query), wrapper.lambda(query))).getRecords(),
+        ExportUtil.exports("采购订单", getBaseMapper().selectPageList(Page.create(query), query).getRecords(),
                 PurchaseOrderVO.class, response);
     }
 

@@ -1,14 +1,10 @@
 package com.th.erp.biz.platform.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.th.common.core.utils.BeanUtil;
-import com.th.common.core.utils.ObjUtil;
-import com.th.common.core.utils.StrUtil;
 import com.th.common.core.utils.JsonUtil;
 import com.th.common.jdbc.provider.Page;
 import com.th.common.web.utils.WebUtil;
+import com.th.common.security.model.AuthUser;
 import com.th.common.security.utils.AuthUtil;
 import com.th.erp.api.platform.entity.AuditLog;
 import com.th.erp.api.platform.dto.AuditEventDTO;
@@ -22,6 +18,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
+
+import java.util.Set;
 
 /**
  * ERP 审计日志写入
@@ -37,32 +35,15 @@ public class AuditLogService {
     public IPage<AuditLogVO> pageList(AuditLogQuery query) {
         dataScopeService.applyCompanyScope(query);
         dataScopeService.applyStoreScope(query);
-        LambdaQueryWrapper<AuditLog> wrapper = Wrappers.<AuditLog>lambdaQuery()
-                .in(query.getAllowedCompanyIds() != null, AuditLog::getCompanyId, query.getAllowedCompanyIds())
-                .in(query.getAllowedStoreIds() != null, AuditLog::getStoreId, query.getAllowedStoreIds())
-                .eq(ObjUtil.isNotEmpty(query.getCompanyId()), AuditLog::getCompanyId, query.getCompanyId())
-                .eq(ObjUtil.isNotEmpty(query.getStoreId()), AuditLog::getStoreId, query.getStoreId())
-                .eq(ObjUtil.isNotEmpty(query.getUserId()), AuditLog::getUserId, query.getUserId())
-                .eq(ObjUtil.isNotEmpty(query.getBizType()), AuditLog::getBizType, query.getBizType())
-                .eq(ObjUtil.isNotEmpty(query.getBizId()), AuditLog::getBizId, query.getBizId())
-                .apply(StrUtil.isNotBlank(query.getBizNo()), """
-                        (CASE ep_audit_log.biz_type
-                          WHEN 7 THEN (SELECT order_no FROM pur_order WHERE id = ep_audit_log.biz_id)
-                          WHEN 8 THEN (SELECT receipt_no FROM pur_receipt WHERE id = ep_audit_log.biz_id)
-                          WHEN 9 THEN (SELECT request_no FROM rpl_request WHERE id = ep_audit_log.biz_id)
-                          WHEN 10 THEN (SELECT transfer_no FROM inv_transfer WHERE id = ep_audit_log.biz_id)
-                          WHEN 11 THEN (SELECT receipt_no FROM rpl_receipt WHERE id = ep_audit_log.biz_id)
-                          WHEN 12 THEN (SELECT shift_no FROM pos_shift WHERE id = ep_audit_log.biz_id)
-                          WHEN 13 THEN (SELECT sale_no FROM pos_sale WHERE id = ep_audit_log.biz_id)
-                          WHEN 15 THEN (SELECT voucher_no FROM fin_voucher WHERE id = ep_audit_log.biz_id)
-                        END) ILIKE CONCAT('%%', {0}, '%%')
-                        """, query.getBizNo())
-                .eq(ObjUtil.isNotEmpty(query.getAction()), AuditLog::getAction, query.getAction())
-                .ge(query.getStartTime() != null, AuditLog::getCreateTime, query.getStartTime())
-                .le(query.getEndTime() != null, AuditLog::getCreateTime, query.getEndTime())
-                .orderByDesc(AuditLog::getId);
-        return auditLogMapper.selectPage(Page.create(query), wrapper)
-                .convert(log -> BeanUtil.copy(log, AuditLogVO.class));
+        AuthUser user = AuthUtil.getUser();
+        if (user != null && !dataScopeService.isUnrestricted(user)
+                && dataScopeService.accessibleCompanyIds(user).isEmpty()) {
+            Set<Long> contextCompanyIds = dataScopeService.contextCompanyIds();
+            if (!contextCompanyIds.isEmpty()) {
+                query.setAllowedCompanyIds(contextCompanyIds);
+            }
+        }
+        return auditLogMapper.selectPageList(Page.create(query), query);
     }
 
     @Transactional(rollbackFor = Exception.class)
